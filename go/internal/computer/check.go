@@ -143,6 +143,8 @@ func tryKVM(path string, on processor) protocol.KVM {
 		return no("Virtualization is off. Turn on VT-x or AMD-V in the firmware settings of the server")
 	case errors.Is(err, fs.ErrNotExist):
 		return no("There is no /dev/kvm. Start the container with --device /dev/kvm, or load the kvm module of Linux")
+	case errors.Is(err, fs.ErrPermission):
+		return no("Freshboot may not use /dev/kvm. With rootless Docker or Podman, the user who runs the container needs the right to use it")
 	case err != nil:
 		return no(fmt.Sprintf("Could not open /dev/kvm: %v", err))
 	}

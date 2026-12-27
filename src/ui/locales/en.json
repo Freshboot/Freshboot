@@ -369,8 +369,8 @@
       "warning": "Warning",
       "unknown": "Could not be checked"
     },
-    "kvmReal": "In the firmware settings (BIOS) of the server, turn on Intel VT-x or AMD-V, often called SVM. Then start the container with --device /dev/kvm.",
-    "kvmVirtual": "On Proxmox, set the processor type of this virtual machine to host and turn on nested virtualization. Many rented cloud servers can't do this, so pick one that offers nested virtualization, or a dedicated server. Then start the container with --device /dev/kvm.",
+    "kvmReal": "Intel VT-x or AMD-V, often called SVM, has to be on in the firmware settings (BIOS) of the server, and the container needs --device /dev/kvm.",
+    "kvmVirtual": "This server is a virtual machine, so it needs nested virtualization. On Proxmox, set its processor type to host and turn on nested virtualization there. Many rented cloud servers can't do this, so pick one that can, or a dedicated server. The container needs --device /dev/kvm.",
     "kvmDocs": "How to turn on KVM"
   },
   "auth": {

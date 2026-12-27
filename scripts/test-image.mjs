@@ -1,6 +1,7 @@
 // Uses the image with one real machine, over the API. scripts/test-image.sh
 // starts it with a volume that has the system test-linux.
-//   node scripts/test-image.mjs <image> <volume> [port]
+//   node scripts/test-image.mjs <image> <volume> [port] [options for docker run]
+// DOCKER=podman uses Podman.
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -9,7 +10,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { client } from "../e2e/lib/client.ts";
 
-const [image, volume, port = "8400"] = process.argv.slice(2);
+const [image, volume, port = "8400", ...options] = process.argv.slice(2);
 assert(image && volume, "needs an image and a volume");
 const url = `http://127.0.0.1:${port}`;
 const name = `${volume}-app`;
@@ -17,8 +18,9 @@ const account = {
   username: "admin",
   password: randomBytes(16).toString("hex"),
 };
+const docker = process.env.DOCKER ?? "docker";
 const run = async (...args) =>
-  (await promisify(execFile)("docker", args)).stdout.trim();
+  (await promisify(execFile)(docker, args)).stdout.trim();
 
 /** Tries until it is true, and says what it waited for when it never is. */
 async function until(what, check, seconds = 60) {
@@ -41,16 +43,16 @@ const say = (text) => console.log(`ok: ${text}`);
 /** Exactly what compose.yaml gives it. In the foreground, so it ends with us. */
 async function start() {
   const container = spawn(
-    "docker",
+    docker,
     // prettier-ignore
     ["run", "--rm", "--name", name, "--device", "/dev/kvm", "--stop-timeout", "15",
-      "--publish", `127.0.0.1:${port}:8400`, "--volume", `${volume}:/data`, image],
+      "--publish", `127.0.0.1:${port}:8400`, "--volume", `${volume}:/data`, ...options, image],
     { stdio: "inherit" },
   );
   const ended = once(container, "exit").then(([code]) => code);
   await until("the container is healthy", async () => {
-    const state = await run("inspect", "-f", "{{.State.Health.Status}}", name);
-    return state === "healthy";
+    await run("exec", name, "freshboot-start", "health");
+    return true;
   });
   // In an object, or this would wait for the end.
   return { ended };
