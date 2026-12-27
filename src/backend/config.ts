@@ -27,6 +27,8 @@ const Env = z.object({
   FRESHBOOT_PORT: z.coerce.number().int().min(0).max(65_535).default(8400),
   FRESHBOOT_BIND: z.string().optional(),
   FRESHBOOT_DATA: z.string().default("/data"),
+  /** Addresses and ranges of proxies, with commas between them. */
+  FRESHBOOT_TRUST_PROXY: z.string().default(""),
   /** Everyone is an admin. Only for development and tests. */
   FRESHBOOT_DEV: z.stringbool().default(false),
 });
@@ -35,6 +37,8 @@ export interface Config {
   port: number;
   bind: string;
   dataDir: string;
+  /** Proxies that may say where a request comes from. */
+  trustProxy: string[];
   dev: boolean;
 }
 
@@ -44,6 +48,9 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     port: read.FRESHBOOT_PORT,
     bind: read.FRESHBOOT_BIND ?? (read.FRESHBOOT_DEV ? "127.0.0.1" : "0.0.0.0"),
     dataDir: path.resolve(read.FRESHBOOT_DATA),
+    trustProxy: read.FRESHBOOT_TRUST_PROXY.split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean),
     dev: read.FRESHBOOT_DEV,
   };
 }

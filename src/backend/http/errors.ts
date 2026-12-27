@@ -24,11 +24,17 @@ const statusOf: Record<ErrorCode, number> = {
  */
 export class Problem extends Error {
   readonly code: string;
+  readonly retryAfterSeconds: number | undefined;
 
-  constructor(code: ErrorCode | (string & {}), message: string) {
+  constructor(
+    code: ErrorCode | (string & {}),
+    message: string,
+    options: { retryAfterSeconds?: number } = {},
+  ) {
     super(message);
     this.name = "Problem";
     this.code = code;
+    this.retryAfterSeconds = options.retryAfterSeconds;
   }
 
   get status(): number {

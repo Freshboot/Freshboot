@@ -1,7 +1,9 @@
 /** Shapes of the HTTP API under /api/v1. */
 import { z } from "zod";
+import { User } from "./accounts.ts";
 import { Count, ErrorBody, Id, Time } from "./common.ts";
 import { hostEvents, serverMethods } from "./host-protocol.ts";
+import { Settings } from "./settings.ts";
 import { System } from "./systems.ts";
 
 /** Every answer that is not a 2xx looks like this. */
@@ -46,6 +48,12 @@ export type Host = z.infer<typeof Host>;
 /** Everything GET /api/v1/events can send, by event name. */
 export const serverEvents = {
   "host.changed": Host,
+  /** For admins and the person themselves. */
+  "user.changed": User,
+  /** For admins. */
+  "user.deleted": z.object({ id: Id }),
+  /** For admins. */
+  "settings.changed": Settings,
 } as const;
 export type ServerEvent = keyof typeof serverEvents;
 export type ServerEventData<E extends ServerEvent> = z.infer<

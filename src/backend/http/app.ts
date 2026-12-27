@@ -6,14 +6,17 @@ import express, {
 } from "express";
 import { z } from "zod";
 import { log } from "../log.ts";
-import { assertAccess, ruleFor, type Identify, type Rules } from "./authz.ts";
+import type { Gate } from "../auth/gate.ts";
+import { assertAccess, ruleFor, type Rules } from "./authz.ts";
 import { Problem } from "./errors.ts";
+import { securityHeaders } from "./headers.ts";
+import { looseLimit, strictLimit } from "./limits.ts";
 import type { Route } from "./route.ts";
 
 interface AppParts {
   routes: Route[];
   rules: Rules;
-  identify: Identify;
+  gate: Gate;
   /** Folder of the built UI. */
   ui: string | null;
 }
@@ -28,16 +31,17 @@ function read(type: z.ZodType | undefined, value: unknown, where: string) {
   throw new Problem("bad_request", `${at}: ${issue?.message ?? "is wrong"}`);
 }
 
-function handler(route: Route, rules: Rules, identify: Identify) {
+function handler(route: Route, rules: Rules, gate: Gate) {
   const rule = ruleFor(rules, route);
   const handle: RequestHandler = async (req, res) => {
-    const caller = await identify(req);
+    const caller = gate.identify(req);
     assertAccess(rule, caller);
     const result = await route.handle({
       params: read(route.params, req.params, "path"),
       query: read(route.query, req.query, "query"),
       body: read(route.body, req.body, "body"),
       caller,
+      client: gate.client(req),
       req,
       res,
     });
@@ -64,17 +68,33 @@ const onError: ErrorRequestHandler = (error, req, res, _next) => {
     });
     problem = new Problem("internal", "Something went wrong on the server");
   }
+  if (problem.retryAfterSeconds !== undefined && !res.headersSent) {
+    res.set("Retry-After", String(problem.retryAfterSeconds));
+  }
   if (res.headersSent) res.destroy();
   else res.status(problem.status).json({ error: problem.body });
 };
 
-export function createApp({ routes, rules, identify, ui }: AppParts): Express {
+export function createApp({ routes, rules, gate, ui }: AppParts): Express {
   const app = express();
   app.disable("x-powered-by");
+  app.use(securityHeaders);
+  app.use(looseLimit(gate));
+  app.use("/api/v1/auth", strictLimit(gate));
+  app.use((req, _res, next) => {
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+      gate.assertOwnPage(req);
+    }
+    next();
+  });
+  app.use("/api", (_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  });
   app.use(express.json({ limit: "1mb" }));
   for (const route of routes) {
     const method = route.method.toLowerCase() as Lowercase<Route["method"]>;
-    app[method](route.path, handler(route, rules, identify));
+    app[method](route.path, handler(route, rules, gate));
   }
   app.use("/api", () => {
     throw new Problem("not_found", "There is no such route");

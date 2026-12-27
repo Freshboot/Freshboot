@@ -1,14 +1,126 @@
 {
   "routes": {
-    "GET /api/v1/health": { "access": "public" },
-    "GET /api/v1/openapi.json": { "access": "public" },
+    "GET /api/v1/health": {
+      "access": "public"
+    },
+    "GET /api/v1/openapi.json": {
+      "access": "public"
+    },
+    "GET /api/v1/auth": {
+      "access": "public"
+    },
+    "POST /api/v1/auth/setup": {
+      "access": "public",
+      "note": "Only while there is no account."
+    },
+    "POST /api/v1/auth/sign-in": {
+      "access": "public"
+    },
+    "POST /api/v1/auth/sign-out": {
+      "access": "public",
+      "note": "Only ends the session it comes with."
+    },
+    "POST /api/v1/auth/link": {
+      "access": "public",
+      "note": "Needs the token of a one time link."
+    },
+    "POST /api/v1/auth/invite": {
+      "access": "public",
+      "note": "Needs the token of a one time link."
+    },
+    "POST /api/v1/auth/reset": {
+      "access": "public",
+      "note": "Needs the token of a one time link."
+    },
+    "PATCH /api/v1/me": {
+      "access": "viewer",
+      "session": true
+    },
+    "POST /api/v1/me/password": {
+      "access": "viewer",
+      "session": true
+    },
+    "GET /api/v1/me/sessions": {
+      "access": "viewer",
+      "session": true
+    },
+    "DELETE /api/v1/me/sessions/:id": {
+      "access": "viewer",
+      "session": true,
+      "note": "Only your own."
+    },
+    "GET /api/v1/keys": {
+      "access": "viewer",
+      "note": "Your own. An admin can also see those of others."
+    },
+    "POST /api/v1/keys": {
+      "access": "viewer",
+      "session": true,
+      "note": "The role can't be above your own."
+    },
+    "DELETE /api/v1/keys/:id": {
+      "access": "viewer",
+      "session": true,
+      "note": "Your own. An admin can also delete those of others."
+    },
+    "GET /api/v1/users": {
+      "access": "admin"
+    },
+    "POST /api/v1/users": {
+      "access": "admin"
+    },
+    "GET /api/v1/users/:id": {
+      "access": "admin"
+    },
+    "PATCH /api/v1/users/:id": {
+      "access": "admin"
+    },
+    "DELETE /api/v1/users/:id": {
+      "access": "admin"
+    },
+    "POST /api/v1/users/:id/reset-link": {
+      "access": "admin"
+    },
+    "GET /api/v1/users/:id/sessions": {
+      "access": "admin"
+    },
+    "DELETE /api/v1/users/:id/sessions": {
+      "access": "admin"
+    },
+    "GET /api/v1/invites": {
+      "access": "admin"
+    },
+    "POST /api/v1/invites": {
+      "access": "admin"
+    },
+    "DELETE /api/v1/invites/:id": {
+      "access": "admin"
+    },
+    "GET /api/v1/settings": {
+      "access": "admin"
+    },
+    "PATCH /api/v1/settings": {
+      "access": "admin"
+    },
+    "GET /api/v1/audit": {
+      "access": "admin"
+    },
+    "GET /api/v1/audit/check": {
+      "access": "admin"
+    },
     "GET /api/v1/events": {
       "access": "viewer",
       "note": "Each event says who may get it."
     },
-    "GET /api/v1/hosts": { "access": "viewer" },
-    "GET /api/v1/hosts/:id": { "access": "viewer" },
-    "WS /host/v1/control": { "access": "host" },
+    "GET /api/v1/hosts": {
+      "access": "viewer"
+    },
+    "GET /api/v1/hosts/:id": {
+      "access": "viewer"
+    },
+    "WS /host/v1/control": {
+      "access": "host"
+    },
     "WS /host/v1/stream/:token": {
       "access": "host",
       "note": "The token works once and only for the host it was made for."

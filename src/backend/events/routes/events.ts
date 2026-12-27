@@ -6,7 +6,7 @@ const KEEP_ALIVE_MS = 20_000;
 /** A browser that is this far behind is cut. It comes back and catches up. */
 const MAX_WAITING_BYTES = 4 * 1024 * 1024;
 
-export function eventRoutes({ events }: Services): Route[] {
+export function eventRoutes({ events, gate }: Services): Route[] {
   return [
     defineRoute({
       method: "GET",
@@ -37,7 +37,10 @@ export function eventRoutes({ events }: Services): Route[] {
         else write(events.lastId, "reset", {});
         const stop = events.subscribe(send);
         const alive = setInterval(() => res.write(":\n\n"), KEEP_ALIVE_MS);
+        // The browser comes back at once and is asked again who it is.
+        const unwatch = gate.watch(caller, () => res.end());
         res.on("close", () => {
+          unwatch();
           clearInterval(alive);
           stop();
         });

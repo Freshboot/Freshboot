@@ -1,8 +1,15 @@
 import { z } from "zod";
+import { auditRoutes } from "../audit/routes/audit.ts";
+import { authRoutes } from "../auth/routes/auth.ts";
+import { keyRoutes } from "../auth/routes/keys.ts";
+import { myRoutes } from "../auth/routes/me.ts";
 import { eventRoutes } from "../events/routes/events.ts";
 import { hostRoutes } from "../hosts/routes/hosts.ts";
 import { hostSockets } from "../hosts/sockets.ts";
 import type { Services } from "../services.ts";
+import { settingsRoutes } from "../settings/routes/settings.ts";
+import { inviteRoutes } from "../users/routes/invites.ts";
+import { userRoutes } from "../users/routes/users.ts";
 import type { Rules } from "./authz.ts";
 import { describeApi } from "./openapi.ts";
 import { defineRoute, type Route } from "./route.ts";
@@ -13,6 +20,13 @@ import type { SocketRoute } from "./sockets.ts";
 export function allRoutes(services: Services, rules: Rules): Route[] {
   const routes: Route[] = [
     healthRoute,
+    ...authRoutes(services),
+    ...myRoutes(services),
+    ...keyRoutes(services),
+    ...userRoutes(services),
+    ...inviteRoutes(services),
+    ...settingsRoutes(services),
+    ...auditRoutes(services),
     ...eventRoutes(services),
     ...hostRoutes(services),
   ];

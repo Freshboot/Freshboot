@@ -11,7 +11,7 @@ import { createApp } from "../../http/app.ts";
 import type { describeApi } from "../../http/openapi.ts";
 import { pageOfList } from "../../http/paging.ts";
 import { defineRoute } from "../../http/route.ts";
-import { testServer } from "../lib/server.ts";
+import { openGate, testServer } from "../lib/server.ts";
 
 it("says it is up", async () => {
   const { url } = await testServer();
@@ -57,7 +57,7 @@ it("checks what goes in and what comes out", async () => {
     createApp({
       routes: [route],
       rules: { "POST /api/v1/health": { access: "public" } },
-      identify: async () => ({ kind: "nobody" }),
+      gate: openGate,
       ui: null,
     }),
   );
@@ -105,7 +105,7 @@ it("serves the page for every path but not for missing files", async () => {
   const app = createApp({
     routes: [],
     rules: {},
-    identify: async () => ({ kind: "nobody" }),
+    gate: openGate,
     ui,
   });
   const server = app.listen(0, "127.0.0.1");

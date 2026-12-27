@@ -3,6 +3,9 @@
 //
 // FRESHBOOT_DEV_BIND lists the addresses the UI listens on, like
 // "127.0.0.1,192.168.1.20". The rest only listens on this computer.
+//
+// Everyone is an admin. To work on sign in, set FRESHBOOT_DEV=0 and
+// FRESHBOOT_DATA to an empty folder.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
@@ -15,7 +18,7 @@ import { repoRoot } from "./lib/repo.mjs";
 const UI_PORT = 5190;
 const API_PORT = 8401;
 const api = `http://127.0.0.1:${API_PORT}`;
-const dataDir = `${repoRoot}/.data`;
+const dataDir = process.env.FRESHBOOT_DATA ?? `${repoRoot}/.data`;
 const [first = "127.0.0.1", ...others] = (
   process.env.FRESHBOOT_DEV_BIND ?? "127.0.0.1"
 )
@@ -51,7 +54,7 @@ const server = run(
   process.execPath,
   ["--watch", "--watch-preserve-output", "src/backend/main.ts"],
   {
-    FRESHBOOT_DEV: "1",
+    FRESHBOOT_DEV: process.env.FRESHBOOT_DEV ?? "1",
     FRESHBOOT_PORT: String(API_PORT),
     FRESHBOOT_BIND: "127.0.0.1",
     FRESHBOOT_DATA: dataDir,

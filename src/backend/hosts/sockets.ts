@@ -4,7 +4,7 @@ import {
   PROTOCOL_VERSION,
   serverMethods,
 } from "../../types/host-protocol.ts";
-import type { Caller } from "../http/authz.ts";
+import type { Caller } from "../auth/permissions.ts";
 import type { SocketRoute } from "../http/sockets.ts";
 import { version } from "../config.ts";
 import type { Services } from "../services.ts";

@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../../http/app.ts";
-import {
-  assertAccess,
-  readRules,
-  routeKey,
-  type Caller,
-  type Role,
-} from "../../http/authz.ts";
+import type { Role } from "../../../types/accounts.ts";
+import type { Caller } from "../../auth/permissions.ts";
+import { assertAccess, readRules, routeKey } from "../../http/authz.ts";
 import { defineRoute } from "../../http/route.ts";
 import { allRoutes, allSockets } from "../../http/routes.ts";
-import { refusal, testServer } from "../lib/server.ts";
-
-const nobody = async () => ({ kind: "nobody" }) as const;
+import { openGate, refusal, testServer } from "../lib/server.ts";
 
 it("has one rule for every route and no rule for nothing", async () => {
   const { services } = await testServer();
@@ -24,7 +18,7 @@ it("serves only routes from the list", async () => {
   const { services } = await testServer();
   const rules = readRules();
   const routes = allRoutes(services, rules);
-  const app = createApp({ routes, rules, identify: nobody, ui: null });
+  const app = createApp({ routes, rules, gate: openGate, ui: null });
   // What Express itself knows, so a route added past the list is found too.
   const served = app.router.stack.flatMap(({ route }) =>
     route
@@ -48,7 +42,7 @@ it("does not start with a route that is not in authz.json", () => {
     createApp({
       routes: [route],
       rules: readRules(),
-      identify: nobody,
+      gate: openGate,
       ui: null,
     }),
   ).toThrow("GET /api/v1/forgotten is not in authz.json");
@@ -60,6 +54,7 @@ describe("access", () => {
     id: "u",
     name: "U",
     role,
+    via: { type: "session", id: "s" },
   });
   const host: Caller = { kind: "host", hostId: "builtin" };
   const allowed = (access: Parameters<typeof assertAccess>[0]["access"]) =>

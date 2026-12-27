@@ -8,26 +8,104 @@ import {
   type HostEvent,
   type HostEventData,
 } from "../../../types/host-protocol.ts";
+import type { Role } from "../../../types/accounts.ts";
+import { KEY_PREFIX } from "../../auth/keys.ts";
+import type { Gate } from "../../auth/gate.ts";
+import { hashPassword } from "../../auth/passwords.ts";
 import { startServer } from "../../server.ts";
 
+/** For tests of the HTTP parts alone. Nobody is signed in. */
+export const openGate: Gate = {
+  client: () => ({ address: "127.0.0.1", https: false, host: undefined }),
+  assertOwnPage: () => {},
+  identify: () => ({ kind: "nobody" }),
+  watch: () => () => {},
+  lookAgain: () => {},
+  close: () => {},
+};
+
+export const PASSWORD = "correct horse battery";
+let passwordHash: Promise<string> | undefined;
+
 /** A real server on a free port with an empty data folder. */
-export async function testServer({ dev = true } = {}) {
+export async function testServer({
+  dev = true,
+  trustProxy = [] as string[],
+} = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-"));
   const server = await startServer({
     port: 0,
     bind: "127.0.0.1",
     dataDir,
+    trustProxy,
     dev,
   });
   onTestFinished(async () => {
     await server.close();
     fs.rmSync(dataDir, { recursive: true });
   });
+  const url = `http://127.0.0.1:${server.port}`;
+  const { users, sessions, keys } = server.services;
+
+  /** Sends JSON and reads the answer. */
+  async function ask(
+    route: string,
+    options: { body?: unknown; headers?: Record<string, string> } = {},
+  ) {
+    const [method, path] = route.split(" ");
+    const response = await fetch(`${url}/api/v1${path}`, {
+      method,
+      headers: { "Content-Type": "application/json", ...options.headers },
+      body: options.body === undefined ? null : JSON.stringify(options.body),
+    });
+    const text = await response.text();
+    return {
+      status: response.status,
+      headers: response.headers,
+      cookie: response.headers.get("set-cookie")?.split(";")[0] ?? "",
+      body: text ? JSON.parse(text) : null,
+    };
+  }
+
+  /** An account that is signed in and has an API key of its role. */
+  async function account(role: Role, username: string = role) {
+    passwordHash ??= hashPassword(PASSWORD);
+    const user = users.create({
+      username,
+      email: null,
+      role,
+      passwordHash: await passwordHash,
+    });
+    const signIn = () => {
+      const client = { address: "127.0.0.1", https: false, host: undefined };
+      const session = sessions.create(user.id, client, "a test");
+      return {
+        sessionId: session.id,
+        headers: { Cookie: `freshboot_session=${session.token}` },
+      };
+    };
+    const { key, secret } = keys.create(user, {
+      name: "a test",
+      role,
+      expiresAt: null,
+      addresses: [],
+    });
+    if (!secret.startsWith(KEY_PREFIX)) throw new Error("not a key");
+    return {
+      user,
+      signIn,
+      ...signIn(),
+      key: { ...key, headers: { Authorization: `Bearer ${secret}` } },
+    };
+  }
+
   return {
     ...server,
     dataDir,
-    url: `http://127.0.0.1:${server.port}`,
+    url,
     ws: `ws://127.0.0.1:${server.port}`,
+    ask,
+    account,
   };
 }
 

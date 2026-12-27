@@ -56,10 +56,18 @@ export function describeApi(routes: Route[], rules: Rules) {
       operationId: operationId(route),
       tags: [route.tag],
       summary: route.summary,
-      description: [route.description, access[rule.access], rule.note]
+      description: [
+        route.description,
+        access[rule.access],
+        rule.session && "Needs a session, an API key can't do this.",
+        rule.note,
+      ]
         .filter(Boolean)
         .join("\n\n"),
-      security: rule.access === "public" ? [] : [{ token: [] }],
+      security:
+        rule.access === "public"
+          ? []
+          : [...(rule.session ? [] : [{ token: [] }]), { session: [] }],
       parameters: [
         ...parameters(route.params, "path"),
         ...parameters(route.query, "query"),
@@ -92,7 +100,20 @@ export function describeApi(routes: Route[], rules: Rules) {
     },
     paths,
     components: {
-      securitySchemes: { token: { type: "http", scheme: "bearer" } },
+      securitySchemes: {
+        token: {
+          type: "http",
+          scheme: "bearer",
+          description: "An API key. Make one in the settings of your account.",
+        },
+        session: {
+          type: "apiKey",
+          in: "cookie",
+          name: "freshboot_session",
+          description:
+            "The cookie a browser gets when somebody signs in. With HTTPS its name starts with __Host-.",
+        },
+      },
       responses: {
         Error: {
           description: "It did not work",

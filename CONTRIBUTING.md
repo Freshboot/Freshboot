@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5190. The server restarts when you change it, and the fake host is built again when you change Go code. Set `FRESHBOOT_DEV_BIND` to open it from another device.
+Open http://localhost:5190. The server restarts when you change it, and the fake host is built again when you change Go code. Everyone is an admin there. To work on sign in, set `FRESHBOOT_DEV=0` and `FRESHBOOT_DATA` to an empty folder. Set `FRESHBOOT_DEV_BIND` to open it from another device.
 
 ## Checks
 
@@ -48,10 +48,11 @@ scripts/test-machines.sh "$(scripts/qemu-image.sh)"
 1. Fork the repo and create a branch from `main`.
 2. Make your change and add tests. They go in `src/**/tests`, beside the package in Go, or in `e2e` for whole flows.
 3. A new route needs a line in `authz.json` and `npm run openapi`, which writes `openapi.json` again. A new protocol message needs a file in `protocol/examples` and the types on both sides.
-4. Text in the UI goes in `src/ui/locales/en.json`.
-5. If people will notice the change, add a line under the top version in `CHANGELOG.md`.
-6. Commit with a short message that starts with a type, like `feat: add Fedora` or `fix: keep the sidebar width after a reload`.
-7. Open a pull request with a clear description and link any related issues.
+4. A change to the database needs a new file in `src/backend/db/migrations`. "Database" in ARCHITECTURE.md says how to name it.
+5. Text in the UI goes in `src/ui/locales/en.json`.
+6. If people will notice the change, add a line under the top version in `CHANGELOG.md`.
+7. Commit with a short message that starts with a type, like `feat: add Fedora` or `fix: keep the sidebar width after a reload`.
+8. Open a pull request with a clear description and link any related issues.
 
 ## Style
 

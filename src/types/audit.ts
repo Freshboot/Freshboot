@@ -1,0 +1,63 @@
+/** The audit log: who did what, to what, from where and if it worked. */
+import { z } from "zod";
+import { Id, Time } from "./common.ts";
+
+/** Everything that is written down. Add a line for a new one. */
+export const auditActions = [
+  "account.created",
+  "account.changed",
+  "account.deleted",
+  "account.password_changed",
+  "account.reset_link_created",
+  "account.password_reset",
+  "session.started",
+  "session.ended",
+  "invite.created",
+  "invite.deleted",
+  "key.created",
+  "key.deleted",
+  "settings.changed",
+] as const;
+export const AuditAction = z.enum(auditActions);
+export type AuditAction = z.infer<typeof AuditAction>;
+
+export const AuditEntry = z.object({
+  id: z.int().positive(),
+  time: Time,
+  /** Null when nobody was signed in, or for a command on the server. */
+  userId: Id.nullable(),
+  /** The name at that time. */
+  username: z.string().nullable(),
+  via: z.enum(["session", "key", "dev", "command", "signed_out"]),
+  /** An open string, a newer server may have written others. */
+  action: z.string(),
+  target: z
+    .object({ type: z.string(), id: z.string(), name: z.string() })
+    .nullable(),
+  details: z.record(z.string(), z.unknown()),
+  address: z.string().nullable(),
+  ok: z.boolean(),
+});
+export type AuditEntry = z.infer<typeof AuditEntry>;
+
+export const AuditQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.coerce.number().int().positive().optional(),
+  user: Id.optional(),
+  action: AuditAction.optional(),
+  /** The id of the thing it was done to. */
+  target: z.string().max(100).optional(),
+  ok: z.stringbool().optional(),
+  from: Time.optional(),
+  to: Time.optional(),
+});
+
+/** Whether the log is still as it was written. */
+export const AuditCheck = z.object({
+  ok: z.boolean(),
+  checked: z.int(),
+  /** The first entry that does not fit the ones before it. */
+  brokenAt: z.int().nullable(),
+  /** Hash of the newest entry. Keep it elsewhere to compare later. */
+  head: z.string().nullable(),
+});

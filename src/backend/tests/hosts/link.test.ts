@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
-import { openHostToken } from "../../hosts/token.ts";
+import { openSecretFile } from "../../crypto/tokens.ts";
 import { testHost, testServer } from "../lib/server.ts";
 
 const health = {
@@ -17,7 +17,7 @@ it("makes the token once and only for this user", async () => {
   const { dataDir, services } = await testServer();
   const file = path.join(dataDir, "keys/host-token");
   expect(fs.statSync(file).mode & 0o777).toBe(0o600);
-  expect(openHostToken(file)).toBe(services.hostToken);
+  expect(openSecretFile(file)).toBe(services.hostToken);
 });
 
 it("shows what a host says and that it is gone", async () => {

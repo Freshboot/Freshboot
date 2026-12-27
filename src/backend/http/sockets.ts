@@ -2,13 +2,9 @@ import http, { type IncomingMessage, type Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { log } from "../log.ts";
-import {
-  assertAccess,
-  ruleFor,
-  type Caller,
-  type Identify,
-  type Rules,
-} from "./authz.ts";
+import type { Gate } from "../auth/gate.ts";
+import type { Caller } from "../auth/permissions.ts";
+import { assertAccess, ruleFor, type Rules } from "./authz.ts";
 import { Problem } from "./errors.ts";
 
 /** One WebSocket path. Like a route, it needs a line in authz.json. */
@@ -42,23 +38,20 @@ function refuse(socket: Duplex, problem: Problem) {
   );
 }
 
-/** A browser may only connect from our own pages. Hosts send no origin. */
-function assertOrigin({ headers: { origin, host } }: IncomingMessage) {
-  if (origin === undefined) return;
-  if (!URL.canParse(origin) || new URL(origin).host !== host) {
-    throw new Problem("forbidden", "This page may not connect");
-  }
-}
-
-/** How long the other side has to say goodbye when the server stops. */
+/** How long the other side has to say goodbye. */
 const GOODBYE_MS = 1000;
+
+function end(socket: WebSocket, code: number, reason: string) {
+  socket.close(code, reason);
+  setTimeout(() => socket.terminate(), GOODBYE_MS).unref();
+}
 
 /** Answers every WebSocket request. Gives a function that ends them all. */
 export function serveSockets(
   server: Server,
   routes: SocketRoute[],
   rules: Rules,
-  identify: Identify,
+  gate: Gate,
 ): () => void {
   const ready = routes.map((route) => ({
     route,
@@ -74,19 +67,23 @@ export function serveSockets(
   server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const drop = () => socket.destroy();
     socket.on("error", drop);
-    const accept = async () => {
+    const accept = () => {
       const { pathname } = new URL(req.url ?? "/", "http://localhost");
       for (const { route, rule, match, wss } of ready) {
         const found = match(pathname);
         if (!found) continue;
-        assertOrigin(req);
-        const caller = await identify(req);
+        gate.assertOwnPage(req);
+        const caller = gate.identify(req);
         assertAccess(rule, caller);
         socket.off("error", drop);
         wss.handleUpgrade(req, socket, head, (ws) => {
           ws.on("error", (error) =>
             log.warn("a socket broke", { path: route.path, error }),
           );
+          const stop = gate.watch(caller, () =>
+            end(ws, 1008, "Your access ended"),
+          );
+          ws.on("close", stop);
           route.handle({
             socket: ws,
             params: { ...found.groups },
@@ -98,7 +95,9 @@ export function serveSockets(
       }
       throw new Problem("not_found", "There is no such socket");
     };
-    accept().catch((error: unknown) => {
+    try {
+      accept();
+    } catch (error) {
       if (!(error instanceof Problem)) log.error("a socket failed", { error });
       refuse(
         socket,
@@ -106,14 +105,11 @@ export function serveSockets(
           ? error
           : new Problem("internal", "Something went wrong on the server"),
       );
-    });
+    }
   });
 
   return () => {
     const clients = ready.flatMap(({ wss }) => [...wss.clients]);
-    for (const client of clients) client.close(1001, "The server stops");
-    setTimeout(() => {
-      for (const client of clients) client.terminate();
-    }, GOODBYE_MS).unref();
+    for (const client of clients) end(client, 1001, "The server stops");
   };
 }

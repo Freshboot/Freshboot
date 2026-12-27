@@ -393,9 +393,17 @@ Everything is under `/api/v1`. The UI has no other way in, so whatever the UI ca
 
 `authz.json` has one line for every route and socket. The server reads its rules from there and does not start when a route is missing. A test compares the file with the real routes in both directions.
 
-`access` is `public`, `host`, or the lowest role that may call it: `viewer`, `member`, `admin`. What depends on the thing itself, like only seeing your own tests, is checked in the handler and named in `note`.
+`access` is `public`, `host`, or the lowest role that may call it: `viewer`, `member`, `admin`. With `session` an API key is not enough. What depends on the thing itself, like only seeing your own tests, is checked in the handler and named in `note`. Another test calls every route as nobody, as a host, and with a session and an API key of each role.
 
-There are no accounts yet. Until then `FRESHBOOT_DEV=1` makes everyone an admin, and without it only public routes answer.
+`can` in `src/backend/auth/permissions.ts` is the one function that decides. Routes and sockets ask it about a role. For a thing with an owner, routes, sockets and events ask it for `see`, `share` or `change`:
+
+| Role   | Things of others      | Private things of others | Own things            |
+| ------ | --------------------- | ------------------------ | --------------------- |
+| Viewer | See                   | Nothing                  | See                   |
+| Member | See and share         | Nothing                  | See, share and change |
+| Admin  | See, share and change | See, share and change    | See, share and change |
+
+`FRESHBOOT_DEV=1` makes everyone who is not signed in the admin `dev`.
 
 ### Live news
 
@@ -403,37 +411,85 @@ There are no accounts yet. Until then `FRESHBOOT_DEV=1` makes everyone an admin,
 
 - `reset` means: load what you show from the API now. It is the first event of a new stream.
 - The browser comes back with `Last-Event-ID` and gets what it missed. If that is too long ago, it gets `reset`.
-- Each event says who may get it.
+- Each event says who may get it, and that is asked again for what a browser missed.
+- The stream ends when the session or key ends or its role changes. The browser comes back and is asked again who it is.
+
+## Accounts and sign in
+
+`src/backend/auth` and `src/backend/users`.
+
+- The first account is made in the browser and is an admin. After that an admin adds people, or gives them an invite. Freshboot sends no mail.
+- Passwords are hashed with argon2id from Node. A name that does not exist takes just as long and gets the same answer.
+- Tries are counted for each account and each network (an address, or a /64 with IPv6), before the password is checked. After some wrong ones each try has to wait longer. The wait for an account stays short, because anyone can cause it.
+- A session is a random token in a cookie. It ends after a time without use and after a time in total, both are settings. A new password ends the other sessions.
+- An API key starts with `fbk_` and is sent as `Authorization: Bearer`. It has a role of its own, but never more than its owner has right now.
+- Invites and links for a new password work once. The token is after the `#`, so it is not in the log of a proxy.
+- The database only has hashes of tokens and keys.
+- `startSession` in `auth/routes/auth.ts` is the only place that starts a session. A second step or another way to sign in goes before it, and `SignInResult` has room for more kinds of answers.
+
+`Gate` in `auth/gate.ts` answers for every request who it is and where it comes from. It also watches what stays open: a socket or event stream ends at once when its session or key does, and within 15 seconds when the time is up or a command ended it.
+
+### What protects the browser
+
+- A request that changes something and every socket must come from our own page. `Sec-Fetch-Site` and `Origin` say so, compared with `Host` or the public address in the settings. Programs send neither.
+- `X-Forwarded-For`, `-Proto` and `-Host` only count from the addresses in `FRESHBOOT_TRUST_PROXY`. With HTTPS the cookie is `Secure` and has the `__Host-` prefix.
+- The content security policy in `http/headers.ts` allows only our own files. There is no code or style in the page itself.
+- There is a loose limit on all requests, and a strict one on sign in.
+
+### Audit log
+
+Every change by a person is an entry: `audit.write(context, …)` with an action from `src/types/audit.ts`. Triggers in the database refuse to change or delete entries. Each entry has a hash over itself and the one before, and the newest hash is kept too, so `GET /api/v1/audit/check` finds a change made around that. Someone with the database file could write a whole new log, so keep the head elsewhere if that matters. Secrets never go in.
+
+### Settings
+
+`src/types/settings.ts` has each setting with its type and default. The table only has what was changed. Secrets are not settings: `vault.seal(context, value)` seals them with the key in `/data/keys/vault-key`, and they go in the table of what they belong to.
+
+### Commands on the server
+
+`freshboot-server list-users` and `freshboot-server reset-password <user>` work without signing in, also while the server runs. They are `node main.js` with arguments and need `FRESHBOOT_DATA`. Run them as the user of the server.
+
+## Database
+
+SQLite in `/data/db/freshboot.db`, with better-sqlite3 and drizzle. Calls are synchronous. `atomic` does several changes as one. One server uses a database at a time: it holds a lock on `server.lock`, which the kernel frees when the process dies.
+
+Each area has its tables in `<area>/tables.ts` for queries, and the SQL that makes them in `src/backend/db/migrations`. A test compares the two.
+
+- A migration is a file named with the time it was written and what it does: `202612270700_accounts.sql`. Use the real time in UTC, never a counter, so two people working side by side don't pick the same name.
+- The server applies every file the database does not have yet, sorted by name, each in one transaction. One that is older than the newest applied one still runs.
+- So a migration must not depend on another one that is written at the same time. If it needs a table, that migration has to be on `main` first and have an earlier name.
+- Never change or rename a file that is on `main`. Write a new one. The server does not start when an applied file changed or is missing.
+- To rebuild a table, make a new one, copy, drop the old one and rename. References are checked at the end of each migration.
 
 ## Files on disk
 
 Everything is below `/data`, or `FRESHBOOT_DATA`.
 
-| Folder            | Whose  | What                                                                                                 |
-| ----------------- | ------ | ---------------------------------------------------------------------------------------------------- |
-| `/data/db`        | server | The database                                                                                         |
-| `/data/apps`      | server | Files of apps                                                                                        |
-| `/data/results`   | server | Screenshots, recordings and logs of tests                                                            |
-| `/data/keys`      | server | Secrets, only readable by the user of the server. `host-token` is for the host in the same container |
-| `/data/systems`   | host   | Built systems and their saved state                                                                  |
-| `/data/machines`  | host   | One folder for each running machine. Emptied when the host starts                                    |
-| `/data/artifacts` | host   | What the server did not fetch yet                                                                    |
-| `/data/cache`     | host   | Downloads. Can be deleted at any time                                                                |
+| Folder            | Whose  | What                                                                                                                                   |
+| ----------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `/data/db`        | server | The database                                                                                                                           |
+| `/data/apps`      | server | Files of apps                                                                                                                          |
+| `/data/results`   | server | Screenshots, recordings and logs of tests                                                                                              |
+| `/data/keys`      | server | Secrets, only readable by the user of the server. `host-token` is for the host in the same container, `vault-key` opens sealed secrets |
+| `/data/systems`   | host   | Built systems and their saved state                                                                                                    |
+| `/data/machines`  | host   | One folder for each running machine. Emptied when the host starts                                                                      |
+| `/data/artifacts` | host   | What the server did not fetch yet                                                                                                      |
+| `/data/cache`     | host   | Downloads. Can be deleted at any time                                                                                                  |
 
 Names of folders and files are made from our own ids. A name from a person or a machine is never part of a path.
 
 ## Settings of the programs
 
-| Variable                    | Default                 | For                                    |
-| --------------------------- | ----------------------- | -------------------------------------- |
-| `FRESHBOOT_PORT`            | `8400`                  | Port of the server                     |
-| `FRESHBOOT_BIND`            | `0.0.0.0`               | Address the server listens on          |
-| `FRESHBOOT_DATA`            | `/data`                 | The folder above                       |
-| `FRESHBOOT_DEV`             | off                     | Development only: everyone is an admin |
-| `FRESHBOOT_SERVER`          | `http://127.0.0.1:8400` | Where the host finds the server        |
-| `FRESHBOOT_HOST_TOKEN_FILE` | `/data/keys/host-token` | File with the token of the host        |
-| `FRESHBOOT_FFMPEG`          | `ffmpeg`                | The ffmpeg for video and recordings    |
-| `FRESHBOOT_VIDEO_ENCODER`   | `software`              | Or `vaapi` or `nvenc`                  |
+| Variable                    | Default                 | For                                                  |
+| --------------------------- | ----------------------- | ---------------------------------------------------- |
+| `FRESHBOOT_PORT`            | `8400`                  | Port of the server                                   |
+| `FRESHBOOT_BIND`            | `0.0.0.0`               | Address the server listens on                        |
+| `FRESHBOOT_DATA`            | `/data`                 | The folder above                                     |
+| `FRESHBOOT_TRUST_PROXY`     | none                    | Addresses and ranges of proxies, with commas between |
+| `FRESHBOOT_DEV`             | off                     | Development only: everyone is an admin               |
+| `FRESHBOOT_SERVER`          | `http://127.0.0.1:8400` | Where the host finds the server                      |
+| `FRESHBOOT_HOST_TOKEN_FILE` | `/data/keys/host-token` | File with the token of the host                      |
+| `FRESHBOOT_FFMPEG`          | `ffmpeg`                | The ffmpeg for video and recordings                  |
+| `FRESHBOOT_VIDEO_ENCODER`   | `software`              | Or `vaapi` or `nvenc`                                |
 
 ## The fake host
 

@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import type { z } from "zod";
-import type { Caller } from "./authz.ts";
+import type { Caller } from "../auth/permissions.ts";
+import type { Client } from "./addresses.ts";
 
 type Shape = z.ZodObject;
 type Maybe<T extends z.ZodType | undefined> = T extends z.ZodType
@@ -12,6 +13,8 @@ interface Context<P, Q, B> {
   query: Q;
   body: B;
   caller: Caller;
+  /** Where the request comes from. */
+  client: Client;
   req: Request;
   res: Response;
 }

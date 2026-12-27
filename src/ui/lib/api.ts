@@ -1,10 +1,13 @@
-import type { z } from "zod";
+import { z } from "zod";
 import {
   ApiError,
   serverEvents,
   type ServerEvent,
   type ServerEventData,
 } from "@/types/api";
+
+// The server does not allow pages to make code from text, which zod would try.
+z.config({ jitless: true });
 
 /** A request the server turned down, with its code and message. */
 class RequestFailed extends Error {
@@ -61,8 +64,10 @@ export function followEvents(handlers: EventHandlers): () => void {
       }
     };
     for (const [name, handler] of Object.entries(handlers.on)) {
+      const type = serverEvents[name as ServerEvent];
       source.addEventListener(name, ({ data }: MessageEvent<string>) => {
-        handler(serverEvents[name as ServerEvent].parse(JSON.parse(data)));
+        // The name belongs to both, which TypeScript can't see here.
+        (handler as (data: unknown) => void)(type.parse(JSON.parse(data)));
       });
     }
   };

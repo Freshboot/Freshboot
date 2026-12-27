@@ -21,6 +21,7 @@ async function openStack(dataDir: string): Promise<Stack> {
     port: 0,
     bind: "127.0.0.1",
     dataDir,
+    trustProxy: [],
     dev: true,
   });
   const url = `http://127.0.0.1:${server.port}`;

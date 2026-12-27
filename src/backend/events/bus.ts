@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { ServerEvent, ServerEventData } from "../../types/api.ts";
-import type { Caller } from "../http/authz.ts";
+import type { Caller } from "../auth/permissions.ts";
 
 /** Who may get an event. */
 type Audience = (caller: Caller) => boolean;
