@@ -75,6 +75,9 @@ type Job struct {
 	started time.Time
 }
 
+// NewJob is a build without a Factory, for tests of a Maker.
+func NewJob(log io.Writer, watch Watch) *Job { return &Job{Log: log, watch: watch} }
+
 // Logf writes a line of our own to the log.
 func (j *Job) Logf(format string, args ...any) {
 	_, _ = fmt.Fprintf(j.Log, "[%s] %s\n", time.Now().UTC().Format(time.TimeOnly), fmt.Sprintf(format, args...))
@@ -130,8 +133,9 @@ type Factory struct {
 	// Makers has one for each family that this host can build.
 	Makers map[string]Maker
 
-	logger    *slog.Logger
-	downloads downloads
+	definitions []Definition
+	logger      *slog.Logger
+	downloads   downloads
 }
 
 var _ Builder = (*Factory)(nil)
@@ -139,7 +143,10 @@ var _ Builder = (*Factory)(nil)
 // NewFactory builds systems in a data folder. What a crash left behind is
 // deleted, but for builds that can go on.
 func NewFactory(data string, store *Store, makers map[string]Maker, log *slog.Logger) *Factory {
-	f := &Factory{Store: store, Makers: makers, downloads: newDownloads(filepath.Join(data, "downloads")), logger: log}
+	f := &Factory{
+		Store: store, Makers: makers, definitions: Definitions(), logger: log,
+		downloads: newDownloads(filepath.Join(data, "downloads")),
+	}
 	f.clean()
 	return f
 }
@@ -203,7 +210,7 @@ func (f *Factory) left(id protocol.SystemID) (folder string, was unfinished) {
 // Unfinished implements Builder.
 func (f *Factory) Unfinished() []Order {
 	var all []Order
-	for _, d := range Definitions() {
+	for _, d := range f.definitions {
 		if folder, was := f.left(d.ID); folder != "" && was.Starts < maxStarts {
 			all = append(all, was.Order)
 		}
@@ -213,7 +220,7 @@ func (f *Factory) Unfinished() []Order {
 
 // Build implements Builder.
 func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none protocol.System, err error) {
-	all := Definitions()
+	all := f.definitions
 	at := slices.IndexFunc(all, func(d Definition) bool { return d.ID == order.System })
 	if at < 0 {
 		return none, protocol.Errorf(protocol.CodeNotSupported, "This version can't build %s", order.System)
@@ -223,7 +230,7 @@ func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none pro
 	if maker == nil || len(d.Downloads) == 0 {
 		return none, protocol.Errorf(protocol.CodeNotSupported, "This version can't build %s yet", d.Name)
 	}
-	hash, err := d.hash(embedded)
+	hash, err := d.hash()
 	if err != nil {
 		return none, err
 	}
@@ -240,7 +247,7 @@ func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none pro
 				return none, err
 			}
 		}
-		folder, was = now.Format("20060102-150405"), unfinished{Order: order, Hash: hash}
+		folder, was = now.Format("20060102-150405.000"), unfinished{Order: order, Hash: hash}
 	}
 	was.Starts = starts + 1
 	dir := filepath.Join(f.folder(d.ID), folder)

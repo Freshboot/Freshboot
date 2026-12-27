@@ -12,6 +12,11 @@ async function twoHosts() {
       "systems.build": () => ({}),
       "systems.cancel": () => ({}),
       "systems.delete": () => ({}),
+      "systems.log": ({ system, from }: { system: string; from: number }) => ({
+        from,
+        next: from + 7,
+        text: system,
+      }),
     },
   });
   await first.connect(server);
@@ -84,6 +89,29 @@ it("builds, cancels and deletes a system", async () => {
     "system.build_cancelled",
     "system.build_started",
   ]);
+});
+
+it("updates a system and shows the log of a build", async () => {
+  const { first, me } = await twoHosts();
+  const url = "/hosts/builtin/systems/debian-13";
+  await me.must(`POST ${url}/build`, { refresh: true });
+  expect(first.sent("systems.build")[0]?.params).toEqual({
+    system: "debian-13",
+    accepted: [],
+    refresh: true,
+  });
+  const { items } = await me.must("GET /audit?limit=1");
+  expect(items[0].action).toBe("system.update_started");
+
+  expect(await me.must(`GET ${url}/log?from=5`)).toEqual({
+    from: 5,
+    next: 12,
+    text: "debian-13",
+  });
+  expect((await me.ask(`GET ${url}/log?from=-1`)).status).toBe(400);
+  expect((await me.ask("GET /hosts/builtin/systems/beos/log")).status).toBe(
+    404,
+  );
 });
 
 it("removes a host once it has no open machines", async () => {

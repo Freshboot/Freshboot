@@ -2,7 +2,7 @@
 
 How Freshboot is built and the rules its parts agree on. When code and this file disagree, one of them is a bug. Change both in the same commit.
 
-Freshboot is in early development. The server and the host program work for Linux and Windows machines. Building systems, installing apps and Android only have their interfaces so far.
+Freshboot is in early development. The server and the host program work for Linux and Windows machines, and Debian and Ubuntu are built from nothing. Installing apps, building Windows and Android only have their interfaces so far.
 
 ## The parts
 
@@ -37,20 +37,22 @@ browser  -- /api/v1, /ws/v1 -->  server  <-- /host/v1 --  freshboot-host  -- ser
 
 `go/internal/` has one package per job. `cmd/freshboot-host` puts them together.
 
-| Package    | Job                                                                                      |
-| ---------- | ---------------------------------------------------------------------------------------- |
-| `protocol` | The messages in this file as Go types                                                    |
-| `host`     | The connection to the server, and the life of every machine: room, states, limits, files |
-| `desktop`  | A Windows or Linux machine, made of `vm`, `netwall`, `screen` and `helper`               |
-| `computer` | Measures this server and checks if it can run machines                                   |
-| `vm`       | Runs QEMU, saves a running system and opens copies of it                                 |
-| `android`  | Runs phones and tablets with Google's emulator                                           |
-| `netwall`  | The network of every machine and its rules                                               |
-| `screen`   | Picture, sound and input, for viewers and recordings                                     |
-| `helper`   | Talks to the helper inside a machine                                                     |
-| `guest`    | The helper itself: what runs inside a machine                                            |
-| `systems`  | The list of systems and how to build them                                                |
-| `fake`     | Made up systems and machines for development and CI. The only place that makes up things |
+| Package     | Job                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------- |
+| `protocol`  | The messages in this file as Go types                                                    |
+| `host`      | The connection to the server, and the life of every machine: room, states, limits, files |
+| `desktop`   | A Windows or Linux machine, made of `vm`, `netwall`, `screen` and `helper`               |
+| `computer`  | Measures this server and checks if it can run machines                                   |
+| `vm`        | Runs QEMU, saves a running system and opens copies of it                                 |
+| `android`   | Runs phones and tablets with Google's emulator                                           |
+| `netwall`   | The network of every machine and its rules                                               |
+| `screen`    | Picture, sound and input, for viewers and recordings                                     |
+| `helper`    | Talks to the helper inside a machine                                                     |
+| `guest`     | The helper itself: what runs inside a machine                                            |
+| `systems`   | The list of systems, how to build them and where they are kept                           |
+| `inventory` | The format of the list of everything in a system                                         |
+| `iso`       | Writes the small CD a system is set up with                                              |
+| `fake`      | Made up systems and machines for development and CI. The only place that makes up things |
 
 The interfaces between them:
 
@@ -61,7 +63,38 @@ The interfaces between them:
 - `netwall.Wall` takes over the network of a machine. Nothing gets through before that. Rules are checked on the real address when dialing, never only on a name.
 - `screen.Source` is one kind of screen. `screen.Session` is the one pipeline behind it for all viewers and the recording.
 - `helper.Client` talks over a serial port, never the network. When a system can't answer a question, it returns `ErrCantTell`.
-- `systems.Builder` builds systems. A failed build never replaces a system that works.
+- `systems.Builder` builds systems. A failed build never replaces a system that works. `systems.Factory` is the one that does the work, with a `systems.Maker` for each family.
+
+## How a system is built
+
+A system is a folder in `go/internal/systems/catalog/<id>`, and it is part of the host program. A new version of a system is a new folder. `system.json` has its name, sizes, downloads, checks, account, license note and the end of its support, see `systems.Definition`. The other files are for the `Maker` of its family. What systems have in common is in folders without a `system.json`, which `shared` names.
+
+A build runs these steps:
+
+| Step       | What                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------- |
+| `space`    | Is there room on the disk                                                                                 |
+| `download` | Gets the files of the publisher, or takes them from `/data/downloads`, and checks them                    |
+| `install`  | Boots the cloud image with a small CD. All that does is to install our helper                             |
+| `setup`    | `setup.sh` makes the desktop through the helper. Then it restarts and `finish.sh` runs in the new desktop |
+| `check`    | Runs the checks of the definition, then turns the system off                                              |
+| `compact`  | Makes the disk small. After this step a build survives a restart of the host                              |
+| `save`     | `Prepare`: boots it again, waits until it is quiet and saves it while it runs                             |
+| `test`     | Opens a copy, looks for an empty screen or open windows, runs the checks again and makes the clean list   |
+
+The first two are the same for every system, the others come from the `Maker`. `desktop` has the one for Linux.
+
+- The new system goes into a folder of its own, `<id>/<time>/`. The last thing a build does is to write its name into `<id>/system.json`. So one that fails, is cancelled or crashes never touches the system that works. Machines keep the old folder until the last one that uses it is closed.
+- A download has to have a checksum that the publisher signed, with the key in the folder of the system. Debian does not sign the checksums of its cloud images. There only the encrypted connection to debian.org vouches for them.
+- A line like `::progress 40 Installing the desktop` from a script is what people see. Everything else goes to `build.log`, which `systems.log` gives in parts. While a machine is being set up, people can watch its screen with a stream of the kind `build`.
+- An update (`refresh`) starts with a copy of the disk that is there and runs `update.sh` instead of `setup.sh`. The setting `systems.monthlyUpdates` does that for systems older than 30 days. It is off at first.
+- A build that the host program took down goes on by itself, at most 3 times.
+
+The account of Linux systems is `user` with the password `freshboot`. It is signed in by itself. Its keyring has no password, or the first app that keeps a secret would ask for one.
+
+### The clean list
+
+`clean.gz` in the folder of a system has everything a new machine has: files, packages, services, what starts by itself, accounts and settings. It is made in the test copy, so it has what every copy has. `Link.Inventory` makes the same list of any machine, and both are in the same order, so they can be compared side by side. The format is in the package `inventory`. A file has its size and time, and a hash only when it is smaller than 64 kB and in a folder where people and programs keep settings.
 
 ## How a machine opens
 
@@ -116,10 +149,11 @@ Without a server, machines go on for 10 minutes, or `FRESHBOOT_SERVER_LOST_AFTER
 
 `docker/qemu` builds QEMU with only the devices a machine has, without the emulator, VNC and SPICE. The image is `ghcr.io/freshboot/qemu`. Its tag is the version and a hash of the folder, so CI only builds it when something changes. `scripts/test-machines.sh` tests the engine in it with real machines.
 
-A folder in `/data/systems` has:
+`/data/systems/<id>` has `system.json`, which names the build that is used, the `build.log` of the last build and `screen.png` with what its test copy showed. The folder of a build has:
 
 | File                            | What                                                       |
 | ------------------------------- | ---------------------------------------------------------- |
+| `clean.gz`                      | The clean list                                             |
 | `image.json`                    | The id, profile and disk size                              |
 | `disk.qcow2`, `vars.fd`         | The installed disk and the settings of the firmware        |
 | `saved/<cpus>x<MB>/`            | A saved state, for machines of this size                   |
@@ -273,7 +307,7 @@ The server asks the host:
 
 | Methods                                                           | For                                                                |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `systems.list`, `.build`, `.cancel`, `.delete`                    | Systems of this host. A build answers at once and reports by event |
+| `systems.list`, `.build`, `.cancel`, `.delete`, `.log`            | Systems of this host. A build answers at once and reports by event |
 | `machine.open`, `.list`, `.wipe`, `.close`, `.limits`             | The life of a machine. The server makes the id                     |
 | `machine.put_file`, `.list_files`, `.install`, `.launch`, `.exec` | Files, apps and commands                                           |
 | `machine.input`, `.clipboard`, `.screenshot`, `.logs`, `.record`  | What a person can do, for the API                                  |
@@ -647,7 +681,8 @@ Everything is below `/data`, or `FRESHBOOT_DATA`.
 | `/data/systems`   | host   | Built systems and their saved state                                                                                                    |
 | `/data/machines`  | host   | One folder for each running machine. Emptied when the host starts                                                                      |
 | `/data/artifacts` | host   | What the server did not fetch yet                                                                                                      |
-| `/data/cache`     | host   | Downloads. Can be deleted at any time                                                                                                  |
+| `/data/downloads` | host   | Images of publishers for the next build. Can be deleted at any time                                                                    |
+| `/data/cache`     | host   | Files of builds. Can be deleted at any time                                                                                            |
 
 In the container `/data` itself belongs to root. `freshboot-start` makes the folders of the server and gives them to its user, so a new one also goes in `serverFolders` in `go/cmd/freshboot-start/rights.go`.
 
@@ -705,6 +740,8 @@ Rootless Docker and rootless Podman work too. There the person who runs the cont
 | `FRESHBOOT_MEMORY_MB`         | what is free             | The most memory for all machines                         |
 | `FRESHBOOT_SPARES`            | one for each Android     | Unused machines to keep open: `android-17-phone=2`       |
 | `FRESHBOOT_SERVER_LOST_AFTER` | `10m`                    | How long machines stay open without a server             |
+
+`freshboot-host systems build debian-13` builds a system without a server, and `systems list` shows what is there. Only one host program can use a data folder at a time.
 
 `freshboot-host check` says if this server can run machines: KVM, processor, memory, disk and QEMU, each with a plain answer. The same checks are in the hello. The host needs root, and other users have to be able to enter the data folder.
 

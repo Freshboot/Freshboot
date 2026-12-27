@@ -283,7 +283,9 @@ func (testBuilder) List() ([]protocol.System, error) {
 
 func (testBuilder) Unfinished() []systems.Order { return nil }
 
-func (testBuilder) Log(protocol.SystemID, int64) (none protocol.SystemsLogResult, _ error) { return none, nil }
+func (testBuilder) Log(protocol.SystemID, int64) (none protocol.SystemsLogResult, _ error) {
+	return none, nil
+}
 
 func (testBuilder) Build(ctx context.Context, _ systems.Order, _ systems.Watch) (system protocol.System, _ error) {
 	select {

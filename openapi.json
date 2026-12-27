@@ -2053,6 +2053,9 @@
                         "type": "string",
                         "maxLength": 64
                       }
+                    },
+                    "systems.monthlyUpdates": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -2068,7 +2071,8 @@
                     "network.block",
                     "apps.maxFileMb",
                     "apps.maxStorageGb",
-                    "links.allow"
+                    "links.allow",
+                    "systems.monthlyUpdates"
                   ],
                   "additionalProperties": false
                 }
@@ -2203,6 +2207,9 @@
                       "type": "string",
                       "maxLength": 64
                     }
+                  },
+                  "systems.monthlyUpdates": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -2315,6 +2322,9 @@
                         "type": "string",
                         "maxLength": 64
                       }
+                    },
+                    "systems.monthlyUpdates": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -2330,7 +2340,8 @@
                     "network.block",
                     "apps.maxFileMb",
                     "apps.maxStorageGb",
-                    "links.allow"
+                    "links.allow",
+                    "systems.monthlyUpdates"
                   ],
                   "additionalProperties": false
                 }
@@ -2413,6 +2424,7 @@
                 "host.changed",
                 "host.removed",
                 "system.build_started",
+                "system.update_started",
                 "system.build_cancelled",
                 "system.deleted",
                 "test.created",
@@ -3010,6 +3022,10 @@
                       "type": "string",
                       "pattern": "^[A-Za-z0-9_-]{1,64}$"
                     }
+                  },
+                  "refresh": {
+                    "default": false,
+                    "type": "boolean"
                   }
                 }
               }
@@ -3019,6 +3035,92 @@
         "responses": {
           "204": {
             "description": "It worked, there is no content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/hosts/{id}/systems/{system}/log": {
+      "get": {
+        "operationId": "getHostsIdSystemsSystemLog",
+        "tags": [
+          "Systems"
+        ],
+        "summary": "The log of the last build",
+        "description": "It comes in parts. Ask again from \"next\" until nothing new comes.\n\nNeeds the role admin.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "system",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9.-]{0,63}$"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "next": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 1000000
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "next",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -11819,6 +11921,28 @@
               "pattern": "^[A-Za-z0-9_-]{1,64}$"
             }
           },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "user": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "password": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "user",
+              "password"
+            ],
+            "additionalProperties": false
+          },
           "build": {
             "type": "object",
             "properties": {
@@ -11969,6 +12093,28 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,64}$"
             }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "account": {
+            "type": "object",
+            "properties": {
+              "user": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "password": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "user",
+              "password"
+            ],
+            "additionalProperties": false
           },
           "supportEndsAt": {
             "type": "string",

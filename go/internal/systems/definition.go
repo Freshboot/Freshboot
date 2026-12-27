@@ -46,6 +46,9 @@ type Definition struct {
 	// systems have in common.
 	Shared []string `json:"shared"`
 	Checks []Check  `json:"checks"`
+
+	// catalog is where the files are.
+	catalog fs.FS
 }
 
 // Download is one file of a publisher. Either SHA256 is known, or it comes from
@@ -80,18 +83,16 @@ func (d Definition) System() protocol.System {
 }
 
 // Files gives every file of the system and of its shared folders, by name.
-func (d Definition) Files() (map[string][]byte, error) { return d.files(embedded) }
-
-func (d Definition) files(catalog fs.FS) (map[string][]byte, error) {
+func (d Definition) Files() (map[string][]byte, error) {
 	files := map[string][]byte{}
 	// Its own folder last, so a file there wins.
 	for _, folder := range append(slices.Clone(d.Shared), string(d.ID)) {
 		root := path.Join("catalog", folder)
-		err := fs.WalkDir(catalog, root, func(name string, entry fs.DirEntry, err error) error {
+		err := fs.WalkDir(d.catalog, root, func(name string, entry fs.DirEntry, err error) error {
 			if err != nil || entry.IsDir() {
 				return err
 			}
-			files[name[len(root)+1:]], err = fs.ReadFile(catalog, name)
+			files[name[len(root)+1:]], err = fs.ReadFile(d.catalog, name)
 			return err
 		})
 		if err != nil {
@@ -102,8 +103,8 @@ func (d Definition) files(catalog fs.FS) (map[string][]byte, error) {
 }
 
 // hash changes when anything about the system does.
-func (d Definition) hash(catalog fs.FS) (string, error) {
-	files, err := d.files(catalog)
+func (d Definition) hash() (string, error) {
+	files, err := d.Files()
 	if err != nil {
 		return "", err
 	}
@@ -150,6 +151,7 @@ func load(catalog fs.FS) ([]Definition, error) {
 		if err := d.ID.UnmarshalText([]byte(folder.Name())); err != nil {
 			return nil, err
 		}
+		d.catalog = catalog
 		if len(d.Sizes) == 0 {
 			return nil, fmt.Errorf("%s has no sizes", folder.Name())
 		}

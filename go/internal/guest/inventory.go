@@ -51,7 +51,7 @@ func takeInventory(c *call) (any, error) {
 		}
 		return nil
 	}
-	err := walk(c.ctx, func(item inventory.Item) error {
+	err := walk(c.ctx, inventoryRoot, func(item inventory.Item) error {
 		if err := before(item); err != nil {
 			return err
 		}
@@ -71,10 +71,9 @@ func takeInventory(c *call) (any, error) {
 	return nil, out.Flush()
 }
 
-// walk goes through every file of the disk with the system, in the order of a
-// list.
-func walk(ctx context.Context, each func(inventory.Item) error) error {
-	root, err := os.Lstat(inventoryRoot)
+// walk goes through every file on the disk of a folder, in the order of a list.
+func walk(ctx context.Context, from string, each func(inventory.Item) error) error {
+	root, err := os.Lstat(from)
 	if err != nil {
 		return err
 	}
@@ -122,7 +121,7 @@ func walk(ctx context.Context, each func(inventory.Item) error) error {
 		}
 		return nil
 	}
-	return folder(inventoryRoot)
+	return folder(from)
 }
 
 func unixMode(mode fs.FileMode) uint32 {

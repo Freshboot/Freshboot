@@ -8,13 +8,15 @@ apt_get() {
   shift 2
   rm -f /run/apt-progress
   mkfifo /run/apt-progress
-  # The first half is the download.
-  awk -F: -v from="$from" -v to="$to" '
-    /^(dl|pm)status:/ {
-      now = int(from + (to - from) * (($1 == "pmstatus" ? 50 : 0) + $3 / 2) / 100)
-      if (now != last) { print "::progress " now; fflush() }
-      last = now
-    }' /run/apt-progress &
+  while IFS=: read -r kind _ percent _; do
+    # The first half is the download.
+    case $kind in
+      dlstatus) half=0 ;;
+      pmstatus) half=50 ;;
+      *) continue ;;
+    esac
+    echo "::progress $((from + (to - from) * (half + ${percent%%.*} / 2) / 100))"
+  done < /run/apt-progress &
   apt-get --assume-yes -o DPkg::Lock::Timeout=600 -o Dpkg::Use-Pty=0 -o APT::Status-Fd=3 "$@" 3> /run/apt-progress
   wait $!
 }
