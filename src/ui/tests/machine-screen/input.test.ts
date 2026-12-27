@@ -137,4 +137,32 @@ describe("SoundBuffer", () => {
     for (let i = 0; i < 50; i++) buffer.push(part(20));
     expect(buffer.bufferedMs).toBeLessThanOrEqual(200);
   });
+
+  it.each([0.99, 1, 1.01])(
+    "keeps up with a machine whose clock runs at %f, without a click",
+    (clock) => {
+      const buffer = new SoundBuffer();
+      const out = new Float32Array(128);
+      let made = 0;
+      let last = 0;
+      let step = 0;
+      const wave = (length: number) =>
+        Float32Array.from({ length }, () => Math.sin((made++ / 48) * 2.7));
+      // A minute in rounds of 128 samples. Pieces of 20 ms come a bit unevenly.
+      for (let played = 0; played < 60 * 48_000; played += 128) {
+        const late = (Math.floor(made / 960) % 3) * 240;
+        while (made + 960 + late <= played * clock) buffer.push([wave(960)]);
+        buffer.pull([out]);
+        for (const sample of out) {
+          if (played > 9600) step = Math.max(step, Math.abs(sample - last));
+          last = sample;
+        }
+      }
+      expect(buffer.gaps).toBe(0);
+      expect(buffer.bufferedMs).toBeGreaterThan(10);
+      expect(buffer.bufferedMs).toBeLessThan(120);
+      // The steepest place of the wave itself is 0.056.
+      expect(step).toBeLessThan(0.06);
+    },
+  );
 });

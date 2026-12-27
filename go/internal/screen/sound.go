@@ -46,7 +46,12 @@ func (s *sound) take(at time.Duration, samples []int16, send func(time.Duration,
 	}
 	waiting := time.Duration(len(s.samples)/soundChannels) * time.Second / soundRate
 	if off := at - (s.at + waiting); off > soundJump || off < -soundJump {
-		s.samples, s.at = s.samples[:0], at
+		// A machine that is a virtual machine in one is often a bit slow, so this
+		// also happens while sound plays. Then nothing of it may be lost.
+		if off > time.Second || off < -time.Second {
+			s.samples, waiting = s.samples[:0], 0
+		}
+		s.at = at - waiting
 	}
 	for _, sample := range samples {
 		s.samples = append(s.samples, float32(sample)/32768)
