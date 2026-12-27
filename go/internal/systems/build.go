@@ -90,9 +90,6 @@ type Made struct {
 	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 }
 
-// NewJob is a build without a Factory, for tests of a Maker.
-func NewJob(log io.Writer, watch Watch) *Job { return &Job{Log: log, watch: watch} }
-
 // Logf writes a line of our own to the log.
 func (j *Job) Logf(format string, args ...any) {
 	_, _ = fmt.Fprintf(j.Log, "[%s] %s\n", time.Now().UTC().Format(time.TimeOnly), fmt.Sprintf(format, args...))

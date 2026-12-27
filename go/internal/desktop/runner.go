@@ -288,7 +288,7 @@ mount -t tmpfs -o size=100% none "$folder"
 head -c "${free}M" /dev/zero > "$folder/zeros" || true
 umount "$folder"
 rmdir "$folder"`
-	var out limited
+	var out host.Output
 	code, err := link.Run(ctx, helper.Command{Line: line, As: protocol.AsAdmin, Stdout: &out, Stderr: &out})
 	if err == nil && code != 0 {
 		err = errors.New(helper.Clean(out.String(), 500))

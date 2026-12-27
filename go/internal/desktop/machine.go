@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 	"sync"
 	"time"
 
@@ -159,30 +158,14 @@ func (m *machine) Launch(ctx context.Context, options protocol.LaunchParams) (se
 	return seen, ctx.Err()
 }
 
-// limited keeps the start of an output.
-type limited struct {
-	text []byte
-	cut  bool
-}
-
-func (l *limited) Write(p []byte) (int, error) {
-	room := min(len(p), protocol.MaxExecOutput-len(l.text))
-	l.text = append(l.text, p[:room]...)
-	l.cut = l.cut || room < len(p)
-	return len(p), nil
-}
-
-// String gives valid text that is not longer than the bytes were.
-func (l *limited) String() string { return strings.ToValidUTF8(string(l.text), "?") }
-
 // Run implements host.Machine.
 func (m *machine) Run(ctx context.Context, command protocol.ExecParams) (protocol.ExecResult, error) {
-	var out, problems limited
+	var out, problems host.Output
 	code, err := m.helper.Run(ctx, helper.Command{Line: command.Command, As: command.As, Stdout: &out, Stderr: &problems})
 	if err != nil {
 		return protocol.ExecResult{}, err
 	}
-	return protocol.ExecResult{ExitCode: code, Stdout: out.String(), Stderr: problems.String(), Truncated: out.cut || problems.cut}, nil
+	return protocol.ExecResult{ExitCode: code, Stdout: out.String(), Stderr: problems.String(), Truncated: out.Cut || problems.Cut}, nil
 }
 
 // Terminal implements host.Machine.

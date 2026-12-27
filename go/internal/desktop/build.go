@@ -6,18 +6,15 @@ import (
 	"archive/tar"
 	"bytes"
 	"cmp"
-	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
-	"image/png"
 	"io"
 	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -38,7 +35,6 @@ const (
 	// offTime is how long a system may take to turn off, and to start again.
 	// Windows installs updates in both.
 	offTime   = 30 * time.Minute
-	checkTime = 2 * time.Minute
 	// startedTime is how long the checks may fail after a start.
 	startedTime = time.Minute
 	testTime    = 10 * time.Minute
@@ -325,14 +321,14 @@ func (b *build) script(ctx context.Context, name string) error {
 	if err := archive.Close(); err != nil {
 		return err
 	}
-	out := &progressLines{job: b.job}
+	out := &systems.Lines{Job: b.job}
 	if err := b.run(ctx, helper.Command{Line: b.family.unpack, Stdin: &packed}); err != nil {
 		return fmt.Errorf("could not copy the setup files: %w", err)
 	}
 	account := cmp.Or(b.job.Definition.Account, &protocol.Account{})
 	line := fmt.Sprintf(b.family.script, account.User, account.Password, path.Base(name))
 	if err := b.run(ctx, helper.Command{Line: line, Stdout: out}); err != nil {
-		return fmt.Errorf("%s: %w: %s", name, err, out.last)
+		return fmt.Errorf("%s: %w: %s", name, err, out.Last)
 	}
 	return nil
 }
@@ -375,7 +371,7 @@ func (b *build) restart(ctx context.Context) error {
 }
 
 func (b *build) check(ctx context.Context) error {
-	err := b.alive(ctx, testTime, func(ctx context.Context) error { return b.checks(ctx, b.helper, startedTime) })
+	err := b.alive(ctx, testTime, func(ctx context.Context) error { return b.job.Check(ctx, startedTime, attempt(b.helper)) })
 	if err != nil {
 		return err
 	}
@@ -404,38 +400,11 @@ func (b *build) off(ctx context.Context) error {
 	return nil
 }
 
-// checks runs the commands of the definition. It runs all of them, so one build
-// shows everything that is wrong. A desktop that just started gets patience, since
-// its sound and other parts may come a little later.
-func (b *build) checks(ctx context.Context, link *helper.Link, patience time.Duration) error {
-	var problems []error
-	last := time.Now().Add(patience)
-	for i, check := range b.job.Definition.Checks {
-		b.job.Progress(float64(i*100/len(b.job.Definition.Checks)), "Checking: "+check.Name)
-		err := b.try(ctx, link, check)
-		for err != nil && time.Now().Before(last) && pause(ctx, time.Second) == nil {
-			err = b.try(ctx, link, check)
-		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		if err != nil {
-			problems = append(problems, fmt.Errorf("%s: %w", check.Name, err))
-		}
+// attempt is a systems.Try with the helper.
+func attempt(link *helper.Link) systems.Try {
+	return func(ctx context.Context, check systems.Check, out io.Writer) (int, error) {
+		return link.Run(ctx, helper.Command{Line: check.Run, As: check.As, Stdout: out, Stderr: out})
 	}
-	return errors.Join(problems...)
-}
-
-func (b *build) try(ctx context.Context, link *helper.Link, check systems.Check) error {
-	ctx, cancel := context.WithTimeout(ctx, checkTime)
-	defer cancel()
-	var out limited
-	code, err := link.Run(ctx, helper.Command{Line: check.Run, As: check.As, Stdout: &out, Stderr: &out})
-	b.job.Logf("%s gives %d\n%s", check.Name, code, out.String())
-	if err == nil && code != 0 {
-		err = errors.New(cmp.Or(helper.Clean(out.String(), 300), "it does not work"))
-	}
-	return err
 }
 
 func (b *build) compact(ctx context.Context) error {
@@ -489,7 +458,7 @@ func (b *build) test(ctx context.Context) (err error) {
 	}
 	b.job.Logf("A copy was open after %d ms", time.Since(started).Milliseconds())
 	b.job.Picture(picture)
-	if err := notBlank(picture); err != nil {
+	if err := systems.Drawn(picture); err != nil {
 		return err
 	}
 	if err := pause(ctx, calmTime); err != nil {
@@ -508,104 +477,13 @@ func (b *build) test(ctx context.Context) (err error) {
 			return fmt.Errorf("a new machine has an open window: %s (%s)", window.Title, window.Program)
 		}
 	}
-	if err := b.checks(ctx, m.helper, 0); err != nil {
+	if err := b.job.Check(ctx, 0, attempt(m.helper)); err != nil {
 		return err
 	}
 	b.job.Progress(-1, "Listing what a clean machine has")
 	return b.cleanList(ctx, m.helper)
 }
 
-// notBlank is for a screen that shows nothing.
-func notBlank(picture []byte) error {
-	shown, err := png.Decode(bytes.NewReader(picture))
-	if err != nil {
-		return err
-	}
-	size := shown.Bounds()
-	colors := map[any]bool{}
-	for y := size.Min.Y; y < size.Max.Y; y += 4 {
-		for x := size.Min.X; x < size.Max.X; x += 4 {
-			colors[shown.At(x, y)] = true
-		}
-	}
-	if len(colors) < 10 {
-		return errors.New("the screen of a copy is empty")
-	}
-	return nil
-}
-
 func (b *build) cleanList(ctx context.Context, link *helper.Link) error {
-	file, err := os.OpenFile(filepath.Join(b.job.Dir, systems.CleanFile), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	packed := gzip.NewWriter(file)
-	list := inventory.NewWriter(packed)
-	count := 0
-	started := time.Now()
-	err = link.Inventory(ctx, func(item inventory.Item) error {
-		count++
-		return list.Write(item)
-	})
-	if err = errors.Join(err, list.Flush(), packed.Close(), file.Close()); err != nil {
-		return err
-	}
-	if count < 1000 {
-		return fmt.Errorf("the list of a clean machine only has %d things", count)
-	}
-	b.job.Logf("The list has %d things, it took %d ms", count, time.Since(started).Milliseconds())
-	return nil
-}
-
-// progressLines writes to the log and picks out what a script says about how
-// far it is.
-type progressLines struct {
-	job  *systems.Job
-	line []byte
-	// last is the last thing it said, which often is what went wrong.
-	last string
-}
-
-// What a script can say. The version is more exact than what we know before, and
-// the end is when an evaluation stops working.
-const (
-	progressMark = "::progress "
-	versionMark  = "::version "
-	expiresMark  = "::expires "
-)
-
-func (p *progressLines) Write(data []byte) (int, error) {
-	for part := range bytes.Lines(data) {
-		p.line = append(p.line, part[:min(len(part), 1000)]...)
-		if part[len(part)-1] != '\n' {
-			break
-		}
-		p.take(strings.TrimSpace(helper.Clean(string(p.line), 1000)))
-		p.line = p.line[:0]
-	}
-	if len(p.line) > 4000 {
-		p.line = p.line[:0]
-	}
-	return len(data), nil
-}
-
-func (p *progressLines) take(line string) {
-	if version, found := strings.CutPrefix(line, versionMark); found {
-		p.job.Made.Version = helper.Clean(version, 50)
-	}
-	if end, found := strings.CutPrefix(line, expiresMark); found {
-		p.job.Made.ExpiresAt, _ = time.Parse(time.RFC3339, end)
-	}
-	rest, found := strings.CutPrefix(line, progressMark)
-	if !found {
-		if line != "" {
-			p.last = line
-			_, _ = fmt.Fprintln(p.job.Log, line)
-		}
-		return
-	}
-	number, message, _ := strings.Cut(rest, " ")
-	if percent, err := strconv.ParseFloat(number, 64); err == nil && percent == percent {
-		p.job.Progress(percent, helper.Clean(message, 100))
-	}
+	return b.job.CleanList(func(add func(inventory.Item) error) error { return link.Inventory(ctx, add) })
 }

@@ -122,21 +122,6 @@ func TestAddDrivers(t *testing.T) {
 	}
 }
 
-func TestScriptMarks(t *testing.T) {
-	var log bytes.Buffer
-	job := systems.NewJob(&log, &told{})
-	lines := &progressLines{job: job}
-	for _, line := range []string{"::version 26H2 (build 26300.9457)", "::expires 2027-03-27T12:00:00Z", "::expires soon"} {
-		_, _ = lines.Write([]byte(line + "\r\n"))
-		if job.Made.Version != "26H2 (build 26300.9457)" {
-			t.Errorf("the version is %q", job.Made.Version)
-		}
-		if strings.HasPrefix(line, "::expires 2") && job.Made.ExpiresAt.Year() != 2027 {
-			t.Errorf("it ends at %s", job.Made.ExpiresAt)
-		}
-	}
-}
-
 func TestFamilies(t *testing.T) {
 	for _, d := range systems.Definitions() {
 		if d.Family != protocol.Android && families[d.Family].media == nil {
