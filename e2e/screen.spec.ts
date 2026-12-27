@@ -314,6 +314,40 @@ test("the wall gets a small picture a few times a second", async ({
     .toBe(true);
 });
 
+test("the settings of a phone show what the phone says", async ({
+  stack,
+  page,
+}) => {
+  const { id, screen } = await show(
+    stack,
+    page,
+    "&form=phone",
+    "android-17-phone",
+  );
+  await hasControl(screen);
+  const settings = async () => {
+    const response = await fetch(`${stack.url}/api/v1/machines/${id}/phone`);
+    return (await response.json()) as unknown;
+  };
+  await page.getByRole("button", { name: "Phone settings" }).click();
+  await page.getByRole("switch", { name: "Dark mode" }).click();
+  await expect(page.getByRole("switch", { name: "Dark mode" })).toBeChecked();
+  const place = page.getByRole("textbox", { name: "Location" });
+  await place.fill("nowhere");
+  await page.getByRole("button", { name: "Set location" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await place.fill("52.52, 13.405");
+  await page.getByRole("button", { name: "Set location" }).click();
+  await expect.poll(settings).toEqual({
+    dark: true,
+    fontScale: 1,
+    locale: "en-US",
+    location: { latitude: 52.52, longitude: 13.405 },
+  });
+  await page.keyboard.press("Escape");
+  await expect(screen).toBeFocused();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 

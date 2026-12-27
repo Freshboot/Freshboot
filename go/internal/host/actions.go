@@ -248,6 +248,17 @@ func (h *Host) Clipboard(_ context.Context, params protocol.ClipboardParams) (pr
 	})
 }
 
+// Phone implements Backend.
+func (h *Host) Phone(_ context.Context, params protocol.PhoneParams) (protocol.PhoneSettings, error) {
+	return ask(h, params.Machine, shortTime, func(ctx context.Context, r *run) (protocol.PhoneSettings, error) {
+		phone, ok := r.copy.(Phone)
+		if !ok {
+			return protocol.PhoneSettings{}, protocol.Errorf(protocol.CodeNotSupported, "Only phones and tablets have these settings")
+		}
+		return phone.Adjust(ctx, params.Settings)
+	})
+}
+
 // SetNetwork implements Backend.
 func (h *Host) SetNetwork(_ context.Context, params protocol.NetworkParams) (protocol.None, error) {
 	return ask(h, params.Machine, shortTime, func(_ context.Context, r *run) (none protocol.None, err error) {

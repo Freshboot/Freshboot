@@ -156,9 +156,11 @@ export function MachineScreen({
 
   const tools = (
     <ScreenTools
+      machine={machine.id}
       session={session}
       state={state}
       isPhone={isPhone}
+      isShared={share !== undefined}
       typing={isTyping}
       onTyping={(next) => {
         setTyping(next);

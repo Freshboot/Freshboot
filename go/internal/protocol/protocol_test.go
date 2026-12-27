@@ -33,6 +33,7 @@ var methods = map[string]shape{
 	"machine.exec":       {ExecParams{}, ExecResult{}},
 	"machine.input":      {InputParams{}, None{}},
 	"machine.clipboard":  {ClipboardParams{}, ClipboardResult{}},
+	"machine.phone":      {PhoneParams{}, PhoneSettings{}},
 	"machine.screenshot": {MachineParams{}, ArtifactResult{}},
 	"machine.logs":       {LogsParams{}, ArtifactResult{}},
 	"machine.record":     {RecordParams{}, None{}},

@@ -1,6 +1,7 @@
 package fake
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -52,6 +53,7 @@ type machine struct {
 	clipboard string
 	files     []protocol.FileInfo
 	log       []protocol.LogEntry
+	settings  protocol.PhoneSettings
 }
 
 // Warm implements host.Machine.
@@ -252,6 +254,22 @@ func (m *machine) Clipboard(context.Context) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.clipboard, nil
+}
+
+// Adjust implements host.Phone.
+func (m *machine) Adjust(_ context.Context, want protocol.PhoneSettings) (protocol.PhoneSettings, error) {
+	if m.spec.System.Family != protocol.Android {
+		return want, protocol.Errorf(protocol.CodeNotSupported, "Only phones and tablets have these settings")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	dark, scale, locale := false, 1.0, "en-US"
+	have := &m.settings
+	have.Dark = cmp.Or(want.Dark, have.Dark, &dark)
+	have.FontScale = cmp.Or(want.FontScale, have.FontScale, &scale)
+	have.Locale = cmp.Or(want.Locale, have.Locale, &locale)
+	have.Location = cmp.Or(want.Location, have.Location)
+	return *have, nil
 }
 
 // Logs implements host.Machine.

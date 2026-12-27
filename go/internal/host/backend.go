@@ -51,6 +51,7 @@ type Backend interface {
 	Exec(context.Context, protocol.ExecParams) (protocol.ExecResult, error)
 	Input(context.Context, protocol.InputParams) (protocol.None, error)
 	Clipboard(context.Context, protocol.ClipboardParams) (protocol.ClipboardResult, error)
+	Phone(context.Context, protocol.PhoneParams) (protocol.PhoneSettings, error)
 	Screenshot(context.Context, protocol.MachineParams) (protocol.ArtifactResult, error)
 	Logs(context.Context, protocol.LogsParams) (protocol.ArtifactResult, error)
 	Record(context.Context, protocol.RecordParams) (protocol.None, error)
@@ -98,6 +99,7 @@ func handlers(b Backend) map[string]handler {
 		"machine.exec":       handle(b.Exec),
 		"machine.input":      handle(b.Input),
 		"machine.clipboard":  handle(b.Clipboard),
+		"machine.phone":      handle(b.Phone),
 		"machine.screenshot": handle(b.Screenshot),
 		"machine.logs":       handle(b.Logs),
 		"machine.record":     handle(b.Record),

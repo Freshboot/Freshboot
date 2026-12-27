@@ -408,6 +408,43 @@ func TestScreenshot(t *testing.T) {
 	}
 }
 
+// redFirst gives pictures the way Android does.
+type redFirst struct {
+	*screentest.Source
+	picture *image.RGBA
+}
+
+func (r redFirst) Listen(listener screen.Listener) error {
+	size := r.picture.Rect.Size()
+	listener.Size(size.X, size.Y, 0)
+	listener.Update(screen.Picture{
+		Pixels: r.picture.Pix, Stride: r.picture.Stride, Width: size.X, Height: size.Y, RedFirst: true,
+	}, []image.Rectangle{r.picture.Rect})
+	return nil
+}
+
+func TestRedFirst(t *testing.T) {
+	picture := screentest.Clip(3, image.Pt(321, 201))
+	session, err := screen.New(redFirst{&screentest.Source{}, picture}, screen.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = session.Close() }()
+	data, err := session.Screenshot(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := image.NewRGBA(decoded.Bounds())
+	draw.Draw(got, got.Rect, decoded, image.Point{}, draw.Src)
+	if problem := different(got, picture); problem != "" {
+		t.Error(problem)
+	}
+}
+
 func TestClosedScreen(t *testing.T) {
 	source, session := begin(t, screen.Options{})
 	source.Show(page(image.Pt(320, 240), 0))

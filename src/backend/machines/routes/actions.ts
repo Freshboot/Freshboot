@@ -2,7 +2,7 @@ import { pipeline } from "node:stream/promises";
 import type { Response } from "express";
 import { z } from "zod";
 import { Id } from "../../../types/common.ts";
-import { hostMethods } from "../../../types/host-protocol.ts";
+import { hostMethods, PhoneSettings } from "../../../types/host-protocol.ts";
 import { Operation } from "../../../types/tests.ts";
 import { userOf } from "../../auth/caller.ts";
 import { can, type Caller } from "../../auth/permissions.ts";
@@ -20,6 +20,9 @@ const waiting = z.object({
 });
 const ABOUT_WAITING =
   "It answers with 200 when it is over, and `state` says how it went. After `wait` seconds it answers with 202, then follow it with GET /api/v1/operations/{id}.";
+
+const PHONE_SETTINGS =
+  "Dark mode, how large text is, the language and where the phone is. Windows and Linux machines don't have them.";
 
 const Seconds = z.int().min(1).max(3600);
 const { shape: installing } = hostMethods["machine.install"].params;
@@ -296,6 +299,35 @@ export function actionRoutes(services: Services): Route[] {
         screens.assertFree(params.id, userOf(caller).id);
         screens.gaveText(params.id, userOf(caller).id);
         return host.request("machine.clipboard", { machine: params.id, text });
+      },
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/machines/:id/phone",
+      tag,
+      summary: "The settings of a phone or tablet",
+      description: PHONE_SETTINGS,
+      params,
+      response: PhoneSettings,
+      handle: ({ params, caller }) => {
+        const { host } = use(params.id, caller);
+        const settings = {};
+        return host.request("machine.phone", { machine: params.id, settings });
+      },
+    }),
+    defineRoute({
+      method: "PATCH",
+      path: "/api/v1/machines/:id/phone",
+      tag,
+      summary: "Changes the settings of a phone or tablet",
+      description: PHONE_SETTINGS,
+      params,
+      body: PhoneSettings,
+      response: PhoneSettings,
+      handle: ({ params, body: settings, caller }) => {
+        const { host } = use(params.id, caller);
+        screens.assertFree(params.id, userOf(caller).id);
+        return host.request("machine.phone", { machine: params.id, settings });
       },
     }),
     defineRoute({

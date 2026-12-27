@@ -75,6 +75,18 @@ func (c *canvas) update(from Picture, areas []image.Rectangle, version uint64, n
 func (c *canvas) take(from Picture, area image.Rectangle) bool {
 	var different uint64
 	length := area.Dx() * 4
+	if from.RedFirst {
+		for y := area.Min.Y; y < area.Max.Y; y++ {
+			in := from.Pixels[y*from.Stride+area.Min.X*4:][:length]
+			out := c.pixels[(y*c.width+area.Min.X)*4:][:length]
+			for ; len(in) >= 4 && len(out) >= 4; in, out = in[4:], out[4:] {
+				value := binary.LittleEndian.Uint32(in) | 0xff000000
+				different |= uint64(value ^ binary.LittleEndian.Uint32(out))
+				binary.LittleEndian.PutUint32(out, value)
+			}
+		}
+		return different != 0
+	}
 	for y := area.Min.Y; y < area.Max.Y; y++ {
 		in := from.Pixels[y*from.Stride+area.Min.X*4:][:length]
 		out := c.pixels[(y*c.width+area.Min.X)*4:][:length]

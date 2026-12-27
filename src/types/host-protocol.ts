@@ -48,6 +48,27 @@ export const FileRef = z.object({
   path: z.string().max(500).startsWith("/host/v1/files/"),
 });
 
+/** What apps on a phone have to get along with. Nobody knows what is missing. */
+export const PhoneSettings = z.object({
+  dark: z.boolean().optional(),
+  /** How large text is, 1 is normal. */
+  fontScale: z.number().min(0.5).max(2).optional(),
+  /** A language and a country, like de-DE. */
+  locale: z
+    .string()
+    .max(35)
+    .regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/)
+    .optional(),
+  /** In degrees. */
+  location: z
+    .object({
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+    })
+    .optional(),
+});
+export type PhoneSettings = z.infer<typeof PhoneSettings>;
+
 /** Something a machine left behind that the server should fetch and keep. */
 export const Artifact = z.object({
   id: Id,
@@ -346,6 +367,14 @@ export const hostMethods = {
       text: z.string().max(262_144).optional(),
     }),
     result: z.object({ text: z.string().max(262_144) }),
+  },
+  /**
+   * Changes the settings of a phone that are there, and answers with all of
+   * them. Only phones and tablets have it.
+   */
+  "machine.phone": {
+    params: z.object({ machine: Id, settings: PhoneSettings }),
+    result: PhoneSettings,
   },
   "machine.screenshot": {
     params: MachineOnly,

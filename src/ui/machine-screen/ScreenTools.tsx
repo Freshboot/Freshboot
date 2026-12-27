@@ -31,6 +31,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { copyToClipboard } from "@/lib/clipboard";
 import { LEAVE_KEYS } from "./keyboard";
 import { PeopleButton } from "./PeopleButton";
+import { PhoneSettings } from "./PhoneSettings";
 import type { ScreenSession, ScreenState } from "./session";
 
 /** Keys the browser or this computer would keep for itself. */
@@ -49,9 +50,12 @@ const SIZES = [
 ] as const;
 
 export interface ToolsProps {
+  machine: string;
   session: ScreenSession;
   state: ScreenState;
   isPhone: boolean;
+  /** Opened with a shared link, which is only for the screen. */
+  isShared: boolean;
   typing: boolean;
   onTyping: (typing: boolean) => void;
   size: string;
@@ -89,6 +93,13 @@ export function ScreenTools(props: ToolsProps) {
       <ClipboardButton {...props} />
       <SoundButton {...props} />
       {!isPhone && <SizeMenu {...props} />}
+      {isPhone && !props.isShared && (
+        <PhoneSettings
+          machine={props.machine}
+          disabled={!state.control}
+          onClosed={backToMachine(onDone)}
+        />
+      )}
       <PeopleButton {...props} />
       {props.zoomed && (
         <IconButton label={t("screen.wholeView")} onClick={props.onUnzoom}>

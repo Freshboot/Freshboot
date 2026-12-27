@@ -89,6 +89,13 @@ type Machine interface {
 	Close() error
 }
 
+// Phone is a Machine that is a phone or a tablet.
+type Phone interface {
+	Machine
+	// Adjust changes what is there and gives all settings after that.
+	Adjust(ctx context.Context, settings protocol.PhoneSettings) (protocol.PhoneSettings, error)
+}
+
 // ErrTurnedOff is the end of a machine whose system shut itself down.
 var ErrTurnedOff = errors.New("the machine turned itself off")
 

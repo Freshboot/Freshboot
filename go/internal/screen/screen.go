@@ -49,6 +49,8 @@ type Picture struct {
 	Pixels        []byte
 	Stride        int
 	Width, Height int
+	// RedFirst says that red and blue are the other way round.
+	RedFirst bool
 }
 
 // Viewer is the stream to one browser. Messages are frames from package

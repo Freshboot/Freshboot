@@ -342,6 +342,29 @@ type ClipboardResult struct {
 	Text string `json:"text"`
 }
 
+// Location is a place on earth, in degrees.
+type Location struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
+
+// PhoneSettings are what apps have to get along with. What is nil stays, and
+// nobody knows it in an answer.
+type PhoneSettings struct {
+	Dark *bool `json:"dark,omitzero"`
+	// FontScale is how large text is, 1 is normal.
+	FontScale *float64 `json:"fontScale,omitzero"`
+	// Locale is a language and a country, like de-DE.
+	Locale   *string   `json:"locale,omitzero"`
+	Location *Location `json:"location,omitzero"`
+}
+
+// PhoneParams changes the settings of a phone.
+type PhoneParams struct {
+	Machine  ID            `json:"machine"`
+	Settings PhoneSettings `json:"settings"`
+}
+
 // Kinds of artifacts.
 const (
 	ArtifactScreenshot = "screenshot"

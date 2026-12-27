@@ -1077,6 +1077,16 @@
       "power": "Power",
       "rotate": "Rotate"
     },
+    "phone": {
+      "title": "Phone settings",
+      "dark": "Dark mode",
+      "text": "Text size",
+      "language": "Language",
+      "location": "Location",
+      "locationHint": "Latitude and longitude",
+      "badLocation": "Type two numbers, like 52.5200, 13.4050",
+      "setLocation": "Set location"
+    },
     "number": {
       "mode": "Mode",
       "tiles": "Tiles",

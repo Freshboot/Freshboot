@@ -52,6 +52,8 @@ const changes = (test: string, machine: string) => [
   ],
   ["GET", `/machines/${machine}/clipboard`],
   ["PUT", `/machines/${machine}/clipboard`, { text: "x" }],
+  ["GET", `/machines/${machine}/phone`],
+  ["PATCH", `/machines/${machine}/phone`, { dark: true }],
 ];
 const looks = (test: string, machine: string, operation: string) => [
   `GET /tests/${test}`,

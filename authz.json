@@ -299,6 +299,14 @@
       "access": "member",
       "note": "Your own tests. An admin can also use those of others."
     },
+    "GET /api/v1/machines/:id/phone": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "PATCH /api/v1/machines/:id/phone": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
     "GET /api/v1/operations/:id": {
       "access": "viewer",
       "note": "Your own or public tests."
