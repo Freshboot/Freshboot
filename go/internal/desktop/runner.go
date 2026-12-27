@@ -191,7 +191,7 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 		return ended(fmt.Errorf("could not update the helper: %w", err))
 	}
 	// Once before it is saved, so what the system reads and starts for this is
-	// in memory in every copy. It saves half of the time.
+	// in memory in every copy, which is faster.
 	if err := rehearse(boot, link); err != nil {
 		return ended(fmt.Errorf("could not set a name: %w", err))
 	}

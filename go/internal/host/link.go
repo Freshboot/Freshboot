@@ -400,7 +400,7 @@ func (l *Link) openStream(ctx context.Context, params protocol.StreamOpenParams)
 		if err != nil && params.Target.Kind != protocol.StreamScreen {
 			_ = stream.SendJSON(ctx, protocol.StreamError{Type: "error", Error: protocol.AsError(err)})
 		}
-		if err != nil && websocket.CloseStatus(err) == -1 && !strings.Contains(err.Error(), "EOF") {
+		if err != nil && !errors.Is(err, context.Canceled) && websocket.CloseStatus(err) == -1 && !strings.Contains(err.Error(), "EOF") {
 			l.log.Warn("a stream ended with an error", "kind", params.Target.Kind, "error", err)
 		}
 		_ = conn.Close(websocket.StatusNormalClosure, "")

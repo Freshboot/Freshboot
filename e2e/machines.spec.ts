@@ -87,8 +87,8 @@ test("machines outlive a restart of the server", async ({ stack }) => {
     state: { state: "ready", run: 1 },
   });
 
-  // A host that starts again has no machines any more.
-  await stack.stopHost();
+  // A host that crashed has no machines any more.
+  await stack.stopHost("SIGKILL");
   await stack.startHost();
   await expect
     .poll(() => api.machine(id))
@@ -96,4 +96,16 @@ test("machines outlive a restart of the server", async ({ stack }) => {
       state: { state: "closed" },
       failure: { code: "missing" },
     });
+});
+
+test("a host that is stopped closes its machines first", async ({ stack }) => {
+  const api = client(stack.url);
+  const opened = await api.open({ name: "Goes", systems });
+  const id = opened.machines[0]?.id ?? "";
+  await expect.poll(() => api.state(id)).toBe("ready");
+  await stack.stopHost();
+  expect(await api.machine(id)).toMatchObject({
+    state: { state: "closed" },
+    failure: null,
+  });
 });

@@ -15,7 +15,8 @@ export interface Stack {
   /** Starts it again on the same data, and waits for the host. */
   restartServer(): Promise<void>;
   startHost(): Promise<void>;
-  stopHost(): Promise<void>;
+  /** Without a signal it ends in order, SIGKILL is a crash. */
+  stopHost(signal?: "SIGKILL"): Promise<void>;
   close(): Promise<void>;
   /** Connects one more fake host. */
   addHost(name: string): Promise<void>;
@@ -54,10 +55,10 @@ async function openStack(dataDir: string, dev: boolean): Promise<Stack> {
   };
   const isRunning = (program: ChildProcess) =>
     program.exitCode === null && program.signalCode === null;
-  const end = async (program: ChildProcess) => {
+  const end = async (program: ChildProcess, signal?: "SIGKILL") => {
     if (!isRunning(program)) return;
     const ended = once(program, "exit");
-    program.kill();
+    program.kill(signal);
     await ended;
   };
   const stack: Stack = {
@@ -77,8 +78,8 @@ async function openStack(dataDir: string, dev: boolean): Promise<Stack> {
       fs.writeFileSync(file, token, { mode: 0o600 });
       others.push(await run(file));
     },
-    async stopHost() {
-      if (host) await end(host);
+    async stopHost(signal) {
+      if (host) await end(host, signal);
     },
     async close() {
       await Promise.all([host, ...others].map((one) => one && end(one)));

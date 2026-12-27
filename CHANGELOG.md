@@ -13,6 +13,11 @@
 - Recordings as MP4 with sound and the pointer, which still play when the server crashes in the middle
 - Screenshots as PNG in full quality
 - Clean machines start from a saved running system in a fraction of a second, and close without leaving anything behind
+- Every machine has its own name, id, random numbers, time and time zone
+- Machines that don't fit wait in line with the reason, and start on their own when there is room
+- Machines stay open for 10 minutes when the server is away, for example during an update
+- Time limits and idle limits for machines, with a warning before they close
+- `freshboot-host check` says in plain words if a server can run machines
 - A system is saved again on its own when the processor or QEMU changed, without installing it again
 - Machines reach the internet, but not the server, the host, private networks or other machines unless an admin allows it
 - Machines can be offline or on a slow 3G, 4G, bad Wi-Fi or satellite connection, changed while they run

@@ -149,7 +149,7 @@ func TestAQuietConnectionStays(t *testing.T) {
 	writeTimeout, pingEvery = 200*time.Millisecond, 500*time.Millisecond
 	// Registered before the link, so it runs after the link has stopped.
 	t.Cleanup(func() { writeTimeout, pingEvery = timeout, every })
-	conns := startLink(t, &slowBackend{finish: make(chan struct{}), send: make(chan func(protocol.Event), 1)})
+	conns := startLink(t, &slowBackend{finish: make(chan struct{}), send: make(chan func(protocol.Event) bool, 1)})
 
 	conn := <-conns
 	welcome(t, conn)

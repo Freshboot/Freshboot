@@ -2,7 +2,7 @@
 
 How Freshboot is built and the rules its parts agree on. When code and this file disagree, one of them is a bug. Change both in the same commit.
 
-Freshboot is in early development. The server, the protocol and a fake host work. `vm`, `netwall`, `screen` and `helper` are done too. The other packages that run real machines only have their interfaces so far.
+Freshboot is in early development. The server and the host program work for Linux and Windows machines. Building systems, installing apps and Android only have their interfaces so far.
 
 ## The parts
 
@@ -34,12 +34,14 @@ browser  -- /api/v1, /ws/v1 -->  server  <-- /host/v1 --  freshboot-host  -- ser
 
 ### Go packages
 
-`go/internal/` has one package per job. Only `host` knows most of the others.
+`go/internal/` has one package per job. `cmd/freshboot-host` puts them together.
 
 | Package    | Job                                                                                      |
 | ---------- | ---------------------------------------------------------------------------------------- |
 | `protocol` | The messages in this file as Go types                                                    |
-| `host`     | The connection to the server, and the machines behind it                                 |
+| `host`     | The connection to the server, and the life of every machine: room, states, limits, files |
+| `desktop`  | A Windows or Linux machine, made of `vm`, `netwall`, `screen` and `helper`               |
+| `computer` | Measures this server and checks if it can run machines                                   |
 | `vm`       | Runs QEMU, saves a running system and opens copies of it                                 |
 | `android`  | Runs phones and tablets with Google's emulator                                           |
 | `netwall`  | The network of every machine and its rules                                               |
@@ -51,7 +53,8 @@ browser  -- /api/v1, /ws/v1 -->  server  <-- /host/v1 --  freshboot-host  -- ser
 
 The interfaces between them:
 
-- `host.Backend` answers each request of the protocol. The real host and `fake` are the two of them. `host.Link` keeps the connection and calls it.
+- `host.Backend` answers each request of the protocol. `host.Host` is the only one outside of tests. `host.Link` keeps the connection and calls it.
+- `host.Runner` opens copies for one or more families. `desktop` and `fake` are runners, so the fake host uses the same rules for states and room as the real one.
 - `host.Machine` is one running copy. QEMU with the helper and the Android emulator both fit it, so the rest can't tell them apart. It does what it is told and says what it saw. Which state that is gets decided in `host`.
 - `vm.Engine` builds, saves and opens. A `vm.VM` is one running QEMU and has the connections for `netwall`, `screen` and `helper`. `Config.Settle` says when a system that just started is ready to be saved.
 - `netwall.Wall` takes over the network of a machine. Nothing gets through before that. Rules are checked on the real address when dialing, never only on a name.
@@ -67,6 +70,10 @@ The interfaces between them:
 2. `Prepare` boots the installed system on a new layer, waits until it is ready, stops it and writes its memory and devices to files. Then it reads them, so the kernel has them in memory. The host does this for each system at the start.
 3. `Open` starts a new QEMU process with the saved state. That takes about 100 ms.
 
+`host` does the rest at the same time where it can. The rules of the network are there before the copy runs. As soon as it runs, viewers and the recording see its screen, and the helper gives it its identity. Then the machine is `ready`, and the first `ready` has the milliseconds from the start until each part was done: `copy`, `screen` and `identity`. A `queued` machine starts to count when it leaves the line.
+
+Before a system is saved it gets an identity once as a rehearsal. What it reads and starts for that is then in the memory of every copy, which saves about a quarter of the time.
+
 The memory of a copy is a private map of the saved file. All copies share its pages in the memory of the host, and the kernel makes an own page for a copy when it writes to one. The disk is a new layer over the saved one, over the installed one. QEMU gets the saved files already open and only for reading, so no copy can change them or see another one.
 
 The copies are equal, also in their network address. `vmgenid` tells the system to make new random numbers, and the helper sets the clock and the name.
@@ -76,6 +83,22 @@ The copies are equal, also in their network address. `vmgenid` tells the system 
 A state only works with the same QEMU, processor and virtual hardware. `saved.json` has a hash of each, and `Fits` compares them with this host. When one is different, `Prepare` and `Open` save the system again from its installed disk. Nothing is installed again. The installed disk can move to another host, a saved state can't.
 
 The virtual hardware of a system is its profile in `profile.go`. An installed system keeps its profile, so one that was released does not change.
+
+The hash of our helper is in there too, so an update of Freshboot also puts the new helper into each system.
+
+### Room
+
+Every machine gets a claim on its whole memory plus 256 MB for QEMU and its screen, and on 4 GB of disk, before it starts. What counts is what is free now, less what others claimed but don't use yet, less a reserve for the server itself: a sixteenth of the memory, between 512 MB and 2 GB, and 5 GB of disk. Free memory is the smaller one of `MemAvailable` and what the cgroup of the container allows.
+
+- What does not fit waits in one line in the order it came, as `queued` with its place and the reason `no_memory`, `no_disk` or `preparing`. Nobody overtakes, and it starts by itself. What can never fit on this server is refused at once.
+- Spares are open machines that nobody has used. They are for systems that start slowly, so only for Android unless `FRESHBOOT_SPARES` says more. A spare is offline until it is used, is used once, and is closed when somebody needs its room.
+- When the server still runs low, for example because of another program, the host says so in `host.health`, closes the spares and starts nothing new. A machine somebody uses is never closed for this. When the disk is full, machines pause and go on when there is space.
+
+### The end of a machine
+
+A machine closes when it is asked to, was idle for too long, reached its time limit, turned itself off or crashed. `machine.closing_soon` comes before a limit closes it.
+
+Without a server, machines go on for 10 minutes, or `FRESHBOOT_SERVER_LOST_AFTER`. After a new connection the server gets the full list with every state it missed. On SIGTERM the host closes its machines, saves their recordings and tells the server. After a crash the kernel ends every process of a machine. The next start deletes their folders and keeps what was recorded.
 
 ### Walls around QEMU
 
@@ -248,7 +271,7 @@ A wipe is a close and an open with the same id. `run` counts from 1 and goes up 
 
 ### Files
 
-- To a machine: the request has a `FileRef` with name, size, SHA-256 and a path below `/host/v1/files/`. The host gets it with a plain `GET` and its host token. The path only works for this file. The host checks size and hash before using it.
+- To a machine: the request has a `FileRef` with name, size, SHA-256 and a path below `/host/v1/files/`. The host gets it with a plain `GET` and its host token. The path only works for this file. The host checks size and hash before using it, and keeps up to 10 GB in `/data/cache`, so a build is only downloaded once. A broken download goes on where it stopped.
 - From a machine: screenshots, recordings, logs and lists of changes are artifacts. The host keeps an artifact until the server fetched it over a stream, checked its hash and sent `artifact.delete`. Proof is not lost when a connection breaks or a machine closes.
 
 ### Errors
@@ -418,10 +441,22 @@ Unknown is the error `ErrCantTell`. A Wayland desktop shows programs nothing abo
 
 ### Identity
 
-`Hello` gives a copy its own name, time, time zone, machine id and random numbers. It takes a few milliseconds and only uses direct calls.
+`Hello` gives a copy its own name, time, time zone, machine id and random numbers. It only uses direct calls.
 
-- Linux: everything is new at once. The journal is started again in the background because its folder has the machine id. Programs that already ran keep what they read before.
+| New in every copy                                              | The same in all copies of a system                               |
+| -------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Computer name, like `FB-7K2Q`                                  | Address, MAC address and gateway. Machines can't see each other  |
+| Machine id (`/etc/machine-id`, `MachineGuid`)                  | Serial numbers and ids of the disk, its partitions and the board |
+| Random numbers of the system                                   | SSH host keys and other keys made while it was installed         |
+| Time and time zone                                             | Ids that installed programs made for themselves                  |
+| Open connections: the ones from before it was saved are closed | The id of the start (`boot_id`) and how long the system runs     |
+
+A program that already ran when the system was saved also keeps the random numbers it had in its own memory. An app that starts after that gets new ones.
+
+- Linux: everything is new at once. The journal is started again after 5 seconds because its folder has the machine id. Programs that already ran keep what they read before.
 - Windows: programs that ask for the network name and commands started after it get the new one. Until a restart the old one is still in `whoami`, account names like `OLD\user`, network sharing and the environment of programs that were already open. `MachineGuid` changes too. Random numbers get new data from the virtual hardware (vmgenid), no program can add some, so a system needs that device.
+
+On Linux the service also does two things for copies. It keeps the USB keyboard and mouse of QEMU awake, since they don't wake up again after the system was saved. And it turns off huge pages, because clearing them costs a copy time and memory.
 
 ### Setup and updates
 
@@ -547,20 +582,27 @@ Names of folders and files are made from our own ids. A name from a person or a 
 
 ## Settings of the programs
 
-| Variable                    | Default                 | For                                                  |
-| --------------------------- | ----------------------- | ---------------------------------------------------- |
-| `FRESHBOOT_PORT`            | `8400`                  | Port of the server                                   |
-| `FRESHBOOT_BIND`            | `0.0.0.0`               | Address the server listens on                        |
-| `FRESHBOOT_DATA`            | `/data`                 | The folder above                                     |
-| `FRESHBOOT_TRUST_PROXY`     | none                    | Addresses and ranges of proxies, with commas between |
-| `FRESHBOOT_DEV`             | off                     | Development only: everyone is an admin               |
-| `FRESHBOOT_SERVER`          | `http://127.0.0.1:8400` | Where the host finds the server                      |
-| `FRESHBOOT_HOST_TOKEN_FILE` | `/data/keys/host-token` | File with the token of the host                      |
-| `FRESHBOOT_FFMPEG`          | `ffmpeg`                | The ffmpeg for video and recordings                  |
-| `FRESHBOOT_VIDEO_ENCODER`   | `software`              | Or `vaapi` or `nvenc`                                |
+| Variable                      | Default                 | For                                                  |
+| ----------------------------- | ----------------------- | ---------------------------------------------------- |
+| `FRESHBOOT_PORT`              | `8400`                  | Port of the server                                   |
+| `FRESHBOOT_BIND`              | `0.0.0.0`               | Address the server listens on                        |
+| `FRESHBOOT_DATA`              | `/data`                 | The folder above                                     |
+| `FRESHBOOT_TRUST_PROXY`       | none                    | Addresses and ranges of proxies, with commas between |
+| `FRESHBOOT_DEV`               | off                     | Development only: everyone is an admin               |
+| `FRESHBOOT_SERVER`            | `http://127.0.0.1:8400` | Where the host finds the server                      |
+| `FRESHBOOT_HOST_TOKEN_FILE`   | `/data/keys/host-token` | File with the token of the host                      |
+| `FRESHBOOT_FFMPEG`            | `ffmpeg`                | The ffmpeg for video and recordings                  |
+| `FRESHBOOT_VIDEO_ENCODER`     | `software`              | Or `vaapi` or `nvenc`                                |
+| `FRESHBOOT_QEMU`              | `/opt/qemu`             | Folder of our QEMU                                   |
+| `FRESHBOOT_HELPERS`           | beside the host program | Folder with the helpers for inside machines          |
+| `FRESHBOOT_MEMORY_MB`         | what is free            | The most memory for all machines                     |
+| `FRESHBOOT_SPARES`            | one for each Android    | Unused machines to keep open: `android-17-phone=2`   |
+| `FRESHBOOT_SERVER_LOST_AFTER` | `10m`                   | How long machines stay open without a server         |
+
+`freshboot-host check` says if this server can run machines: KVM, processor, memory, disk and QEMU, each with a plain answer. The same checks are in the hello. The host needs root, and other users have to be able to enter the data folder.
 
 ## The fake host
 
-`freshboot-host --fake` needs no KVM. It has every system, opens machines in 200 ms (3 seconds for Android), draws a screen that shows the pointer and typed keys, beeps, runs a pretend terminal and makes artifacts. It uses the real protocol, so the server, the UI and the browser tests can't tell. It says that it is fake in its facts, and the UI shows that.
+`freshboot-host --fake` needs no KVM. It has every system, opens machines in 200 ms (3 seconds for Android), draws a screen that shows the pointer and typed keys, beeps, runs a pretend terminal and makes artifacts. Everything but the machines is the real host, so the server, the UI and the browser tests can't tell. It says that it is fake in its facts, and the UI shows that.
 
 To see the unhappy paths, put one of these in the name of the file you install: `slow`, `fail-install`, `fail-launch` or `no-window`. With `video` the app plays a film with sound. `go/internal/fake/machine.go` has all of them.
