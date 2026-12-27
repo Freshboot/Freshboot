@@ -36,7 +36,9 @@
         "timing": {
           "totalMs": 640,
           "parts": {
-            "copy": 85
+            "copy": 85,
+            "screen": 120,
+            "identity": 550
           }
         }
       }
@@ -150,6 +152,28 @@
         "run": 1,
         "at": "2026-12-26T18:00:00Z",
         "state": "closed"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "closing",
+        "reason": "turned_off"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "closing",
+        "reason": "server_lost"
       }
     }
   ]

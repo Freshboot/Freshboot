@@ -11,6 +11,17 @@
         "cpuPercent": 7.5,
         "machines": 3
       }
+    },
+    {
+      "type": "event",
+      "event": "host.health",
+      "data": {
+        "memoryFreeMb": 0,
+        "diskFreeMb": 190000,
+        "cpuPercent": 7.5,
+        "machines": 3,
+        "problem": "Only 400 MB of memory are free on this server"
+      }
     }
   ]
 }

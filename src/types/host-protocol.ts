@@ -156,7 +156,10 @@ export const hostMethods = {
     }),
     result: Nothing,
   },
-  /** Every machine this host still has, for the server to compare with. */
+  /**
+   * Every machine this host still has, for the server to compare with. One that
+   * closed while there was no connection is listed for an hour, as "closed".
+   */
   "machine.list": {
     params: Nothing,
     result: z.object({
@@ -406,11 +409,14 @@ export const hostEvents = {
   "artifact.ready": z.object({ artifact: Artifact }),
   /** Every 10 seconds. */
   "host.health": z.object({
+    /** What new machines may use, without what running ones may still take. */
     memoryFreeMb: Count,
     diskFreeMb: Count,
     /** Of all cores together. */
     cpuPercent: Percent,
     machines: Count,
+    /** There when something runs low, so new machines have to wait. */
+    problem: Message.optional(),
   }),
 } as const;
 

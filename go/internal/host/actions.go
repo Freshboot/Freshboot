@@ -1,0 +1,684 @@
+package host
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"io"
+	"os"
+	"time"
+
+	"github.com/Freshboot/Freshboot/go/internal/helper"
+	"github.com/Freshboot/Freshboot/go/internal/protocol"
+	"github.com/Freshboot/Freshboot/go/internal/screen"
+)
+
+const (
+	// maxLogs is the largest log artifact, in bytes.
+	maxLogs = 64 << 20
+	// progressEvery keeps progress to a few messages a second.
+	progressEvery = 300 * time.Millisecond
+	// copyTime and shortTime are the most a machine gets for a file and for a
+	// question.
+	copyTime  = 2 * time.Hour
+	shortTime = time.Minute
+	// pressTime is how long a key or button of a script stays down.
+	pressTime = 20 * time.Millisecond
+)
+
+// recordingLimits keep a forgotten recording from filling the disk.
+var recordingLimits = screen.Limits{Length: 8 * time.Hour, Bytes: 4 << 30}
+
+// progress gives a function that reports how far a step is, not too often.
+func (r *run) progress(step protocol.StateName) func(percent *float64, message string) {
+	var last time.Time
+	return func(percent *float64, message string) {
+		whole := percent != nil && (*percent == 0 || *percent == 100)
+		if time.Since(last) < progressEvery && !whole {
+			return
+		}
+		last = time.Now()
+		h := r.machine.host
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if !r.ending {
+			h.send(protocol.Progress{Machine: r.machine.params.Machine, Run: r.number, Step: step, Percent: percent, Message: message})
+		}
+	}
+}
+
+// copyIn gets a file from the server and puts it into the machine.
+func (r *run) copyIn(file protocol.FileRef, folder string) (string, error) {
+	ctx, cancel := context.WithTimeout(r.ctx, copyTime)
+	defer cancel()
+	report := r.progress(protocol.Copying)
+	// Downloading is the first half, when it is needed.
+	var before float64
+	say := func(done int64, share float64) {
+		percent := before
+		if file.Size > 0 {
+			percent += min(1, float64(done)/float64(file.Size)) * share
+		}
+		report(&percent, "")
+	}
+	say(0, 0)
+	downloaded := false
+	content, err := r.machine.host.config.Files.Get(ctx, file, func(done int64) {
+		downloaded = true
+		say(done, 50)
+	})
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = content.Close() }()
+	if downloaded {
+		before = 50
+	}
+	path, err := r.copy.PutFile(ctx, file, folder, &counted{Reader: content, count: func(done int64) { say(done, 100-before) }})
+	if err != nil {
+		return "", err
+	}
+	all := 100.0
+	report(&all, "")
+	return path, nil
+}
+
+type counted struct {
+	io.Reader
+	done  int64
+	count func(int64)
+}
+
+func (c *counted) Read(into []byte) (int, error) {
+	n, err := c.Reader.Read(into)
+	c.done += int64(n)
+	c.count(c.done)
+	return n, err
+}
+
+// PutFile implements Backend.
+func (h *Host) PutFile(_ context.Context, params protocol.PutFileParams) (protocol.PutFileResult, error) {
+	r, done, err := h.use(params.Machine)
+	if err != nil {
+		return protocol.PutFileResult{}, err
+	}
+	defer done()
+	path, err := r.copyIn(params.File, params.Folder)
+	return protocol.PutFileResult{Path: path}, r.problem(err)
+}
+
+// ListFiles implements Backend.
+func (h *Host) ListFiles(_ context.Context, params protocol.ListFilesParams) (protocol.ListFilesResult, error) {
+	return ask(h, params.Machine, shortTime, func(ctx context.Context, r *run) (protocol.ListFilesResult, error) {
+		return r.copy.ListFiles(ctx, params.Path)
+	})
+}
+
+// ask does one thing in a machine.
+func ask[T any](h *Host, id protocol.ID, limit time.Duration, do func(context.Context, *run) (T, error)) (T, error) {
+	var none T
+	r, done, err := h.use(id)
+	if err != nil {
+		return none, err
+	}
+	defer done()
+	ctx, cancel := context.WithTimeout(r.ctx, limit)
+	defer cancel()
+	answer, err := do(ctx, r)
+	if err != nil {
+		return none, r.problem(err)
+	}
+	return answer, nil
+}
+
+// step reports a state on the way of an install or a launch.
+func (r *run) step(state protocol.State) error {
+	h := r.machine.host
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if r.ending {
+		return errClosed
+	}
+	return r.to(state)
+}
+
+// stepFailed reports a failure the machine survives and gives it back.
+func (r *run) stepFailed(step protocol.StateName, err error) error {
+	err = r.problem(err)
+	if errors.Is(err, errClosed) {
+		return err
+	}
+	h := r.machine.host
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if r.ending {
+		return errClosed
+	}
+	problem := protocol.AsError(err)
+	r.failed(step, problem, true)
+	return problem
+}
+
+func seconds(n int) time.Duration { return time.Duration(max(1, n)) * time.Second }
+
+// Install implements Backend.
+func (h *Host) Install(_ context.Context, params protocol.InstallParams) (none protocol.InstallResult, err error) {
+	r, done, err := h.use(params.Machine)
+	if err != nil {
+		return none, err
+	}
+	defer done()
+	if err := r.step(protocol.State{State: protocol.Copying}); err != nil {
+		return none, err
+	}
+	path, err := r.copyIn(params.File, protocol.FolderDownloads)
+	if err != nil {
+		return none, r.stepFailed(protocol.Copying, err)
+	}
+	if err := r.step(protocol.State{State: protocol.Installing}); err != nil {
+		return none, err
+	}
+	ctx, cancel := context.WithTimeout(r.ctx, seconds(params.TimeoutSeconds))
+	defer cancel()
+	report := r.progress(protocol.Installing)
+	result, err := r.copy.Install(ctx, path, params, func(message string) { report(nil, message) })
+	if err != nil {
+		return none, r.stepFailed(protocol.Installing, err)
+	}
+	return result, r.step(protocol.State{State: protocol.Ready})
+}
+
+// Launch implements Backend.
+func (h *Host) Launch(_ context.Context, params protocol.LaunchParams) (none protocol.LaunchResult, err error) {
+	r, done, err := h.use(params.Machine)
+	if err != nil {
+		return none, err
+	}
+	defer done()
+	if err := r.step(protocol.State{State: protocol.Opening}); err != nil {
+		return none, err
+	}
+	// The machine watches the time itself, to say what it saw until then.
+	ctx, cancel := context.WithTimeout(r.ctx, seconds(params.TimeoutSeconds)+shortTime)
+	defer cancel()
+	seen, err := r.copy.Launch(ctx, params)
+	if err != nil {
+		return none, r.stepFailed(protocol.Opening, err)
+	}
+	if err := r.step(protocol.State{State: seen.Outcome, Window: seen.Window, Message: seen.Message}); err != nil {
+		return none, err
+	}
+	return protocol.LaunchResult{Outcome: seen.Outcome}, nil
+}
+
+// Exec implements Backend.
+func (h *Host) Exec(_ context.Context, params protocol.ExecParams) (protocol.ExecResult, error) {
+	return ask(h, params.Machine, seconds(params.TimeoutSeconds), func(ctx context.Context, r *run) (protocol.ExecResult, error) {
+		return r.copy.Run(ctx, params)
+	})
+}
+
+// Input implements Backend.
+func (h *Host) Input(_ context.Context, params protocol.InputParams) (protocol.None, error) {
+	return ask(h, params.Machine, shortTime, func(ctx context.Context, r *run) (protocol.None, error) {
+		for _, event := range params.Events {
+			if err := play(ctx, r.session, event); err != nil {
+				return protocol.None{}, err
+			}
+		}
+		return protocol.None{}, nil
+	})
+}
+
+// Clipboard implements Backend.
+func (h *Host) Clipboard(_ context.Context, params protocol.ClipboardParams) (protocol.ClipboardResult, error) {
+	return ask(h, params.Machine, shortTime, func(ctx context.Context, r *run) (result protocol.ClipboardResult, err error) {
+		if params.Text != nil {
+			if err := r.copy.SetClipboard(ctx, *params.Text); err != nil {
+				return result, err
+			}
+		}
+		result.Text, err = r.copy.Clipboard(ctx)
+		return result, err
+	})
+}
+
+// SetNetwork implements Backend.
+func (h *Host) SetNetwork(_ context.Context, params protocol.NetworkParams) (protocol.None, error) {
+	return ask(h, params.Machine, shortTime, func(_ context.Context, r *run) (none protocol.None, err error) {
+		if params.Policy != nil {
+			if err := netwallCheck(*params.Policy); err != nil {
+				return none, err
+			}
+			err = r.copy.Network().SetPolicy(*params.Policy)
+		}
+		if err == nil && params.Conditions != nil {
+			err = r.copy.Network().SetConditions(*params.Conditions)
+		}
+		return none, err
+	})
+}
+
+// Changes implements Backend.
+func (h *Host) Changes(context.Context, protocol.MachineParams) (protocol.ChangesResult, error) {
+	return protocol.ChangesResult{}, protocol.Errorf(protocol.CodeNotSupported, "This host can't list changes yet")
+}
+
+// artifact begins one that belongs to a run.
+func (r *run) artifact(kind, name, contentType string) (protocol.Artifact, error) {
+	return r.machine.host.artifacts.begin(protocol.Artifact{
+		Machine: r.machine.params.Machine, Run: r.number, Kind: kind, Name: name, Type: contentType,
+	})
+}
+
+// keep finishes an artifact and tells the server.
+func (h *Host) keep(one protocol.Artifact) (protocol.Artifact, error) {
+	// Proof is kept although the machine or the host is closing.
+	one, err := h.artifacts.finish(context.Background(), one)
+	if err != nil {
+		return one, err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.send(protocol.ArtifactReady{Artifact: one})
+	return one, nil
+}
+
+// Screenshot implements Backend.
+func (h *Host) Screenshot(_ context.Context, params protocol.MachineParams) (protocol.ArtifactResult, error) {
+	return ask(h, params.Machine, shortTime, func(ctx context.Context, r *run) (result protocol.ArtifactResult, err error) {
+		content, err := r.session.Screenshot(ctx)
+		if err != nil {
+			return result, err
+		}
+		one, err := r.artifact(protocol.ArtifactScreenshot, "screen.png", "image/png")
+		if err != nil {
+			return result, err
+		}
+		if err := os.WriteFile(h.artifacts.path(one.ID), content, 0o600); err != nil {
+			h.artifacts.drop(one.ID)
+			return result, err
+		}
+		result.Artifact, err = h.keep(one)
+		return result, err
+	})
+}
+
+// Logs implements Backend. Our own notes go between the lines of the machine.
+func (h *Host) Logs(_ context.Context, params protocol.LogsParams) (protocol.ArtifactResult, error) {
+	return ask(h, params.Machine, 5*time.Minute, func(ctx context.Context, r *run) (result protocol.ArtifactResult, err error) {
+		one, err := r.artifact(protocol.ArtifactLog, "log.jsonl", "application/x-ndjson")
+		if err != nil {
+			return result, err
+		}
+		if err := r.writeLogs(ctx, h.artifacts.path(one.ID), params.Since); err != nil {
+			h.artifacts.drop(one.ID)
+			return result, err
+		}
+		result.Artifact, err = h.keep(one)
+		return result, err
+	})
+}
+
+func (r *run) writeLogs(ctx context.Context, path string, since time.Time) error {
+	h := r.machine.host
+	h.mu.Lock()
+	var notes []protocol.LogEntry
+	for _, note := range r.notes {
+		if !note.At.Before(since) {
+			notes = append(notes, note)
+		}
+	}
+	h.mu.Unlock()
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Close() }()
+	out := bufio.NewWriter(file)
+	size := 0
+	var problem error
+	write := func(entry protocol.LogEntry) bool {
+		line, err := protocol.Encode(entry)
+		if err != nil || size > maxLogs {
+			problem = err
+			return false
+		}
+		size += len(line) + 1
+		_, problem = out.Write(append(line, '\n'))
+		return problem == nil
+	}
+	err = r.copy.Logs(ctx, since, func(entry protocol.LogEntry) bool {
+		for len(notes) > 0 && !entry.At.IsZero() && notes[0].At.Before(entry.At) {
+			if !write(notes[0]) {
+				return false
+			}
+			notes = notes[1:]
+		}
+		return write(entry)
+	})
+	if err != nil && !errors.Is(err, helper.ErrCantTell) {
+		return err
+	}
+	for _, note := range notes {
+		write(note)
+	}
+	return errors.Join(problem, out.Flush(), file.Close())
+}
+
+// recording is a film that is being made.
+type recording struct {
+	film *screen.Recording
+	// kept is closed when the artifact is there. Err is why it is not.
+	kept chan struct{}
+	err  error
+}
+
+// record starts a recording. It ends with stopRecording, a limit or the
+// machine.
+func (r *run) record() error {
+	h := r.machine.host
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if r.recording != nil {
+		return nil
+	}
+	if r.ending {
+		return errClosed
+	}
+	one, err := r.artifact(protocol.ArtifactRecording, "screen.mp4", "video/mp4")
+	if err != nil {
+		return err
+	}
+	film, err := r.session.Record(h.artifacts.path(one.ID), recordingLimits)
+	if err != nil {
+		h.artifacts.drop(one.ID)
+		return err
+	}
+	rec := &recording{film: film, kept: make(chan struct{})}
+	r.recording = rec
+	h.work.Go(func() {
+		defer close(rec.kept)
+		<-film.Done()
+		// What was filmed before a problem is still worth keeping.
+		rec.err = film.Stop()
+		if _, err := h.keep(one); err != nil {
+			h.log.Error("could not keep a recording", "error", err)
+			rec.err = errors.Join(rec.err, err)
+		}
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		r.recording = nil
+	})
+	return nil
+}
+
+// recordFromTheStart waits a moment for the screen to get the size that was
+// asked for, since a film can't change its size.
+func (r *run) recordFromTheStart() {
+	wanted := r.machine.params.Display
+	for range 40 {
+		width, height := r.session.Bounds()
+		if r.machine.system.Form != protocol.Desktop || width == wanted.Width && height == wanted.Height {
+			break
+		}
+		select {
+		case <-r.ctx.Done():
+			return
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+	if err := r.record(); err != nil {
+		h := r.machine.host
+		h.log.Error("could not record a machine", "machine", r.machine.params.Machine, "error", err)
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		r.notes = append(r.notes, protocol.LogEntry{
+			At: protocol.Now(), Level: "error", Source: "freshboot", Text: "The recording did not start: " + err.Error(),
+		})
+	}
+}
+
+// Record implements Backend.
+func (h *Host) Record(_ context.Context, params protocol.RecordParams) (none protocol.None, err error) {
+	r, done, err := h.use(params.Machine)
+	if err != nil {
+		return none, err
+	}
+	defer done()
+	if params.On {
+		return none, r.problem(r.record())
+	}
+	h.mu.Lock()
+	rec := r.recording
+	h.mu.Unlock()
+	if rec == nil {
+		return none, nil
+	}
+	_ = rec.film.Stop()
+	<-rec.kept
+	return none, rec.err
+}
+
+// ListArtifacts implements Backend.
+func (h *Host) ListArtifacts(context.Context, protocol.None) (protocol.ArtifactListResult, error) {
+	return protocol.ArtifactListResult{Artifacts: h.artifacts.list()}, nil
+}
+
+// DeleteArtifact implements Backend.
+func (h *Host) DeleteArtifact(_ context.Context, params protocol.ArtifactParams) (protocol.None, error) {
+	return protocol.None{}, h.artifacts.delete(params.Artifact)
+}
+
+// play does what a script asked for, the way a person would.
+func play(ctx context.Context, session *screen.Session, event protocol.InputEvent) error {
+	pause := func() error {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(pressTime):
+			return nil
+		}
+	}
+	at := protocol.PointerInput{}
+	if event.X != nil && event.Y != nil {
+		at.X, at.Y = clamp16(*event.X), clamp16(*event.Y)
+	}
+	switch event.Type {
+	case protocol.InputKey:
+		code, known := protocol.KeyCodes[event.Key]
+		if !known {
+			return protocol.Errorf(protocol.CodeBadRequest, "There is no key called %s", event.Key)
+		}
+		if event.Action != "up" {
+			if err := session.Input(protocol.KeyInput{Code: code, Down: true}); err != nil {
+				return err
+			}
+		}
+		if event.Action == "down" {
+			return nil
+		}
+		if event.Action != "up" {
+			if err := pause(); err != nil {
+				return err
+			}
+		}
+		return session.Input(protocol.KeyInput{Code: code})
+	case protocol.InputText:
+		return session.Input(protocol.TextInput{Text: event.Text})
+	case protocol.InputMove:
+		return session.Input(at)
+	case protocol.InputClick:
+		button := protocol.ButtonLeft
+		switch event.Button {
+		case "right":
+			button = protocol.ButtonRight
+		case "middle":
+			button = protocol.ButtonMiddle
+		}
+		if err := session.Input(at); err != nil {
+			return err
+		}
+		for range max(1, event.Count) {
+			for _, buttons := range []byte{button, 0} {
+				at.Buttons = buttons
+				if err := errors.Join(session.Input(at), pause()); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	case protocol.InputScroll:
+		var turn protocol.WheelInput
+		if event.DX != nil {
+			turn.DX = int16(max(-32768, min(*event.DX, 32767)))
+		}
+		if event.DY != nil {
+			turn.DY = int16(max(-32768, min(*event.DY, 32767)))
+		}
+		if event.X != nil && event.Y != nil {
+			if err := session.Input(at); err != nil {
+				return err
+			}
+		}
+		return session.Input(turn)
+	}
+	return protocol.Errorf(protocol.CodeNotSupported, "This host does not know the input %s", event.Type)
+}
+
+func clamp16(value int) uint16 { return uint16(max(0, min(value, 0xffff))) }
+
+// OpenStream implements Backend.
+func (h *Host) OpenStream(_ context.Context, target protocol.StreamTarget) (ServeStream, error) {
+	switch target.Kind {
+	case protocol.StreamArtifact:
+		var offset int64
+		if target.Offset != nil {
+			offset = *target.Offset
+		}
+		file, err := h.artifacts.open(target.Artifact, offset)
+		if err != nil {
+			return nil, err
+		}
+		return func(ctx context.Context, stream *Stream) error {
+			defer func() { _ = file.Close() }()
+			return stream.SendFile(ctx, file)
+		}, nil
+	case protocol.StreamScreen:
+		return h.openScreen(target.Machine)
+	case protocol.StreamTerminal, protocol.StreamFile:
+	default:
+		return nil, protocol.Errorf(protocol.CodeNotSupported, "This host has no stream called %s", target.Kind)
+	}
+	r, done, err := h.use(target.Machine)
+	if err != nil {
+		return nil, err
+	}
+	done()
+	return func(ctx context.Context, stream *Stream) error {
+		// The stream outlives the machine, so it can say that it was closed.
+		work, cancel := context.WithCancel(ctx)
+		defer cancel()
+		defer context.AfterFunc(r.ctx, cancel)()
+		if target.Kind == protocol.StreamTerminal {
+			return r.problem(r.terminal(ctx, work, stream, target))
+		}
+		return r.problem(r.sendFile(ctx, work, stream, target.Path))
+	}, nil
+}
+
+// openScreen also works while the machine starts. The stream shows the picture
+// as soon as there is one.
+func (h *Host) openScreen(id protocol.ID) (ServeStream, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	m := h.machines[id]
+	if m == nil {
+		return nil, errNoMachine
+	}
+	r := m.run
+	if now := r.last(); r.ending || now == nil || now.State == protocol.Queued {
+		return nil, protocol.Errorf(protocol.CodeNotReady, "The machine has no screen yet")
+	}
+	return func(ctx context.Context, stream *Stream) error {
+		select {
+		case <-r.shown:
+		case <-r.ctx.Done():
+			return screen.ErrClosed
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		return r.session.Serve(ctx, stream)
+	}, nil
+}
+
+// sendFile sends a file out of the machine.
+func (r *run) sendFile(ctx, work context.Context, stream *Stream, path string) error {
+	h := r.machine.host
+	_, done, err := h.use(r.machine.params.Machine)
+	if err != nil {
+		return err
+	}
+	defer done()
+	out, in := io.Pipe()
+	defer func() { _ = out.Close() }()
+	go func() { in.CloseWithError(r.copy.GetFile(work, path, in)) }()
+	return stream.SendFile(ctx, out)
+}
+
+// terminal connects a stream to a shell in the machine.
+func (r *run) terminal(ctx, work context.Context, stream *Stream, target protocol.StreamTarget) error {
+	work, cancel := context.WithCancel(work)
+	defer cancel()
+	size := func(cols, rows int) helper.TerminalSize {
+		return helper.TerminalSize{Cols: max(1, min(cols, 1000)), Rows: max(1, min(rows, 1000))}
+	}
+	resize := make(chan helper.TerminalSize, 1)
+	in, typed := io.Pipe()
+	go func() {
+		// Without a person the shell ends too.
+		defer cancel()
+		defer func() { _ = typed.Close() }()
+		for {
+			text, data, err := stream.ReceiveAny(ctx)
+			if err != nil {
+				return
+			}
+			r.used()
+			if !text {
+				if _, err := typed.Write(data); err != nil {
+					return
+				}
+				continue
+			}
+			var message protocol.TerminalMessage
+			if protocol.Decode(data, &message) == nil && message.Type == "resize" {
+				select {
+				case <-resize: // Only the newest size matters.
+				default:
+				}
+				resize <- size(message.Cols, message.Rows)
+			}
+		}
+	}()
+	code, err := r.copy.Terminal(work, Terminal{
+		As: target.As, Size: size(target.Cols, target.Rows), Resize: resize, In: in, Out: streamWriter{ctx, stream},
+	})
+	_ = in.Close()
+	if err == nil {
+		err = stream.SendJSON(ctx, protocol.TerminalMessage{Type: "exit", ExitCode: &code})
+	}
+	return err
+}
+
+type streamWriter struct {
+	ctx    context.Context
+	stream *Stream
+}
+
+func (w streamWriter) Write(data []byte) (int, error) {
+	if err := w.stream.Send(w.ctx, data); err != nil {
+		return 0, err
+	}
+	return len(data), nil
+}

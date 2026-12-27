@@ -64,9 +64,10 @@ type Session struct {
 	sound  sound
 	live   live
 
-	mu       sync.Mutex
-	closed   bool
-	picture  *canvas
+	mu      sync.Mutex
+	closed  bool
+	picture *canvas
+	// drawn is closed at the first picture.
 	drawn    chan struct{}
 	rotation int
 	version  uint64
@@ -151,6 +152,19 @@ func (s *Session) Screenshot(ctx context.Context) ([]byte, error) {
 	copy(picture.Pix, s.picture.pixels)
 	s.mu.Unlock()
 	return encodePNG(picture)
+}
+
+// Drawn is closed once there is a picture.
+func (s *Session) Drawn() <-chan struct{} { return s.drawn }
+
+// Bounds is how large the screen is, 0 before the first picture.
+func (s *Session) Bounds() (width, height int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.picture == nil {
+		return 0, 0
+	}
+	return s.picture.width, s.picture.height
 }
 
 // Size is a Listener call.

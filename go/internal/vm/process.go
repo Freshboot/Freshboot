@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -35,6 +36,7 @@ type VM struct {
 	monitor                  *monitor
 	network, helper, display net.Conn
 	migration                chan string
+	restarted                chan struct{}
 
 	mu      sync.Mutex
 	closing bool
@@ -63,6 +65,49 @@ func (v *VM) Err() error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return v.err
+}
+
+// Restarted gets something each time the system in the machine restarts.
+func (v *VM) Restarted() <-chan struct{} { return v.restarted }
+
+// Used is how much memory and disk space the machine has for itself, in bytes.
+// What it shares with other copies is not in it.
+func (v *VM) Used() (memory, disk int64) {
+	status, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", v.cmd.Process.Pid))
+	if err == nil {
+		_, after, _ := strings.Cut(string(status), "RssAnon:")
+		_, _ = fmt.Sscan(after, &memory)
+		memory <<= 10
+	}
+	var info unix.Stat_t
+	if unix.Stat(filepath.Join(v.dir, diskFile), &info) == nil {
+		disk = info.Blocks * 512
+	}
+	return memory, disk
+}
+
+// CPUTime is how long the machine has used a processor so far.
+func (v *VM) CPUTime() (time.Duration, error) {
+	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", v.cmd.Process.Pid))
+	if err != nil {
+		return 0, err
+	}
+	// The name in brackets may have spaces in it. Then come the third field and
+	// the others, 14 and 15 are the times in hundredths of a second.
+	_, after, _ := strings.Cut(string(stat), ") ")
+	fields := strings.Fields(after)
+	if len(fields) < 13 {
+		return 0, errors.New("the process has no times")
+	}
+	var ticks int64
+	for _, field := range fields[11:13] {
+		n, err := strconv.ParseInt(field, 10, 64)
+		if err != nil {
+			return 0, err
+		}
+		ticks += n
+	}
+	return time.Duration(ticks) * 10 * time.Millisecond, nil
 }
 
 // Close kills the process and deletes everything it had. It returns when both
@@ -145,7 +190,7 @@ func socket() (*net.UnixConn, *os.File, error) {
 // filled by prepare, which also says what is different about this one. The
 // caller closes the VM, also when there is an error with it.
 func (e *Engine) start(ctx context.Context, name string, spec Spec, prepare func(dir string, h *hardware, f *files) error) (_ *VM, err error) {
-	v := &VM{engine: e, dir: filepath.Join(e.config.Machines, name), done: make(chan struct{}), migration: make(chan string, 32)}
+	v := &VM{engine: e, dir: filepath.Join(e.config.Machines, name), done: make(chan struct{}), migration: make(chan string, 32), restarted: make(chan struct{}, 1)}
 	select {
 	case v.user = <-e.users:
 	default:
@@ -302,18 +347,36 @@ func (v *VM) explain(err error) error {
 	}
 }
 
+// fullPause is how long a machine waits after the disk of the host was full.
+const fullPause = 5 * time.Second
+
 func (v *VM) event(name string, data jsontext.Value) {
-	if name != "MIGRATION" {
+	var said struct {
+		Status string `json:"status"`
+		Guest  bool   `json:"guest"`
+		Action string `json:"action"`
+	}
+	if protocol.Decode(data, &said) != nil {
 		return
 	}
-	var state struct {
-		Status string `json:"status"`
-	}
-	if protocol.Decode(data, &state) == nil {
+	switch {
+	case name == "MIGRATION":
 		select {
-		case v.migration <- state.Status:
+		case v.migration <- said.Status:
 		default:
 		}
+	case name == "RESET" && said.Guest:
+		select {
+		case v.restarted <- struct{}{}:
+		default:
+		}
+	case name == "BLOCK_IO_ERROR" && said.Action == "stop":
+		// QEMU stopped the machine and does the write again when it goes on.
+		time.AfterFunc(fullPause, func() {
+			ctx, cancel := context.WithTimeout(context.Background(), fullPause)
+			defer cancel()
+			_ = v.monitor.do(ctx, "cont", nil, nil)
+		})
 	}
 }
 

@@ -28,7 +28,7 @@ const (
 // Transitions says which states may follow a state within one run. The same
 // table is in src/types/machines.ts, held together by protocol/states.json.
 var Transitions = map[StateName][]StateName{
-	Queued:     {Starting, Failed, Closing},
+	Queued:     {Queued, Starting, Failed, Closing},
 	Starting:   {Ready, Failed, Closing},
 	Ready:      {Copying, Installing, Opening, Failed, Closing},
 	Copying:    {Ready, Installing, Opening, Failed, Closing},
@@ -61,11 +61,17 @@ type Window struct {
 
 // Reasons for closing.
 const (
-	CloseAsked       = "asked"
-	CloseIdle        = "idle"
-	CloseLifetime    = "lifetime"
-	CloseBroken      = "broken"
+	CloseAsked    = "asked"
+	CloseIdle     = "idle"
+	CloseLifetime = "lifetime"
+	// CloseBroken is for one that crashed or never started. A Failed before it
+	// says why.
+	CloseBroken = "broken"
+	// CloseTurnedOff means the system in the machine shut itself down.
+	CloseTurnedOff   = "turned_off"
 	CloseHostStopped = "host_stopped"
+	// CloseServerLost means the host had no connection for too long.
+	CloseServerLost = "server_lost"
 )
 
 // State is a change of state with what proves it.
@@ -78,7 +84,8 @@ type State struct {
 
 	// Place in line, counts from 1. Only with Queued.
 	Place int `json:"place,omitzero"`
-	// Reason is a code, with Queued and Closing.
+	// Reason is a code, with Queued and Closing. A new place or reason is
+	// another Queued.
 	Reason string `json:"reason,omitzero"`
 	// Timing is only on the first Ready of a run.
 	Timing *Timing `json:"timing,omitzero"`

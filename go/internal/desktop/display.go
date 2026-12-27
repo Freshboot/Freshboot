@@ -1,0 +1,128 @@
+//go:build linux
+
+package desktop
+
+import (
+	"context"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/Freshboot/Freshboot/go/internal/helper"
+	"github.com/Freshboot/Freshboot/go/internal/protocol"
+	"github.com/Freshboot/Freshboot/go/internal/screen"
+)
+
+const (
+	// helperTime is how long the helper may take for something small.
+	helperTime = 10 * time.Second
+	// clipboardEvery is how often the clipboard is looked at after somebody did
+	// something, and clipboardFor for how long.
+	clipboardEvery = time.Second
+	clipboardFor   = 5 * time.Second
+)
+
+// display is the screen from QEMU with what only the helper can do for it: new
+// sizes on systems that don't follow by themselves, and the clipboard.
+type display struct {
+	*screen.QEMU
+	helper *helper.Link
+	// size has the newest size that was not set yet.
+	size chan protocol.Display
+	// used says that somebody did something.
+	used chan struct{}
+
+	mu        sync.Mutex
+	clipboard string
+	listens   atomic.Bool
+}
+
+func newDisplay(qemu *screen.QEMU, link *helper.Link) *display {
+	return &display{QEMU: qemu, helper: link, size: make(chan protocol.Display, 1), used: make(chan struct{}, 1)}
+}
+
+// Listen implements screen.Source.
+func (d *display) Listen(listener screen.Listener) error {
+	err := d.QEMU.Listen(listener)
+	d.listens.Store(err == nil)
+	return err
+}
+
+// SetSize implements screen.Source.
+func (d *display) SetSize(size protocol.SetSize) error {
+	// Like QEMU does it, so both ask for the same.
+	size.Width, size.Height = size.Width&^7, size.Height&^1
+	select {
+	case <-d.size:
+	default:
+	}
+	select {
+	case d.size <- protocol.Display{Width: int(size.Width), Height: int(size.Height)}:
+	default:
+	}
+	return d.QEMU.SetSize(size)
+}
+
+// Input implements screen.Source.
+func (d *display) Input(event any) error {
+	select {
+	case d.used <- struct{}{}:
+	default:
+	}
+	return d.QEMU.Input(event)
+}
+
+// known says what the clipboard has, so it is not news.
+func (d *display) known(text string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.clipboard = text
+}
+
+// run does the slow part once the helper is there.
+func (d *display) run(ctx context.Context) {
+	var used time.Time
+	var look <-chan time.Time
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case size := <-d.size:
+			try(ctx, func(ctx context.Context) { _ = d.helper.SetScreenSize(ctx, size) })
+		case <-d.used:
+			used = time.Now()
+			if look == nil {
+				look = time.After(clipboardEvery)
+			}
+		case <-look:
+			look = nil
+			if time.Since(used) < clipboardFor {
+				look = time.After(clipboardEvery)
+			}
+			try(ctx, d.lookAtClipboard)
+		}
+	}
+}
+
+func try(ctx context.Context, do func(context.Context)) {
+	ctx, cancel := context.WithTimeout(ctx, helperTime)
+	defer cancel()
+	do(ctx)
+}
+
+func (d *display) lookAtClipboard(ctx context.Context) {
+	if !d.listens.Load() {
+		return
+	}
+	text, err := d.helper.Clipboard(ctx)
+	if err != nil {
+		return
+	}
+	d.mu.Lock()
+	news := text != d.clipboard
+	d.clipboard = text
+	d.mu.Unlock()
+	if news {
+		d.OnClipboard(text)
+	}
+}

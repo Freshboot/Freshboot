@@ -23,10 +23,21 @@ import (
 type slowBackend struct {
 	Backend
 	finish chan struct{}
-	send   chan func(protocol.Event)
+	send   chan func(protocol.Event) bool
+	lost   chan struct{}
 }
 
-func (b *slowBackend) Start(_ context.Context, send func(protocol.Event)) { b.send <- send }
+func (b *slowBackend) Start(send func(protocol.Event) bool) { b.send <- send }
+func (b *slowBackend) Lost()                                { close(b.lost) }
+
+// Stop has news, like a real host that closes its machines.
+func (b *slowBackend) Stop() {
+	select {
+	case send := <-b.send:
+		send(protocol.Health{Machines: 7})
+	default:
+	}
+}
 func (b *slowBackend) Hello() protocol.HelloParams {
 	return protocol.HelloParams{Version: "test", Hostname: "test", Arch: "amd64"}
 }
@@ -41,8 +52,15 @@ func (b *slowBackend) Exec(ctx context.Context, _ protocol.ExecParams) (protocol
 // server hands each connection of the link to the test.
 func startLink(t *testing.T, backend Backend) <-chan *websocket.Conn {
 	t.Helper()
+	conns, _ := startLinkToStop(t, backend, LostAfter)
+	return conns
+}
+
+func startLinkToStop(t *testing.T, backend Backend, lostAfter time.Duration) (<-chan *websocket.Conn, context.CancelFunc) {
+	t.Helper()
 	conns := make(chan *websocket.Conn)
 	ctx, stop := context.WithCancel(t.Context())
+	over, end := context.WithCancel(context.Background())
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != protocol.ControlPath || r.Header.Get("Authorization") != "Bearer secret" {
 			t.Errorf("wrong request: %s", r.URL.Path)
@@ -54,8 +72,8 @@ func startLink(t *testing.T, backend Backend) <-chan *websocket.Conn {
 		}
 		select {
 		case conns <- conn:
-			<-ctx.Done()
-		case <-ctx.Done():
+			<-over.Done()
+		case <-over.Done():
 		}
 		_ = conn.CloseNow()
 	}))
@@ -63,10 +81,11 @@ func startLink(t *testing.T, backend Backend) <-chan *websocket.Conn {
 	if err != nil {
 		t.Fatal(err)
 	}
+	link.LostAfter = lostAfter
 	done := make(chan struct{})
 	go func() { defer close(done); link.Run(ctx) }()
-	t.Cleanup(func() { stop(); <-done; server.Close() })
-	return conns
+	t.Cleanup(func() { stop(); <-done; end(); server.Close() })
+	return conns, stop
 }
 
 func read(t *testing.T, conn *websocket.Conn) protocol.Envelope {
@@ -99,7 +118,7 @@ func welcome(t *testing.T, conn *websocket.Conn) protocol.HelloParams {
 }
 
 func TestAnswersSurviveALostConnection(t *testing.T) {
-	backend := &slowBackend{finish: make(chan struct{}), send: make(chan func(protocol.Event), 1)}
+	backend := &slowBackend{finish: make(chan struct{}), send: make(chan func(protocol.Event) bool, 1)}
 	conns := startLink(t, backend)
 
 	first := <-conns
@@ -156,7 +175,7 @@ func TestAQuietConnectionStays(t *testing.T) {
 }
 
 func TestBadRequestsAndCrashesAreAnswered(t *testing.T) {
-	backend := &slowBackend{send: make(chan func(protocol.Event), 1)}
+	backend := &slowBackend{send: make(chan func(protocol.Event) bool, 1)}
 	conn := <-startLink(t, backend)
 	welcome(t, conn)
 	for text, code := range map[string]string{
@@ -171,6 +190,39 @@ func TestBadRequestsAndCrashesAreAnswered(t *testing.T) {
 	(<-backend.send)(protocol.Health{Machines: 3})
 	if event := read(t, conn); event.Event != "host.health" {
 		t.Errorf("wrong event: %+v", event)
+	}
+}
+
+func TestTheServerHearsTheLastNews(t *testing.T) {
+	backend := &slowBackend{send: make(chan func(protocol.Event) bool, 1)}
+	conns, stop := startLinkToStop(t, backend, LostAfter)
+	conn := <-conns
+	welcome(t, conn)
+	// The answer shows that the link is up.
+	write(t, conn, `{"type":"request","id":"s_1","method":"machine.nonsense","params":{}}`)
+	read(t, conn)
+	stop()
+	if event := read(t, conn); event.Event != "host.health" {
+		t.Errorf("wrong event: %+v", event)
+	}
+}
+
+func TestLostServer(t *testing.T) {
+	backend := &slowBackend{send: make(chan func(protocol.Event) bool, 1), lost: make(chan struct{})}
+	conns, _ := startLinkToStop(t, backend, 300*time.Millisecond)
+	conn := <-conns
+	welcome(t, conn)
+	time.Sleep(400 * time.Millisecond)
+	select {
+	case <-backend.lost:
+		t.Error("the server counts as lost while it is there")
+	default:
+	}
+	_ = conn.CloseNow()
+	select {
+	case <-backend.lost:
+	case <-time.After(5 * time.Second):
+		t.Error("nobody noticed that the server is gone")
 	}
 }
 

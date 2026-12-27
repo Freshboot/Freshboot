@@ -1,8 +1,9 @@
 // Package host is the program that runs machines on a server and speaks the
 // host protocol.
 //
-// A Link keeps the connection to the server. It hands every request to a
-// Backend: the real one, or package fake.
+// A Link keeps the connection to the server and hands every request to a
+// Backend. That is the Host, which decides what happens to machines and says so.
+// A Runner makes the machines: package desktop, or package fake.
 package host
 
 import (
@@ -19,9 +20,14 @@ import (
 // an install goes on while the server restarts, and its answer is sent later.
 type Backend interface {
 	// Start is called once, before anything else. Events go to send, which
-	// never blocks. They are dropped while there is no connection, since the
-	// server asks for the lists after each hello.
-	Start(ctx context.Context, send func(protocol.Event))
+	// never blocks. It says false when there is no connection. The event is
+	// dropped then, since the server asks for the lists after each hello.
+	Start(send func(protocol.Event) bool)
+	// Stop closes every machine. The connection stays until it returns, so the
+	// server hears about it.
+	Stop()
+	// Lost is called when there was no server for too long.
+	Lost()
 	// Hello gives the facts for the first message of each connection.
 	Hello() protocol.HelloParams
 

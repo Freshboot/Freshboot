@@ -6,7 +6,7 @@ import { Code, Count, Id, Message, Time } from "./common.ts";
  * the rule for each. protocol/states.json holds the same table for the Go side.
  */
 export const machineTransitions = {
-  queued: ["starting", "failed", "closing"],
+  queued: ["queued", "starting", "failed", "closing"],
   starting: ["ready", "failed", "closing"],
   ready: ["copying", "installing", "opening", "failed", "closing"],
   copying: ["ready", "installing", "opening", "failed", "closing"],
@@ -67,6 +67,20 @@ const base = {
   at: Time,
 };
 
+/** Why a machine closed. */
+export const CloseReason = z.enum([
+  "asked",
+  "idle",
+  "lifetime",
+  /** It crashed or never started. A "failed" before this says why. */
+  "broken",
+  /** The system in the machine shut itself down. */
+  "turned_off",
+  "host_stopped",
+  /** The host had no connection to the server for too long. */
+  "server_lost",
+]);
+
 /** The steps a machine can fail at. "running" is a crash later on. */
 const FailureStep = z.enum([
   "starting",
@@ -84,7 +98,7 @@ export const MachineState = z.discriminatedUnion("state", [
   z.object({
     ...base,
     state: z.literal("queued"),
-    /** Counts from 1. */
+    /** Counts from 1. A new place or reason is another "queued". */
     place: z.int().min(1),
     reason: Code,
     message: Message,
@@ -121,7 +135,7 @@ export const MachineState = z.discriminatedUnion("state", [
   z.object({
     ...base,
     state: z.literal("closing"),
-    reason: z.enum(["asked", "idle", "lifetime", "broken", "host_stopped"]),
+    reason: CloseReason,
   }),
   z.object({ ...base, state: z.literal("closed") }),
 ]);

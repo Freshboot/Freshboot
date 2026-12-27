@@ -141,7 +141,8 @@ func (h hardware) args() []string {
 		"-rtc", h.Clock,
 		"-chardev", fmt.Sprintf("socket,id=helper,fd=%d", h.Helper),
 		"-netdev", fmt.Sprintf("stream,id=network,addr.type=fd,addr.str=%d", h.Network),
-		"-audiodev", "dbus,id=sound,out.frequency=48000",
+		// Sound in pieces of 10 ms.
+		"-audiodev", "dbus,id=sound,out.frequency=48000,nsamples=480",
 		"-blockdev", node{"driver": "raw", "node-name": "firmware", "read-only": true, "file": file(h.Firmware, true)}.String(),
 		"-blockdev", node{"driver": "raw", "node-name": "vars", "file": file(h.Vars, false)}.String(),
 		"-blockdev", h.disk(),

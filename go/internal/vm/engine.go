@@ -114,6 +114,12 @@ func New(ctx context.Context, config Config) (*Engine, error) {
 	return e, nil
 }
 
+// Version is the version of QEMU.
+func (e *Engine) Version() string {
+	version, _, _ := strings.Cut(e.host.QEMU, " ")
+	return version
+}
+
 // Close closes every machine.
 func (e *Engine) Close() {
 	e.mu.Lock()

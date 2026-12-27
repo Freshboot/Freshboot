@@ -51,7 +51,18 @@ type Link struct {
 	// ended while there was no connection.
 	running map[protocol.ID]bool
 	answers map[protocol.ID][]byte
+	// flushed says that the writer got to the end of the outbox.
+	flushed chan struct{}
+
+	// LostAfter is how long the machines stay open without a server.
+	LostAfter time.Duration
 }
+
+// LostAfter is the default of Link.LostAfter.
+const LostAfter = 10 * time.Minute
+
+// flushTime is how long the last messages may take when the host stops.
+const flushTime = 2 * time.Second
 
 // NewLink makes a link to a server address like https://freshboot.example.com.
 func NewLink(server, token string, backend Backend, log *slog.Logger) (*Link, error) {
@@ -73,15 +84,36 @@ func NewLink(server, token string, backend Backend, log *slog.Logger) (*Link, er
 		log:      log,
 		running:  map[protocol.ID]bool{},
 		answers:  map[protocol.ID][]byte{},
+
+		flushed:   make(chan struct{}, 1),
+		LostAfter: LostAfter,
 	}, nil
 }
 
-// Run stays connected until ctx ends.
-func (l *Link) Run(ctx context.Context) {
-	l.backend.Start(ctx, l.send)
+// Run stays connected until stop ends. Then it stops the backend, tells the
+// server what is left to tell and returns.
+func (l *Link) Run(stop context.Context) {
+	l.backend.Start(l.send)
+	ctx, cancel := context.WithCancel(context.WithoutCancel(stop))
+	defer cancel()
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		<-stop.Done()
+		l.backend.Stop()
+		l.flush()
+		cancel()
+	}()
+	defer func() { <-stopped }()
+
+	lost := time.AfterFunc(l.LostAfter, l.backend.Lost)
+	defer lost.Stop()
 	wait := firstWait
 	for ctx.Err() == nil {
-		welcome, err := l.connect(ctx)
+		welcome, err := l.connect(ctx, func() { lost.Stop() })
+		if welcome {
+			lost.Reset(l.LostAfter)
+		}
 		if ctx.Err() != nil {
 			return
 		}
@@ -117,7 +149,7 @@ func (l *Link) dial(ctx context.Context, path string, limit int64) (*websocket.C
 
 // connect runs one connection until it ends. welcome is true when the server
 // took the hello.
-func (l *Link) connect(parent context.Context) (welcome bool, err error) {
+func (l *Link) connect(parent context.Context, connected func()) (welcome bool, err error) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	conn, err := l.dial(ctx, protocol.ControlPath, protocol.MaxControlMessage)
@@ -130,6 +162,7 @@ func (l *Link) connect(parent context.Context) (welcome bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	connected()
 	l.log.Info("connected", "server", l.server.Host, "version", result.Version, "as", result.Host.Name)
 
 	l.mu.Lock()
@@ -229,6 +262,10 @@ func (l *Link) write(ctx context.Context, conn *websocket.Conn, out <-chan []byt
 		case <-ctx.Done():
 			return
 		case data = <-out:
+			if data == nil {
+				l.flushed <- struct{}{}
+				continue
+			}
 		case <-ping.C:
 		}
 		// The time limit is for the write, not for the wait before it.
@@ -264,7 +301,21 @@ func (l *Link) post(data []byte) bool {
 	}
 }
 
-func (l *Link) send(event protocol.Event) {
+// flush waits until everything before it is written.
+func (l *Link) flush() {
+	l.mu.Lock()
+	connected := l.post(nil)
+	l.mu.Unlock()
+	if !connected {
+		return
+	}
+	select {
+	case <-l.flushed:
+	case <-time.After(flushTime):
+	}
+}
+
+func (l *Link) send(event protocol.Event) bool {
 	raw, err := protocol.Encode(event)
 	if err == nil {
 		raw, err = protocol.Encode(protocol.Envelope{Type: protocol.TypeEvent, Event: event.EventName(), Data: raw})
@@ -274,11 +325,11 @@ func (l *Link) send(event protocol.Event) {
 	}
 	if err != nil {
 		l.log.Error("could not write an event", "event", event.EventName(), "error", err)
-		return
+		return true // Another try would not help.
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.post(raw)
+	return l.post(raw)
 }
 
 // start works on one request in the background.

@@ -42,60 +42,52 @@ var familyColor = map[string]color.RGBA{
 // display draws the name of the system, a clock, the last keys and the pointer.
 // An app with "video" in its name plays a film with sound.
 type display struct {
-	system  protocol.System
-	first   image.Point
-	source  screentest.Source
-	options screen.Options
-	// used is told about every input.
-	used    func()
-	closed  chan struct{}
+	screentest.Source
+	system protocol.System
+	closed chan struct{}
+	// changed wakes up draw.
 	changed chan struct{}
+	once    sync.Once
 
-	mu       sync.Mutex
-	session  *screen.Session
-	isClosed bool
-	size     image.Point
-	app      string
-	keys     []string
-	pointer  protocol.PointerInput
-	beep     time.Duration
+	mu      sync.Mutex
+	size    image.Point
+	app     string
+	keys    []string
+	pointer protocol.PointerInput
+	beep    time.Duration
 }
 
-func newDisplay(system protocol.System, size protocol.Display, options screen.Options, used func(), copied func(string)) *display {
-	first := image.Pt(size.Width, size.Height)
+func newDisplay(system protocol.System, size protocol.Display, copied func(string)) *display {
+	d := &display{
+		system: system, size: image.Pt(size.Width, size.Height),
+		closed: make(chan struct{}), changed: make(chan struct{}, 1), beep: screen.Now(),
+	}
 	switch system.Form {
 	case protocol.Phone:
-		first = image.Pt(540, 1200)
+		d.size = image.Pt(540, 1200)
 	case protocol.Tablet:
-		first = image.Pt(1280, 800)
+		d.size = image.Pt(1280, 800)
 	}
-	d := &display{
-		system: system, first: first, size: first, options: options, used: used,
-		closed: make(chan struct{}), changed: make(chan struct{}, 1),
-	}
-	d.source.OnInput = d.input
-	d.source.OnSize = func(size protocol.SetSize) { d.input(size) }
-	d.source.OnClipboard = copied
+	d.OnInput = d.input
+	d.OnSize = func(size protocol.SetSize) { d.input(size) }
+	d.OnClipboard = copied
 	return d
 }
 
-// show gives the screen. It starts to draw when somebody first looks.
-func (d *display) show() (*screen.Session, error) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if d.isClosed {
-		return nil, screen.ErrClosed
+// Listen implements screen.Source. It starts to draw.
+func (d *display) Listen(listener screen.Listener) error {
+	if err := d.Source.Listen(listener); err != nil {
+		return err
 	}
-	if d.session == nil {
-		session, err := screen.New(&d.source, d.options)
-		if err != nil {
-			return nil, err
-		}
-		d.session = session
-		session.Cursor(arrow)
-		go d.draw()
-	}
-	return d.session, nil
+	listener.Cursor(arrow)
+	go d.draw()
+	return nil
+}
+
+// Close implements screen.Source.
+func (d *display) Close() error {
+	d.once.Do(func() { close(d.closed) })
+	return d.Source.Close()
 }
 
 // draw shows a new picture every second and when something happened.
@@ -109,10 +101,10 @@ func (d *display) draw() {
 		playing := strings.Contains(d.app, "video")
 		beeps := playing || now < d.beep
 		d.mu.Unlock()
-		d.source.Show(d.picture(number))
+		d.Show(d.picture(number))
 		if beeps {
 			heard = max(heard, now-100*time.Millisecond)
-			d.source.Tell(func(to screen.Listener) { to.Audio(heard, screentest.Tone(heard, now-heard)) })
+			d.Tell(func(to screen.Listener) { to.Audio(heard, screentest.Tone(heard, now-heard)) })
 		}
 		heard = now
 		wait := time.Second
@@ -139,28 +131,6 @@ func (d *display) change() {
 	}
 }
 
-func (d *display) reset() {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.size, d.app, d.keys, d.pointer = d.first, "", nil, protocol.PointerInput{}
-	d.change()
-}
-
-func (d *display) close() {
-	d.mu.Lock()
-	if d.isClosed {
-		d.mu.Unlock()
-		return
-	}
-	d.isClosed = true
-	session := d.session
-	d.mu.Unlock()
-	close(d.closed)
-	if session != nil {
-		_ = session.Close()
-	}
-}
-
 func (d *display) open(app string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -178,7 +148,6 @@ var keyNames = func() map[uint16]string {
 
 // input takes one of the messages a viewer in control may send.
 func (d *display) input(event any) {
-	d.used()
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	defer d.change()

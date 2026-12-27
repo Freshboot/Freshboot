@@ -96,6 +96,14 @@ type rules struct {
 	block []netip.Prefix
 }
 
+// Check says why a policy can't work.
+func Check(policy protocol.NetworkPolicy) error {
+	if _, err := newRules(policy); err != nil {
+		return err
+	}
+	return checkConditions(policy.Conditions)
+}
+
 func newRules(policy protocol.NetworkPolicy) (*rules, error) {
 	r := &rules{}
 	switch policy.Mode {

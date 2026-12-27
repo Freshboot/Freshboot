@@ -7,13 +7,17 @@ import (
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
-// Builder makes systems on this host.
+// Builder makes systems on this host. It only does the work: the host program
+// decides when, keeps the state of each system and tells the server.
 type Builder interface {
-	List() []protocol.System
-	// Build runs until the system is ready or failed. A failed build never
-	// replaces a system that works.
-	Build(ctx context.Context, system protocol.SystemID, accepted []protocol.Accepted, report func(protocol.System)) error
-	Delete(system protocol.SystemID) error
+	// List gives every system this host knows, built or not.
+	List() ([]protocol.System, error)
+	// Build returns the system once a test copy of it was opened and checked. A
+	// build that fails or is cancelled never touches a system that works.
+	// Machines may use the old one until they close.
+	Build(ctx context.Context, system protocol.System, accepted []protocol.Accepted, report func(protocol.BuildProgress)) (protocol.System, error)
+	// Delete returns the system as it is without its files.
+	Delete(system protocol.System) (protocol.System, error)
 }
 
 // Catalog lists every system of this version, none of them built.

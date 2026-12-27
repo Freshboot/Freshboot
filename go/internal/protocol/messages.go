@@ -445,10 +445,14 @@ type ArtifactReady struct {
 
 // Health is how busy the host is.
 type Health struct {
+	// MemoryFreeMb is what new machines may use, without the reserve and what
+	// running machines may still take.
 	MemoryFreeMb int     `json:"memoryFreeMb"`
 	DiskFreeMb   int     `json:"diskFreeMb"`
 	CPUPercent   float64 `json:"cpuPercent"`
 	Machines     int     `json:"machines"`
+	// Problem is there when something runs low, so new machines have to wait.
+	Problem string `json:"problem,omitzero"`
 }
 
 // Event is a message that knows its own event name, so it can't be sent as

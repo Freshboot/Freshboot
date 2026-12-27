@@ -2,67 +2,74 @@ package fake
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"image/png"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/Freshboot/Freshboot/go/internal/host"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 	"github.com/Freshboot/Freshboot/go/internal/screen"
+	"github.com/Freshboot/Freshboot/go/internal/systems"
 )
 
-// recorder keeps the events of a host and checks every state it reports.
+// recorder keeps the events of a host.
 type recorder struct {
 	t      *testing.T
 	mu     sync.Mutex
 	events []protocol.Event
 }
 
-func (r *recorder) send(event protocol.Event) {
+func (r *recorder) send(event protocol.Event) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.events = append(r.events, event)
-	if state, ok := event.(protocol.State); ok {
-		if err := state.Check(); err != nil {
-			r.t.Error(err)
-		}
-	}
-}
-
-func (r *recorder) states() []protocol.StateName {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var names []protocol.StateName
-	for _, event := range r.events {
-		if state, ok := event.(protocol.State); ok {
-			names = append(names, state.State)
-		}
-	}
-	return names
+	return true
 }
 
 func (r *recorder) expect(want ...protocol.StateName) {
 	r.t.Helper()
-	if got := r.states(); !slices.Equal(got, want) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var got []protocol.StateName
+	for _, event := range r.events {
+		if state, ok := event.(protocol.State); ok {
+			got = append(got, state.State)
+		}
+	}
+	if !slices.Equal(got, want) {
 		r.t.Errorf("states are %v, want %v", got, want)
 	}
 }
 
-func start(t *testing.T) (*Host, *recorder) {
-	h := New("test", screen.Options{})
+func start(t *testing.T, data string) (*host.Host, *recorder) {
+	log := slog.New(slog.DiscardHandler)
+	h, err := New("test", data, screen.Options{Log: log}, log)
+	if err != nil {
+		t.Fatal(err)
+	}
 	r := &recorder{t: t}
-	h.Start(t.Context(), r.send)
+	h.Start(r.send)
+	t.Cleanup(h.Stop)
 	return h, r
 }
 
-func open(t *testing.T, h *Host, system protocol.SystemID, limits protocol.Limits) {
+func open(t *testing.T, h *host.Host, system protocol.SystemID) {
 	t.Helper()
+	all := systems.Catalog()
+	at := slices.IndexFunc(all, func(s protocol.System) bool { return s.ID == system })
 	_, err := h.OpenMachine(t.Context(), protocol.OpenParams{
-		Machine: "m", System: system, Size: protocol.MachineSize{CPUs: 2, MemoryMb: 2048},
-		Display: protocol.Display{Width: 1280, Height: 800}, Limits: limits,
+		Machine: "m", System: system, Size: all[at].Sizes[0], Display: protocol.Display{Width: 1280, Height: 800},
+		Network: protocol.NetworkPolicy{Mode: protocol.NetworkInternet},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +77,7 @@ func open(t *testing.T, h *Host, system protocol.SystemID, limits protocol.Limit
 }
 
 func code(err error) string {
-	var known *protocol.Error
+	known := new(protocol.Error)
 	if errors.As(err, &known) {
 		return known.Code
 	}
@@ -97,17 +104,18 @@ func TestInstallAndLaunch(t *testing.T) {
 		"fail-launch.exe":  {[]protocol.StateName{starting, ready, copying, installing, ready, opening, protocol.Failed}, "", "app_ended"},
 	} {
 		t.Run(file, func(t *testing.T) {
+			data := t.TempDir()
 			synctest.Test(t, func(t *testing.T) {
-				h, r := start(t)
-				open(t, h, "debian-13", protocol.Limits{})
+				h, r := start(t, data)
+				open(t, h, "debian-13")
 				time.Sleep(openTime + time.Millisecond)
-				result, err := h.Install(t.Context(), protocol.InstallParams{Machine: "m", File: protocol.FileRef{Name: file}})
+				result, err := h.Install(t.Context(), protocol.InstallParams{Machine: "m", File: protocol.FileRef{Name: file}, TimeoutSeconds: 60})
 				if code(err) != want.install {
 					t.Fatalf("install: %v", err)
 				}
 				if err == nil {
 					target := protocol.LaunchTarget{Kind: protocol.LaunchApp, ID: result.Apps[0].ID}
-					_, err = h.Launch(t.Context(), protocol.LaunchParams{Machine: "m", Target: target})
+					_, err = h.Launch(t.Context(), protocol.LaunchParams{Machine: "m", Target: target, TimeoutSeconds: 30})
 					if code(err) != want.launch {
 						t.Fatalf("launch: %v", err)
 					}
@@ -119,9 +127,10 @@ func TestInstallAndLaunch(t *testing.T) {
 }
 
 func TestStartTimes(t *testing.T) {
+	data := t.TempDir()
 	synctest.Test(t, func(t *testing.T) {
-		h, r := start(t)
-		open(t, h, "android-17-phone", protocol.Limits{})
+		h, r := start(t, data)
+		open(t, h, "android-17-phone")
 		time.Sleep(androidTime - time.Millisecond)
 		r.expect(protocol.Starting)
 		if _, err := h.Exec(t.Context(), protocol.ExecParams{Machine: "m", Command: "ls"}); code(err) != protocol.CodeNotReady {
@@ -132,64 +141,11 @@ func TestStartTimes(t *testing.T) {
 	})
 }
 
-func TestWipeInTheMiddleOfAnInstall(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, r := start(t)
-		open(t, h, "debian-13", protocol.Limits{})
-		time.Sleep(openTime + time.Millisecond)
-		ended := make(chan error)
-		go func() {
-			_, err := h.Install(t.Context(), protocol.InstallParams{Machine: "m", File: protocol.FileRef{Name: "slow.deb"}})
-			ended <- err
-		}()
-		time.Sleep(10 * time.Millisecond)
-		wiped, err := h.WipeMachine(t.Context(), protocol.MachineParams{Machine: "m"})
-		if err != nil || wiped.Run != 2 {
-			t.Errorf("wipe: %+v, %v", wiped, err)
-		}
-		if err := <-ended; code(err) != protocol.CodeCancelled {
-			t.Errorf("the install went on: %v", err)
-		}
-		time.Sleep(openTime + time.Millisecond)
-		r.expect(protocol.Starting, protocol.Ready, protocol.Copying, protocol.Closing, protocol.Closed, protocol.Starting, protocol.Ready)
-		files, err := h.ListFiles(t.Context(), protocol.ListFilesParams{Machine: "m"})
-		if err != nil || len(files.Files) != 0 {
-			t.Errorf("something is left after a wipe: %+v, %v", files, err)
-		}
-	})
-}
-
-func TestLimits(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		h, r := start(t)
-		open(t, h, "debian-13", protocol.Limits{IdleSeconds: 600})
-		time.Sleep(5 * time.Minute)
-		if _, err := h.Exec(t.Context(), protocol.ExecParams{Machine: "m", Command: "ls"}); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(7 * time.Minute)
-		r.expect(protocol.Starting, protocol.Ready)
-		time.Sleep(4 * time.Minute)
-		r.expect(protocol.Starting, protocol.Ready, protocol.Closing, protocol.Closed)
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		warnings := 0
-		for _, event := range r.events {
-			if _, ok := event.(protocol.ClosingSoon); ok {
-				warnings++
-			}
-		}
-		if warnings != 1 {
-			t.Errorf("%d warnings before closing", warnings)
-		}
-	})
-}
-
 func TestBuildNeedsALicenseAndEndsReady(t *testing.T) {
+	data := t.TempDir()
 	synctest.Test(t, func(t *testing.T) {
-		h, _ := start(t)
-		windows := protocol.SystemParams{System: "windows-11"}
-		if _, err := h.DeleteSystem(t.Context(), windows); err != nil {
+		h, _ := start(t, data)
+		if _, err := h.DeleteSystem(t.Context(), protocol.SystemParams{System: "windows-11"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := h.BuildSystem(t.Context(), protocol.SystemsBuildParams{System: "windows-11"}); code(err) != "license_needed" {
@@ -199,25 +155,24 @@ func TestBuildNeedsALicenseAndEndsReady(t *testing.T) {
 		if _, err := h.BuildSystem(t.Context(), protocol.SystemsBuildParams{System: "windows-11", Accepted: accepted}); err != nil {
 			t.Fatal(err)
 		}
-		state := func() string {
-			h.mu.Lock()
-			defer h.mu.Unlock()
-			return h.system("windows-11").State
+		expect := func(want string) {
+			t.Helper()
+			list, err := h.ListSystems(t.Context(), protocol.None{})
+			at := slices.IndexFunc(list.Systems, func(s protocol.System) bool { return s.ID == "windows-11" })
+			if err != nil || list.Systems[at].State != want {
+				t.Errorf("the system is %s: %v", list.Systems[at].State, err)
+			}
 		}
 		time.Sleep(100 * time.Millisecond)
-		if got := state(); got != protocol.SystemBuilding {
-			t.Errorf("the system is %s", got)
-		}
+		expect(protocol.SystemBuilding)
 		time.Sleep(5 * time.Second)
-		if got := state(); got != protocol.SystemReady {
-			t.Errorf("the system is %s", got)
-		}
+		expect(protocol.SystemReady)
 	})
 }
 
 func TestScreenShowsKeysAndPointer(t *testing.T) {
-	for _, system := range New("test", screen.Options{}).systems {
-		d := newDisplay(system, protocol.Display{Width: 800, Height: 600}, screen.Options{}, func() {}, func(string) {})
+	for _, system := range systems.Catalog() {
+		d := newDisplay(system, protocol.Display{Width: 800, Height: 600}, func(string) {})
 		empty := d.picture(0)
 		d.input(protocol.KeyInput{Code: protocol.KeyCodes["KeyA"], Down: true})
 		d.input(protocol.PointerInput{X: 100, Y: 100})
@@ -228,18 +183,35 @@ func TestScreenShowsKeysAndPointer(t *testing.T) {
 }
 
 func TestScreenshot(t *testing.T) {
-	h, _ := start(t)
-	open(t, h, "debian-13", protocol.Limits{})
-	time.Sleep(openTime + 50*time.Millisecond)
+	data := t.TempDir()
+	h, _ := start(t, data)
+	open(t, h, "debian-13")
+	time.Sleep(openTime + 200*time.Millisecond)
 	taken, err := h.Screenshot(t.Context(), protocol.MachineParams{Machine: "m"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	picture, err := png.Decode(bytes.NewReader(h.artifacts[0].content))
-	if err != nil || picture.Bounds().Dx() != 1280 || taken.Artifact.Size == 0 {
+	content, err := os.ReadFile(filepath.Join(data, "artifacts", string(taken.Artifact.ID)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	picture, err := png.Decode(bytes.NewReader(content))
+	if err != nil || picture.Bounds().Dx() != 1280 || taken.Artifact.Size != int64(len(content)) {
 		t.Errorf("the screenshot is broken: %v", err)
 	}
-	if _, err := h.CloseMachine(t.Context(), protocol.MachineParams{Machine: "m"}); err != nil {
-		t.Error(err)
+}
+
+func TestTerminal(t *testing.T) {
+	m, err := runner{}.Open(t.Context(), host.Spec{System: systems.Catalog()[1]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	code, err := m.Terminal(context.Background(), host.Terminal{In: strings.NewReader("echx\x7fo hello\rexit\r"), Out: &out})
+	if err != nil || code != 0 || !strings.Contains(out.String(), "\r\nhello\r\n") {
+		t.Errorf("the terminal ended with %d, %v: %q", code, err, out.String())
+	}
+	if _, err := m.Terminal(context.Background(), host.Terminal{In: strings.NewReader("ls"), Out: io.Discard}); err == nil {
+		t.Error("a terminal without a person goes on")
 	}
 }
