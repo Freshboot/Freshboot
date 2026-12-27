@@ -363,7 +363,15 @@
     "cores_other": "{{count}} cores",
     "memory": "{{gb}} GB memory",
     "systems_one": "{{count}} system",
-    "systems_other": "{{count}} systems"
+    "systems_other": "{{count}} systems",
+    "check": {
+      "error": "Problem",
+      "warning": "Warning",
+      "unknown": "Could not be checked"
+    },
+    "kvmReal": "In the firmware settings (BIOS) of the server, turn on Intel VT-x or AMD-V, often called SVM. Then start the container with --device /dev/kvm.",
+    "kvmVirtual": "On Proxmox, set the processor type of this virtual machine to host and turn on nested virtualization. Many rented cloud servers can't do this, so pick one that offers nested virtualization, or a dedicated server. Then start the container with --device /dev/kvm.",
+    "kvmDocs": "How to turn on KVM"
   },
   "auth": {
     "username": "User name",

@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
+import { DocsLink } from "@/components/docs-link";
 import { EmptyState } from "@/components/empty-state";
 import { DeviceDesktopIcon } from "@/components/icons";
 import { SectionCard } from "@/components/section-card";
-import { StatusBadge, type StatusTone } from "@/components/status";
+import { StatusBadge, StatusDot, type StatusTone } from "@/components/status";
 import { SystemIcon } from "@/components/system-icon";
 import { Table } from "@/components/table";
 import { live } from "@/data/live";
@@ -18,6 +19,44 @@ const TONES: Record<Readiness, StatusTone> = {
   not_built: "idle",
   no_host: "warn",
 };
+
+const CHECK_TONES = { error: "bad", warning: "warn", unknown: "idle" } as const;
+
+/** What a host found wrong with its computer, the worst first. */
+function HostProblems({ facts }: { facts: NonNullable<Host["facts"]> }) {
+  const { t } = useTranslation();
+  const problems = (["error", "warning", "unknown"] as const).flatMap(
+    (status) =>
+      facts.checks
+        .filter((check) => check.status === status)
+        .map((check) => ({ ...check, status })),
+  );
+  if (!problems.length) return null;
+  const isVirtual = facts.checks.some(
+    ({ id, status }) => id === "nested" && status === "warning",
+  );
+  return (
+    <ul className="flex w-full flex-col gap-1">
+      {problems.map(({ id, status, message }) => (
+        <li key={id} className="flex items-baseline gap-2">
+          <StatusDot
+            tone={CHECK_TONES[status]}
+            title={t(`hosts.check.${status}`)}
+          />
+          <div className="min-w-0">
+            <p>{message}</p>
+            {id === "kvm" && status === "error" && (
+              <p className="text-small text-fg-dim">
+                {t(isVirtual ? "hosts.kvmVirtual" : "hosts.kvmReal")}{" "}
+                <DocsLink core="kvm">{t("hosts.kvmDocs")}</DocsLink>
+              </p>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function HostRow({ host }: { host: Host }) {
   const { t } = useTranslation();
@@ -35,6 +74,7 @@ function HostRow({ host }: { host: Host }) {
       {details && (
         <p className="w-full text-small text-fg-dim">{details.join(" | ")}</p>
       )}
+      {facts && <HostProblems facts={facts} />}
     </li>
   );
 }
