@@ -1,4 +1,5 @@
-import { z } from "zod";
+import "./strict-zod";
+import type { z } from "zod";
 import {
   ApiError,
   serverEvents,
@@ -6,11 +7,8 @@ import {
   type ServerEventData,
 } from "@/types/api";
 
-// The server does not allow pages to make code from text, which zod would try.
-z.config({ jitless: true });
-
 /** A request the server turned down, with its code and message. */
-class RequestFailed extends Error {
+export class RequestFailed extends Error {
   readonly code: string;
 
   constructor(code: string, message: string) {

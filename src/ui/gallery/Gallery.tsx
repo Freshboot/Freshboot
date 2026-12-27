@@ -1,6 +1,7 @@
 import * as React from "react";
 import { EMPTY_THEME } from "@/components/empty-theme";
 import { ConnectionSection } from "./connection-samples";
+import { ScreenPage, ScreenSection } from "./screen-sample";
 import { Button } from "@/components/button";
 import { Pane, StatusBar, StatusBarItem } from "@/components/pane";
 import { Select } from "@/components/select";
@@ -79,6 +80,7 @@ const SECTIONS = [
   { id: "forms", title: "Form sections and sub page" },
   { id: "states", title: "States" },
   { id: "connection", title: "Connection screen" },
+  { id: "screen", title: "Machine screen" },
   { id: "more", title: "Notices, sheet and small parts" },
   { id: "bar", title: "Tabs below, tool list and bottom bar" },
   { id: "sidebar", title: "Sidebar" },
@@ -251,75 +253,82 @@ export default function Gallery() {
               </Button>
             )}
           </Pane>
-          <div className="flex min-h-0 flex-1">
-            {!isMobile && (
-              <Pane
-                as="nav"
-                area="frame"
-                edge="top"
-                className="flex w-sidebar shrink-0 flex-col overflow-y-auto py-1"
-              >
-                {SECTIONS.filter((section) => shows(section.id)).map(
-                  (section) => (
-                    <a
-                      key={section.id}
-                      href={`#${section.id}`}
-                      className="flex h-row shrink-0 items-center px-3 text-fg hover:bg-hover"
-                    >
-                      {section.title}
-                    </a>
-                  ),
-                )}
-              </Pane>
-            )}
-            <Pane
-              as="main"
-              edge={isMobile ? "none" : "start"}
-              className="relative flex min-w-0 flex-1 flex-col"
-            >
-              <Pane edge="top" className="min-h-0 flex-1 overflow-y-auto">
-                <div className="flex flex-col">
-                  {shows("buttons") && <ButtonSection />}
-                  {shows("fields") && <FieldSection open={open} />}
-                  {shows("controls") && <ControlSection open={open} />}
-                  {shows("menus") && <MenuSection open={open} />}
-                  {shows("dialogs") && <DialogSection open={open} />}
-                  {shows("tabs") && <TabsSection />}
-                  {shows("status") && <StatusSection />}
-                  {shows("table") && <TableSection />}
-                  {shows("lists") && <ListSection />}
-                  {shows("forms") && <FormSection />}
-                  {shows("states") && <StateSection />}
-                  {shows("connection") && <ConnectionSection />}
-                  {shows("more") && <MoreSection />}
-                  {shows("bar") && <BarSection open={open} />}
-                  {shows("sidebar") && <SidebarSection />}
-                  {(!only || only.startsWith("layout")) && (
-                    <LayoutSections state={state} open={open} />
-                  )}
-                  {shows("editor") && (
-                    <Section id="editor" title="Themes, accent and editor">
-                      <LookSamples />
-                      <p className="text-fg-dim">
-                        Changes show on the whole page at once while Look is
-                        edited.
-                      </p>
-                      <ThemeEditor
-                        value={edited}
-                        live={false}
-                        density={density}
-                        onDensityChange={setDensity}
-                        onChange={(next) => {
-                          setEdited(next);
-                          setLook("edited");
-                        }}
-                      />
-                    </Section>
-                  )}
-                </div>
-              </Pane>
+          {only === "screen" ? (
+            <Pane as="main" edge="top" className="flex flex-1 flex-col">
+              <ScreenPage />
             </Pane>
-          </div>
+          ) : (
+            <div className="flex min-h-0 flex-1">
+              {!isMobile && (
+                <Pane
+                  as="nav"
+                  area="frame"
+                  edge="top"
+                  className="flex w-sidebar shrink-0 flex-col overflow-y-auto py-1"
+                >
+                  {SECTIONS.filter((section) => shows(section.id)).map(
+                    (section) => (
+                      <a
+                        key={section.id}
+                        href={`#${section.id}`}
+                        className="flex h-row shrink-0 items-center px-3 text-fg hover:bg-hover"
+                      >
+                        {section.title}
+                      </a>
+                    ),
+                  )}
+                </Pane>
+              )}
+              <Pane
+                as="main"
+                edge={isMobile ? "none" : "start"}
+                className="relative flex min-w-0 flex-1 flex-col"
+              >
+                <Pane edge="top" className="min-h-0 flex-1 overflow-y-auto">
+                  <div className="flex flex-col">
+                    {shows("buttons") && <ButtonSection />}
+                    {shows("fields") && <FieldSection open={open} />}
+                    {shows("controls") && <ControlSection open={open} />}
+                    {shows("menus") && <MenuSection open={open} />}
+                    {shows("dialogs") && <DialogSection open={open} />}
+                    {shows("tabs") && <TabsSection />}
+                    {shows("status") && <StatusSection />}
+                    {shows("table") && <TableSection />}
+                    {shows("lists") && <ListSection />}
+                    {shows("forms") && <FormSection />}
+                    {shows("states") && <StateSection />}
+                    {shows("connection") && <ConnectionSection />}
+                    {shows("screen") && <ScreenSection />}
+                    {shows("more") && <MoreSection />}
+                    {shows("bar") && <BarSection open={open} />}
+                    {shows("sidebar") && <SidebarSection />}
+                    {(!only || only.startsWith("layout")) && (
+                      <LayoutSections state={state} open={open} />
+                    )}
+                    {shows("editor") && (
+                      <Section id="editor" title="Themes, accent and editor">
+                        <LookSamples />
+                        <p className="text-fg-dim">
+                          Changes show on the whole page at once while Look is
+                          edited.
+                        </p>
+                        <ThemeEditor
+                          value={edited}
+                          live={false}
+                          density={density}
+                          onDensityChange={setDensity}
+                          onChange={(next) => {
+                            setEdited(next);
+                            setLook("edited");
+                          }}
+                        />
+                      </Section>
+                    )}
+                  </div>
+                </Pane>
+              </Pane>
+            </div>
+          )}
           <StatusBar>
             <StatusBarItem>{look}</StatusBarItem>
             <StatusBarItem>{density}</StatusBarItem>

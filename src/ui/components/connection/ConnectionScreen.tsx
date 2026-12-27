@@ -90,8 +90,8 @@ export function ConnectionScreen({
   const retrying =
     status === "error" && attempt > 0 && !!nextRetryInMs && nextRetryInMs > 0;
   const busy = connecting || retrying;
-  // A quick connection never shows the card.
-  const shown = useDelayedBusy(connecting) || !connecting;
+  // A quick connection never shows the card. Between two tries it stays.
+  const shown = useDelayedBusy(connecting) || !connecting || attempt > 0;
   const [logOpen, setLogOpen] = useState<boolean | null>(null);
 
   if (up && !emptyState) return null;

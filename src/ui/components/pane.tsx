@@ -97,8 +97,9 @@ export function ActionRow({
   floating = false,
   className,
   children,
+  ref,
   ...props
-}: React.HTMLAttributes<HTMLDivElement> & {
+}: React.ComponentProps<"div"> & {
   edge?: PaneEdge;
   end?: React.ReactNode;
   /**
@@ -109,6 +110,7 @@ export function ActionRow({
 }) {
   return (
     <Pane
+      ref={ref as React.Ref<HTMLElement>}
       role="toolbar"
       area={floating ? "float" : "content"}
       edge={floating ? "none" : edge}

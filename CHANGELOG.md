@@ -6,6 +6,10 @@
 
 - Machines show their screen as sharp pictures in every browser, and as smooth H.264 video over HTTPS
 - Sound from machines
+- Use machines in the browser with keyboard, mouse and touch, with an on screen keyboard on phones, full screen, zoom and a menu for keys like Ctrl+Alt+Del
+- Copy and paste text between your computer and a machine
+- One person controls a machine and others watch. Whoever may can take over
+- A machine's screen says when the picture is old, and connects again on its own
 - Recordings as MP4 with sound and the pointer, which still play when the server crashes in the middle
 - Screenshots as PNG in full quality
 - Clean machines start from a saved running system in a fraction of a second, and close without leaving anything behind

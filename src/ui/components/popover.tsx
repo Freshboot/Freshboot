@@ -25,7 +25,9 @@ function PopoverContent({
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
-    <PopoverPrimitive.Portal>
+    <PopoverPrimitive.Portal
+      container={globalThis.document?.fullscreenElement as HTMLElement | null}
+    >
       <PopoverPrimitive.Content
         ref={ref}
         data-slot="popover-content"

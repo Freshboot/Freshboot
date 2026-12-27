@@ -153,6 +153,19 @@ With QEMU the picture comes over its D-Bus display on a socket pair, without a D
 
 Opus in packets of 20 ms, made in the host program. Pictures and sound carry times of the same clock. After 200 ms of silence nothing is sent until there is sound again.
 
+### In the browser
+
+`src/ui/machine-screen`. `MachineScreen` is the screen with all its tools, `MachineThumbnail` a small picture for the wall. Neither does anything itself:
+
+- `ScreenSession` owns the connection. It knows nothing about React. It says what it shows and how it is doing: `connecting`, `waiting`, `live`, `silent`, `lost` or `closed`. Only `live` is drawn at full strength, so an old picture never looks alive. It pings every 2 seconds, calls the picture old after 2.5 seconds of silence and opens a new connection after 8.
+- `Painter` puts tiles and video on one canvas in the order they were sent. Decoding is the browser's work, outside the main thread. After two errors, when the decoder is stuck for 2 seconds, or when it is behind three times in 30 seconds, it asks for tiles only.
+- `Sound` decodes Opus and plays it in an AudioWorklet, 60 ms behind and never more than 200. Sound is only sent after somebody turned it on.
+- `Stage` is one place on the page: it fits the picture, and turns keys, pointer, fingers, clipboard and dropped files into input. One pixel of the machine covers whole pixels of the display where it can, so text is sharp.
+
+Keys go by their place on the keyboard, so the layout in the machine decides what they type. On a Mac, Command is Ctrl. Everything is let go when the page loses the focus, is hidden, or loses control. Ctrl+Shift+F6 leaves the screen. The browser gives a page the clipboard only with its own paste keys, so these wait until the text is on its way, and then follow it.
+
+A tab that nobody sees gets no pictures, unless its sound is on.
+
 ### Recording
 
 An MP4 with H.264, up to 15 pictures a second and only when something changed, and Opus. The pointer is drawn in. It can end by itself after a length or a size. The picture keeps the size the recording began with, since many players can't change it.

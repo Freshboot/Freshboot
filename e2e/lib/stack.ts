@@ -31,6 +31,7 @@ async function openStack(dataDir: string): Promise<Stack> {
       dataDir,
       trustProxy: [],
       dev: true,
+      ui: path.join(root, "e2e/.run/ui"),
     });
   const server = await start(0);
   const url = `http://127.0.0.1:${server.port}`;

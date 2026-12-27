@@ -24,7 +24,7 @@ export async function startServer(config: Config): Promise<RunningServer> {
       routes: allRoutes(services, rules),
       rules,
       gate,
-      ui: findUi(),
+      ui: config.ui ?? findUi(),
     }),
   );
   // A large file over a slow line takes a while.

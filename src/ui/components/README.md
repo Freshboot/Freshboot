@@ -5,7 +5,7 @@ later fixes there are easy to bring over.
 
 The parts every Freshboot screen is built from. Run `npm run dev` and open `http://localhost:5190/?gallery` to see
 each one in every state, in dark, light, every preset and a stress theme, with a theme editor to try values. The
-gallery is not in a build.
+gallery is only in the build for the browser tests.
 
 ## Values
 
@@ -62,7 +62,8 @@ On top of those only: `SideList`, menus, small dialogs, confirms and toasts. No 
 - Every field and icon button has a name. A control in a `FormRow` takes the label of its row, an `IconButton` takes
   `label`. The lint rule `a11y/control-name` fails on one without a name. A placeholder is not a name.
 - A list, tree, grid or tab row is one Tab stop. Arrow keys, Home and End move inside it (`moveBetweenTabs`).
-- A part that takes every key (a machine's screen, a terminal) sets `data-takes-keys` and needs a key that leaves it.
+- A part that takes every key (a machine's screen, a terminal) sets `data-takes-keys` and is left with Ctrl+Shift+F6
+  (`isLeaveKey` in `machine-screen/keyboard.ts`).
 - Every drag has a menu item or a key that does the same.
 - Focus shows with a token look from the kit, is never under a bar, and goes back where it was when a float closes.
 - `role="status"` for a result people wait for, `role="alert"` for an error. Never for a percent or a live number.
@@ -100,6 +101,7 @@ On top of those only: `SideList`, menus, small dialogs, confirms and toasts. No 
   with `marks`.
 - `ToolTab` is a tool pill, `BarTab` a window tab (`frame-kit.tsx`). `BarMenu` is every menu that opens up from the
   bottom bar. `Facts` shows label and value pairs.
+- `DeviceFrame` (`device-frame.tsx`) is the body of a phone or tablet around its screen.
 - `OsLogo` (`os-logo.tsx`) is the logo of a system, `BrandLogo` the Freshboot mark.
 
 ## Buttons, links and menus

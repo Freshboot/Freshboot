@@ -40,6 +40,8 @@ export interface Config {
   /** Proxies that may say where a request comes from. */
   trustProxy: string[];
   dev: boolean;
+  /** Another folder with the UI, for tests. */
+  ui?: string;
 }
 
 export function readConfig(env: NodeJS.ProcessEnv): Config {
