@@ -17,6 +17,8 @@ export interface Options {
   /** Zero is the longest the server allows. */
   minutes: number;
   private: boolean;
+  /** Empty lets the server pick one. */
+  host: string;
 }
 
 export const noOptions: Options = {
@@ -26,7 +28,16 @@ export const noOptions: Options = {
   record: true,
   minutes: 0,
   private: false,
+  host: "",
 };
+
+/** The hosts that can open all of these systems. */
+export const hostsFor = (systems: SystemOffer[]) =>
+  (systems[0]?.hosts ?? []).filter(({ id }) =>
+    systems.every((system) =>
+      system.hosts.some((host) => host.id === id && host.state === "ready"),
+    ),
+  );
 
 const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 
@@ -55,6 +66,8 @@ export function newTestOf(
     record: record ? undefined : false,
     lifetimeSeconds: minutes ? minutes * 60 : undefined,
     private: options.private,
+    // A system chosen later may not be built there.
+    host: hostsFor(systems).find(({ id }) => id === options.host)?.id,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     locale: LOCALE.test(language) ? language : undefined,
   };

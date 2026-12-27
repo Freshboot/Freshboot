@@ -607,6 +607,30 @@ func TestLowMemory(t *testing.T) {
 	})
 }
 
+func TestHealthComesAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := newLab(t, nil)
+		machines := func() []int {
+			time.Sleep(2 * tickEvery)
+			var seen []int
+			for _, event := range l.heard() {
+				if health, ok := event.(protocol.Health); ok {
+					seen = append(seen, health.Machines)
+				}
+			}
+			return seen
+		}
+		l.Hello()
+		if got := machines(); !slices.Equal(got, []int{0}) {
+			t.Errorf("a new connection heard %d", got)
+		}
+		l.start("a")
+		if got := machines(); !slices.Equal(got, []int{0, 1}) {
+			t.Errorf("after a machine opened the server heard %d", got)
+		}
+	})
+}
+
 func TestSystemsAreSavedFirst(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		l := newLab(t, func(l *lab, _ *Config) { l.fits = errors.New("another processor") })

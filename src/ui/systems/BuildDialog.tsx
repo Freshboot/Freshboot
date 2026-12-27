@@ -22,6 +22,9 @@ import { useLicenses } from "./use-licenses";
 import { NO_CHOICE, sourceOf } from "./windows-source";
 import { WindowsSource } from "./WindowsSource";
 
+/** No host has this id. */
+const ALL = "all hosts";
+
 function BuildForm({
   system,
   host: wanted,
@@ -38,6 +41,7 @@ function BuildForm({
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [choice, setChoice] = useState(NO_CHOICE);
+  const all = chosen === ALL && hosts.length > 1;
   const host = hosts.find(({ id }) => id === chosen) ?? hosts[0];
   const open = accepted ? openLicenses([system], accepted) : null;
   const isWindows = system.family === "windows";
@@ -49,7 +53,9 @@ function BuildForm({
     if (!host || !ready || source === null) return;
     setBusy(true);
     try {
-      await startBuild(host.id, system.id, { accepted: [...checked], source });
+      for (const { id } of all ? hosts : [host]) {
+        await startBuild(id, system.id, { accepted: [...checked], source });
+      }
       onClose();
       navigate(systemPath(system.id));
     } catch (problem) {
@@ -77,20 +83,23 @@ function BuildForm({
       {hosts.length > 1 && (
         <Select
           aria-label={t("build.host")}
-          value={host?.id}
+          value={all ? ALL : host?.id}
           onValueChange={(id) => {
             setChosen(id);
             setChoice({ ...choice, name: "" });
           }}
-          options={hosts.map(({ id, name }) => ({ value: id, label: name }))}
+          options={[
+            ...hosts.map(({ id, name }) => ({ value: id, label: name })),
+            { value: ALL, label: t("build.allHosts") },
+          ]}
         />
       )}
       {!host && <p className="text-fg-dim">{t("build.noHost")}</p>}
       {host && isWindows && (
         // A file of one host is not on another.
         <WindowsSource
-          key={host.id}
-          host={host.id}
+          key={all ? ALL : host.id}
+          host={all ? null : host.id}
           value={choice}
           onChange={setChoice}
         />

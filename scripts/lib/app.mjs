@@ -11,6 +11,50 @@ import { startServer } from "../../src/backend/server.ts";
 const root = path.resolve(import.meta.dirname, "../..");
 const PASSWORD = "correct horse battery staple";
 
+/** One more fake host, which joins with a code like any other. */
+async function joinHost(server, url, name, dataDir) {
+  const connected = once(server.services.hosts.news, "settled");
+  const host = spawn(
+    path.join(root, "go/bin/freshboot-host"),
+    ["--fake", "--allow-http", `--server=${url}`, `--data=${dataDir}`],
+    {
+      stdio: "ignore",
+      env: {
+        ...process.env,
+        FRESHBOOT_JOIN_CODE: server.services.joins.create(name, url).code,
+      },
+    },
+  );
+  const ended = once(host, "exit");
+  await connected;
+  return async () => {
+    host.kill();
+    await ended;
+  };
+}
+
+/** A server that runs no machines itself. */
+async function startServerOnly() {
+  const dataDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), "freshboot-check-data-"),
+  );
+  const server = await startServer({
+    port: 0,
+    bind: "127.0.0.1",
+    dataDir,
+    trustProxy: [],
+    dev: true,
+    builtinHost: false,
+    image: "ghcr.io/freshboot/freshboot:0.1.0",
+  });
+  const url = `http://127.0.0.1:${server.port}`;
+  const stop = async () => {
+    await server.close();
+    fs.rmSync(dataDir, { recursive: true });
+  };
+  return { url, stop };
+}
+
 async function startApp(dev, hostArgs = []) {
   const dataDir = fs.mkdtempSync(
     path.join(os.tmpdir(), "freshboot-check-data-"),
@@ -37,9 +81,11 @@ async function startApp(dev, hostArgs = []) {
     { stdio: "ignore" },
   );
   const ended = once(host, "exit");
+  const others = [];
   const stop = async () => {
     host.kill();
     await ended;
+    for (const end of others) await end();
     await server.close();
     fs.rmSync(dataDir, { recursive: true });
   };
@@ -49,7 +95,11 @@ async function startApp(dev, hostArgs = []) {
       throw new Error("the fake host stopped, run npm run build:go first");
     }),
   ]);
-  return { url, stop };
+  const addHost = async (name) => {
+    const data = path.join(dataDir, `host-${others.length}`);
+    others.push(await joinHost(server, url, name, data));
+  };
+  return { url, stop, addHost };
 }
 
 /** One call of the API with the cookies of the context. */
@@ -340,6 +390,11 @@ export async function openApp(browser) {
     stops.push(empty.stop);
     const unbuilt = await startApp(true, ["--fake-empty"]);
     stops.push(unbuilt.stop);
+    const serverOnly = await startServerOnly();
+    stops.push(serverOnly.stop);
+    const several = await startApp(true);
+    stops.push(several.stop);
+    await several.addHost("Second");
     const builder = await browser.newContext();
     stops.push(() => builder.close());
 
@@ -551,6 +606,27 @@ export async function openApp(browser) {
       signedIn("systems", "/systems"),
       signedIn("system", "/systems/debian-13"),
       ...buildViews(builder, unbuilt.url),
+      {
+        screen: "first-run-no-host",
+        url: `${serverOnly.url}/welcome`,
+        ready: "main h1",
+      },
+      {
+        screen: "hosts",
+        url: `${several.url}/systems`,
+        ready: "main h1",
+      },
+      signedIn("add-host", "/systems/add-host"),
+      signedIn("add-host-command", "", {
+        async prepare(page) {
+          await page.goto(`${serverOnly.url}/systems/add-host`);
+          await page.getByLabel("Name").fill("Second");
+          await page
+            .getByRole("button", { name: "Create the command" })
+            .click();
+          await page.getByText("Use Docker Compose instead").click();
+        },
+      }),
       signedIn("new-test", "/tests/new"),
       signedIn("new-test-build", "", {
         async prepare(page) {

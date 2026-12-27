@@ -20,6 +20,7 @@ import { newId } from "../crypto/tokens.ts";
 import { Problem } from "../http/errors.ts";
 import { keepAlive } from "../http/sockets.ts";
 import { log } from "../log.ts";
+import { updateCommand } from "./join-command.ts";
 import type { HostRow } from "./tables.ts";
 
 const REQUEST_MS = 30_000;
@@ -35,6 +36,8 @@ interface Waiting {
 }
 
 interface Hooks {
+  /** What this server runs from, for the command that updates a host. */
+  image: string;
   changed(host: RemoteHost): void;
   lost(host: RemoteHost): void;
   event<E extends HostEvent>(
@@ -59,14 +62,17 @@ function isOlder(one: string, other: string): boolean | undefined {
 }
 
 /** Which side needs an update, if any. */
-export function updateFor(
+function updateFor(
   hello: Pick<Hello, "protocol" | "oldest" | "version">,
+  image: string,
 ): Host["update"] {
-  if (hello.protocol < OLDEST_PROTOCOL) return { of: "host", needed: true };
-  if (hello.oldest > PROTOCOL_VERSION) return { of: "server", needed: true };
+  const host = { of: "host", command: updateCommand(image) } as const;
+  const server = { of: "server", command: null } as const;
+  if (hello.protocol < OLDEST_PROTOCOL) return { ...host, needed: true };
+  if (hello.oldest > PROTOCOL_VERSION) return { ...server, needed: true };
   const older = isOlder(hello.version, version);
   if (older === undefined) return null;
-  return { of: older ? "host" : "server", needed: false };
+  return { ...(older ? host : server), needed: false };
 }
 
 /** One host as the server sees it. It outlives single connections. */
@@ -170,7 +176,7 @@ export class RemoteHost {
       state: "connected",
       since: new Date().toISOString(),
       protocol,
-      update: updateFor(hello),
+      update: updateFor(hello, this.hooks.image),
       facts: HostFacts.parse(hello),
       health: null,
     });

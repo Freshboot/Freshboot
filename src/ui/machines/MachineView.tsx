@@ -30,6 +30,7 @@ import {
   machineTone,
 } from "@/lib/machines";
 import { navigate } from "@/lib/router";
+import { useManyHosts } from "@/lib/systems";
 import { MachineScreen } from "@/machine-screen/MachineScreen";
 import { Page } from "@/shell/Page";
 import { ShareButton } from "@/share/ShareButton";
@@ -164,6 +165,7 @@ export function MachineView({
     onFiles: files.send,
   });
   const member = useCan("member");
+  const manyHosts = useManyHosts();
   const detailsOpen = details.use((state) => state.open);
   useSwitchKeys(test.machines, machine.id);
 
@@ -273,7 +275,7 @@ export function MachineView({
               key={machine.id}
               machine={machine}
               name={name}
-              detail={machine.host?.name}
+              detail={manyHosts ? machine.host?.name : undefined}
               control={canChange}
               onFiles={usable ? send : undefined}
               onClose={toWall}

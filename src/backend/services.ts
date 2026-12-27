@@ -117,7 +117,7 @@ export function createServices(config: Config): Services {
   const sessions = new Sessions(db, settings, lookAgain);
   const keys = new ApiKeys(db, lookAgain);
   const links = new OneTimeLinks(db, settings);
-  const hosts = new HostRegistry(db, events, config.builtinHost);
+  const hosts = new HostRegistry(db, events, config);
   const joins = new HostJoins(db, hosts);
   const hostSessions = new HostSessions(hosts);
   const gate = new MainGate({

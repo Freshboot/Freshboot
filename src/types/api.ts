@@ -65,6 +65,8 @@ export const Host = z.object({
       /** The side that is too old. */
       of: z.enum(["host", "server"]),
       needed: z.boolean(),
+      /** What to run on an old host. Null when the server is the old one. */
+      command: z.string().nullable(),
     })
     .nullable(),
   /** Null for the host of this server. */

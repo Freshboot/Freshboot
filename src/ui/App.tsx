@@ -12,6 +12,7 @@ import { ErrorBoundary } from "@/ErrorBoundary";
 import { ErrorPage } from "@/ErrorPage";
 import "@/find/default-sources";
 import { routeOf, usePath, type Route } from "@/lib/router";
+import { AddHostPage } from "@/hosts/AddHostPage";
 import { AppPage } from "@/pages/AppPage";
 import { AppsPage } from "@/pages/AppsPage";
 import { MissingPage } from "@/pages/MissingPage";
@@ -54,6 +55,8 @@ function pageFor(route: Route) {
       );
     case "systems":
       return <SystemsPage />;
+    case "add-host":
+      return <AddHostPage />;
     case "system":
       return <SystemPage key={route.system} id={route.system} />;
     case "settings":

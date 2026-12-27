@@ -21,7 +21,7 @@ export function CopyLine({
         translate="no"
         className={cn(
           "min-w-0 flex-1 font-mono text-small text-fg-dim",
-          wrap ? "break-all" : "truncate",
+          wrap ? "break-all whitespace-pre-wrap" : "truncate",
         )}
       >
         {value}

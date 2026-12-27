@@ -221,7 +221,7 @@ function usePage() {
   if (route.page === "settings") return "settings";
   if (route.page === "test" || route.page === "machine") return null;
   if (route.page === "compare") return "results";
-  if (route.page === "system") return "systems";
+  if (route.page === "system" || route.page === "add-host") return "systems";
   return route.page === "new-test" ? "tests" : route.page;
 }
 

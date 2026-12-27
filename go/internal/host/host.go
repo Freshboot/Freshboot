@@ -85,6 +85,9 @@ type Host struct {
 	spareNumber int
 	logs        []*connectionLog
 	problem     string
+	// told is how many machines the last health had, -1 before the first one
+	// of a connection.
+	told int
 }
 
 var _ Backend = (*Host)(nil)
@@ -195,6 +198,9 @@ func (h *Host) closeAll(reason string) {
 func (h *Host) Hello() protocol.HelloParams {
 	facts := h.config.Facts
 	facts.DiskFreeMb = h.config.Usage().Free.DiskMb
+	h.mu.Lock()
+	h.told = -1
+	h.mu.Unlock()
 	return facts
 }
 
@@ -220,6 +226,10 @@ func (h *Host) tick() {
 	usage := h.config.Usage()
 	h.watchRoom(usage)
 	h.schedule()
+	// People should not wait for the next regular one to see it.
+	if h.told != len(h.machines) && h.send(h.health(usage)) {
+		h.told = len(h.machines)
+	}
 	due := h.checkLimits(time.Now())
 	h.mu.Unlock()
 	for r, reason := range due {

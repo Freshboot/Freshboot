@@ -23,6 +23,7 @@ import { Table } from "@/components/table";
 import { live } from "@/data/live";
 import { useCan } from "@/data/session";
 import { useLoad } from "@/data/use-load";
+import { HostsCard } from "@/hosts/HostsCard";
 import { ask } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { formatSize } from "@/lib/format";
@@ -44,9 +45,7 @@ import {
   systemPath,
 } from "@/systems/api";
 import { BuildDialog } from "@/systems/BuildDialog";
-import { HostChecks } from "@/systems/HostChecks";
 import { SizesDialog } from "@/systems/SizesDialog";
-import type { Host } from "@/types/api";
 import { Settings } from "@/types/settings";
 import type { SystemOffer } from "@/types/tests";
 
@@ -236,27 +235,6 @@ function Problems({ systems }: { systems: SystemOffer[] }) {
   );
 }
 
-function HostRow({ host }: { host: Host }) {
-  const { t } = useTranslation();
-  const { facts } = host;
-  const details = facts && [
-    t("hosts.cores", { count: facts.cpu.cores }),
-    t("hosts.memory", { gb: Math.round(facts.memoryMb / 1024) }),
-    t("hosts.systems", { count: host.systems.length }),
-    ...(facts.fake ? [t("hosts.fake")] : []),
-  ];
-  return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h3 className="font-strong">{host.name}</h3>
-      <p>{t(`hosts.state.${host.state}`)}</p>
-      {details && (
-        <p className="w-full text-small text-fg-dim">{details.join(" | ")}</p>
-      )}
-      {facts && <HostChecks facts={facts} />}
-    </li>
-  );
-}
-
 /** Rebuilds on a schedule, for every system at once. */
 function MonthlyUpdates() {
   const { t } = useTranslation();
@@ -323,13 +301,15 @@ export function SystemsPage() {
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             {systems.length === 0 ? (
               <EmptyState
-                title={t("systems.empty")}
-                hint={t("systems.emptyHint")}
+                title={t(hosts?.length === 0 ? "hosts.none" : "systems.empty")}
+                hint={t(
+                  hosts?.length === 0 ? "hosts.noneHint" : "systems.emptyHint",
+                )}
               />
             ) : (
               <Table
                 label={t("nav.systems")}
-                className="shrink-0"
+                className="flex-none"
                 rows={systems}
                 rowKey={(system) => system.id}
                 rowActions={actions}
@@ -370,7 +350,7 @@ export function SystemsPage() {
                       hasIt(system)
                         .map((host) => host.name)
                         .join(", "),
-                    width: 130,
+                    width: 180,
                     dim: true,
                   },
                   {
@@ -439,15 +419,7 @@ export function SystemsPage() {
             )}
             <div className="flex shrink-0 flex-col gap-3 p-3">
               <Problems systems={systems} />
-              {hosts && (
-                <SectionCard title={t("hosts.title")} className="shrink-0">
-                  <ul className="flex flex-col gap-3">
-                    {hosts.map((host) => (
-                      <HostRow key={host.id} host={host} />
-                    ))}
-                  </ul>
-                </SectionCard>
-              )}
+              {hosts && <HostsCard hosts={hosts} />}
             </div>
           </div>
         </TableLayout>

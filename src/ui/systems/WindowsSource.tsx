@@ -19,8 +19,8 @@ const Files = z.object({ files: z.array(HostFile) });
 
 const KINDS = ["publisher", "evaluation", "file"] as const;
 
-/** A file of the data folder of the host, or one that is sent now. */
-function OwnFile({
+/** A file that lies in the data folder of the host. */
+function FolderFile({
   host,
   value,
   onChange,
@@ -30,9 +30,31 @@ function OwnFile({
   onChange: (value: SourceChoice) => void;
 }) {
   const { t } = useTranslation();
-  const [percent, setPercent] = useState<number | null>(null);
   const { data } = useLoad(`/hosts/${host}/iso-files`, Files, []);
-  const files = data?.files ?? [];
+  if (!data?.files.length) return null;
+  return (
+    <Select
+      aria-label={t("source.folder")}
+      placeholder={t("source.folder")}
+      value={value.upload ? "" : value.name}
+      onValueChange={(name) => onChange({ ...value, name, upload: null })}
+      options={data.files.map(({ name }) => ({ value: name, label: name }))}
+    />
+  );
+}
+
+/** A file of the data folder of the host, or one that is sent now. */
+function OwnFile({
+  host,
+  value,
+  onChange,
+}: {
+  host: string | null;
+  value: SourceChoice;
+  onChange: (value: SourceChoice) => void;
+}) {
+  const { t } = useTranslation();
+  const [percent, setPercent] = useState<number | null>(null);
 
   const send = async () => {
     const [file] = await pickFiles();
@@ -54,14 +76,8 @@ function OwnFile({
 
   return (
     <>
-      {files.length > 0 && (
-        <Select
-          aria-label={t("source.folder")}
-          placeholder={t("source.folder")}
-          value={value.upload ? "" : value.name}
-          onValueChange={(name) => onChange({ ...value, name, upload: null })}
-          options={files.map(({ name }) => ({ value: name, label: name }))}
-        />
+      {host !== null && (
+        <FolderFile host={host} value={value} onChange={onChange} />
       )}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Button
@@ -87,7 +103,8 @@ export function WindowsSource({
   value,
   onChange,
 }: {
-  host: string;
+  /** Null for several hosts, which have no folder in common. */
+  host: string | null;
   value: SourceChoice;
   onChange: (value: SourceChoice) => void;
 }) {

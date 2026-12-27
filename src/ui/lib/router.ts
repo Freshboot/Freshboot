@@ -37,6 +37,7 @@ export function navigate(to: string, { replace = false } = {}) {
 
 export type Route =
   | { page: "tests" | "new-test" | "apps" | "results" | "systems" | "missing" }
+  | { page: "add-host" }
   | { page: "system"; system: string }
   | { page: "app"; app: string }
   | { page: "test"; test: string }
@@ -52,6 +53,7 @@ const SYSTEM = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 export function routeOf(path: string): Route {
   const parts = path.split("/").filter(Boolean);
   const [first = "tests", second, third] = parts;
+  if (path === "/systems/add-host") return { page: "add-host" };
   if (first === "systems" && second && !third && SYSTEM.test(second)) {
     return { page: "system", system: second };
   }

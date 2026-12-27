@@ -8,6 +8,7 @@ import type {
   HostEventData,
 } from "../../types/host-protocol.ts";
 import { can } from "../auth/permissions.ts";
+import type { Config } from "../config.ts";
 import type { Db } from "../db/database.ts";
 import type { EventBus } from "../events/bus.ts";
 import { Problem } from "../http/errors.ts";
@@ -37,12 +38,18 @@ export class HostRegistry {
   private readonly db: Db;
   private readonly events: EventBus;
   private readonly hosts = new Map<string, RemoteHost>();
+  private readonly image: string;
   private readonly settlers: Settler[] = [];
 
-  /** `builtin` false means this server runs no machines itself. */
-  constructor(db: Db, events: EventBus, builtin: boolean) {
+  /** `builtinHost` false means this server runs no machines itself. */
+  constructor(
+    db: Db,
+    events: EventBus,
+    { builtinHost: builtin, image }: Pick<Config, "builtinHost" | "image">,
+  ) {
     this.db = db;
     this.events = events;
+    this.image = image;
     if (builtin) this.addBuiltin();
     for (const { id } of db.select({ id: hosts.id }).from(hosts).all()) {
       if (builtin || id !== BUILTIN_HOST) this.load(id);
@@ -67,6 +74,7 @@ export class HostRegistry {
     const row = this.db.select().from(hosts).where(eq(hosts.id, id)).get();
     if (!row) throw new Error(`the host ${id} is not in the database`);
     const host = new RemoteHost(row, {
+      image: this.image,
       changed: () => this.changed(host),
       lost: () => {
         this.save(host);

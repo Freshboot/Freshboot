@@ -7,10 +7,12 @@ import { Switch } from "@/components/switch";
 import { useLoad } from "@/data/use-load";
 import { formatSize } from "@/lib/format";
 import type { SystemOffer } from "@/types/tests";
-import type { NetworkChoice, Options } from "./options";
+import { hostsFor, type NetworkChoice, type Options } from "./options";
 import { ResultOptions } from "@/types/results";
 
 const NETWORKS = ["slow3g", "4g", "badWifi", "satellite"] as const;
+/** A Select has no empty value. */
+const ANY_HOST = "any";
 const MINUTES = [10, 30, 60];
 
 /** Everything about a test that has a good default. Closed until asked for. */
@@ -32,6 +34,7 @@ export function OptionsBlock({
   const server = useLoad("/result-options", ResultOptions, [
     "settings.changed",
   ]);
+  const hosts = hostsFor(systems);
   const off = server.data?.record === false;
   return (
     <AdvancedBlock title={t("newTest.options")} className="shrink-0">
@@ -77,6 +80,24 @@ export function OptionsBlock({
           ]}
         />
       </FormRow>
+      {hosts.length > 1 && (
+        <FormRow label={t("newTest.host")} hint={t("newTest.hostHint")}>
+          <Select
+            value={
+              hosts.some(({ id }) => id === options.host)
+                ? options.host
+                : ANY_HOST
+            }
+            onValueChange={(next) =>
+              set({ host: next === ANY_HOST ? "" : next })
+            }
+            options={[
+              { value: ANY_HOST, label: t("newTest.hostAny") },
+              ...hosts.map(({ id, name }) => ({ value: id, label: name })),
+            ]}
+          />
+        </FormRow>
+      )}
       <FormRow label={t("newTest.time")}>
         <Select
           value={String(options.minutes)}

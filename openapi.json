@@ -14730,11 +14730,18 @@
                   },
                   "needed": {
                     "type": "boolean"
+                  },
+                  "command": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "required": [
                   "of",
-                  "needed"
+                  "needed",
+                  "command"
                 ],
                 "additionalProperties": false
               },

@@ -18,8 +18,8 @@ export interface Stack {
   /** Without a signal it ends in order, SIGKILL is a crash. */
   stopHost(signal?: "SIGKILL"): Promise<void>;
   close(): Promise<void>;
-  /** Connects one more fake host. */
-  addHost(name: string): Promise<void>;
+  /** Lets one more fake host join, with the code of a new join or a given one. */
+  addHost(name: string, code?: string): Promise<void>;
   /** The processes of all hosts that run. */
   hostPids(): number[];
 }
@@ -30,6 +30,7 @@ async function openStack(
   dev: boolean,
   githubApi: string,
   emptyHost: boolean,
+  builtinHost: boolean,
 ): Promise<Stack> {
   const start = (port: number) =>
     startServer({
@@ -38,7 +39,7 @@ async function openStack(
       dataDir,
       trustProxy: [],
       dev,
-      builtinHost: true,
+      builtinHost,
       image: "freshboot:test",
       githubApi,
       ui: path.join(root, "e2e/.run/ui"),
@@ -48,7 +49,7 @@ async function openStack(
   let host: ChildProcess | undefined;
   const others: ChildProcess[] = [];
   // The first host keeps its files, so it finds them again after a crash.
-  const run = async (tokenFile: string, data?: string) => {
+  const run = async (args: string[], env?: Record<string, string>) => {
     const connected = once(stack.server.services.hosts.news, "settled");
     const program = spawn(
       path.join(root, "go/bin/freshboot-host"),
@@ -56,10 +57,9 @@ async function openStack(
         "--fake",
         ...(emptyHost ? ["--fake-empty"] : []),
         `--server=${url}`,
-        `--token-file=${tokenFile}`,
-        ...(data ? [`--data=${data}`] : []),
+        ...args,
       ],
-      { stdio: "inherit" },
+      { stdio: "inherit", env: { ...process.env, ...env } },
     );
     const failed = once(program, "exit").then(() => {
       throw new Error("the fake host stopped, run npm run build:go first");
@@ -85,16 +85,20 @@ async function openStack(
       await once(stack.server.services.hosts.news, "settled");
     },
     async startHost() {
-      host = await run(
-        path.join(dataDir, "keys/host-token"),
-        path.join(dataDir, "fake-host"),
-      );
+      host = await run([
+        `--token-file=${path.join(dataDir, "keys/host-token")}`,
+        `--data=${path.join(dataDir, "fake-host")}`,
+      ]);
     },
-    async addHost(name) {
-      const { token } = stack.server.services.hosts.create(name);
-      const file = path.join(dataDir, `token-${others.length}`);
-      fs.writeFileSync(file, token, { mode: 0o600 });
-      others.push(await run(file));
+    async addHost(name, code) {
+      const { joins } = stack.server.services;
+      const data = path.join(dataDir, `fake-host-${others.length + 1}`);
+      const args = ["--allow-http", `--data=${data}`];
+      others.push(
+        await run(args, {
+          FRESHBOOT_JOIN_CODE: code ?? joins.create(name, url).code,
+        }),
+      );
     },
     async stopHost(signal) {
       if (host) await end(host, signal);
@@ -117,6 +121,7 @@ export const test = base.extend<{
   dev: boolean;
   githubApi: string;
   emptyHost: boolean;
+  builtinHost: boolean;
 }>({
   // Set with test.use({ dev: false }) to sign in for real.
   dev: [true, { option: true }],
@@ -124,11 +129,19 @@ export const test = base.extend<{
   githubApi: ["http://127.0.0.1:9", { option: true }],
   // Nothing is built yet, and a build takes 20 seconds.
   emptyHost: [false, { option: true }],
-  stack: async ({ dev, githubApi, emptyHost }, use) => {
+  // False is a server that runs no machines itself.
+  builtinHost: [true, { option: true }],
+  stack: async ({ dev, githubApi, emptyHost, builtinHost }, use) => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-e2e-"));
-    const stack = await openStack(dataDir, dev, githubApi, emptyHost);
+    const stack = await openStack(
+      dataDir,
+      dev,
+      githubApi,
+      emptyHost,
+      builtinHost,
+    );
     try {
-      await stack.startHost();
+      if (builtinHost) await stack.startHost();
       await use(stack);
     } finally {
       await stack.close();

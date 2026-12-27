@@ -8,6 +8,7 @@ import { Pane } from "@/components/pane";
 import { RowContextMenu, RowMenuButton } from "@/components/row-actions";
 import { SystemIcon } from "@/components/system-icon";
 import { hasScreen, machineReason, machineText } from "@/lib/machines";
+import { useManyHosts } from "@/lib/systems";
 import { MachineThumbnail } from "@/machine-screen/MachineThumbnail";
 import { hasKept } from "@/results/files";
 import { MarkBadge } from "@/results/Mark";
@@ -42,6 +43,7 @@ export function MachineCard({
   const { doing, usable, over } = actions;
   const { state, progress } = machine;
   const reason = machineReason(t, machine);
+  const manyHosts = useManyHosts();
   const failed = state.state === "failed" || state.state === "no_window";
   const closed = state.state === "closed";
   // A narrow card, and any card on a phone, keeps its buttons in the menu.
@@ -138,6 +140,11 @@ export function MachineCard({
         >
           <div className="flex min-w-0 items-center justify-between gap-2">
             <MachineStateLine machine={machine} />
+            {manyHosts && machine.host && (
+              <span className="min-w-0 flex-1 truncate text-end text-small text-fg-dim">
+                {machine.host.name}
+              </span>
+            )}
             {(closed || machine.mark) && <MarkBadge mark={machine.mark} />}
           </div>
           {progress?.percent !== undefined && (

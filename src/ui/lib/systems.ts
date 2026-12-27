@@ -1,3 +1,4 @@
+import { live } from "@/data/live";
 import type { SystemOffer } from "@/types/tests";
 
 export type Readiness =
@@ -14,6 +15,13 @@ export function readiness({ available, hosts }: SystemOffer): Readiness {
 }
 
 export type SystemHost = SystemOffer["hosts"][number];
+
+/** With one host nobody has to know its name. */
+export const useManyHosts = () =>
+  live.use(({ systems }) => {
+    const ids = systems?.flatMap(({ hosts }) => hosts.map(({ id }) => id));
+    return new Set(ids).size > 1;
+  });
 
 export const gigabytes = (mb: number) => Math.round(mb / 1024);
 

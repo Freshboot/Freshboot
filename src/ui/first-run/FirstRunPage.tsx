@@ -9,6 +9,7 @@ import { ShortFormLayout } from "@/components/layouts/layouts";
 import { Pane } from "@/components/pane";
 import { SystemIcon } from "@/components/system-icon";
 import { live } from "@/data/live";
+import { ADD_HOST } from "@/hosts/add-host";
 import { errorText } from "@/lib/errors";
 import { navigate } from "@/lib/router";
 import { gigabytes } from "@/lib/systems";
@@ -231,17 +232,30 @@ export function FirstRunPage() {
         ) : (
           <>
             <section className="flex flex-col gap-2">
-              <SectionHeading title={t("firstRun.server")} />
+              <SectionHeading
+                title={
+                  host && host.id !== BUILTIN_HOST
+                    ? host.name
+                    : t("firstRun.server")
+                }
+              />
               {facts ? (
                 <HostChecks facts={facts} basics />
-              ) : (
+              ) : hosts.length ? (
                 <p role="status">{t("firstRun.checking")}</p>
+              ) : (
+                <div className="flex flex-col items-start gap-2">
+                  <p>{t("firstRun.noHost")}</p>
+                  <Button variant="primary" onClick={() => navigate(ADD_HOST)}>
+                    {t("hosts.add")}
+                  </Button>
+                </div>
               )}
               {facts && !facts.kvm.ok && (
                 <div className="flex flex-col items-start gap-2">
                   <p>{t("firstRun.noKvm")}</p>
-                  <Button onClick={() => navigate("/systems")}>
-                    {t("firstRun.hosts")}
+                  <Button onClick={() => navigate(ADD_HOST)}>
+                    {t("hosts.add")}
                   </Button>
                 </div>
               )}

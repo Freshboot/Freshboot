@@ -48,6 +48,22 @@ export function isLoopback(server: string): boolean {
   return /^(localhost|127\.[\d.]+|\[::1\])$/.test(hostname);
 }
 
+const run = (image: string, env: Record<string, string>) =>
+  [
+    "docker run -d --name freshboot-host --restart unless-stopped",
+    "--device /dev/kvm --stop-timeout 15 -v freshboot-host-data:/data",
+    ...Object.entries(env).map(([name, value]) => `-e ${name}=${value}`),
+    image,
+  ].join(" \\\n  ");
+
+/** Starts the same host from another image. It remembers who it is. */
+export const updateCommand = (image: string) =>
+  [
+    `docker pull ${image}`,
+    "docker rm -f freshboot-host",
+    run(image, { FRESHBOOT_MODE: "host" }),
+  ].join("\n");
+
 /**
  * What to run on the other server. Every value in it was checked to have no
  * character that means something to a shell or to YAML.
@@ -65,12 +81,6 @@ export function joinCommand(
     ...(fingerprint && { FRESHBOOT_SERVER_FINGERPRINT: fingerprint }),
     ...(server.startsWith("http:") && { FRESHBOOT_ALLOW_HTTP: "true" }),
   };
-  const command = [
-    "docker run -d --name freshboot-host --restart unless-stopped",
-    "--device /dev/kvm --stop-timeout 15 -v freshboot-host-data:/data",
-    ...Object.entries(env).map(([name, value]) => `-e ${name}=${value}`),
-    image,
-  ].join(" \\\n  ");
   const compose = `services:
   freshboot-host:
     image: ${image}
@@ -89,5 +99,5 @@ ${Object.entries(env)
 volumes:
   freshboot-host-data:
 `;
-  return { command, compose };
+  return { command: run(image, env), compose };
 }

@@ -364,7 +364,10 @@
     "minutes_other": "{{count}} minutes",
     "private": "Only I and admins can see it",
     "recordOff": "An admin turned recording off",
-    "build": "Build {{name}}"
+    "build": "Build {{name}}",
+    "host": "Host",
+    "hostAny": "The one with the fewest machines",
+    "hostHint": "The server the machines run on"
   },
   "missing": {
     "title": "Page not found",
@@ -434,9 +437,8 @@
     "fake": "Its machines are made up",
     "cores_one": "{{count}} core",
     "cores_other": "{{count}} cores",
-    "memory": "{{gb}} GB memory",
-    "systems_one": "{{count}} system",
-    "systems_other": "{{count}} systems",
+    "systems_one": "{{count}} system built",
+    "systems_other": "{{count}} systems built",
     "check": {
       "error": "Problem",
       "warning": "Warning",
@@ -445,7 +447,72 @@
     },
     "kvmReal": "Intel VT-x or AMD-V, often called SVM, has to be on in the firmware settings (BIOS) of the server, and the container needs --device /dev/kvm.",
     "kvmVirtual": "This server is a virtual machine, so it needs nested virtualization. On Proxmox, set its processor type to host and turn on nested virtualization there. Many rented cloud servers can't do this, so pick one that can, or a dedicated server. The container needs --device /dev/kvm.",
-    "kvmDocs": "How to turn on KVM"
+    "kvmDocs": "How to turn on KVM",
+    "none": "This server runs no machines itself",
+    "noneHint": "Add a host, a server that runs the machines",
+    "add": "Add a host",
+    "notAllowed": "Only admins can add a host",
+    "name": "Name",
+    "version": "Freshboot {{version}}",
+    "machines_one": "{{count}} machine open",
+    "machines_other": "{{count}} machines open",
+    "atMost": "At most {{count}} at once",
+    "lastSeen": "Last seen {{time}}",
+    "joined": "Joined {{time}} from {{address}}",
+    "paused": "Turned off",
+    "actionsOf": "What to do with {{name}}",
+    "edit": "Change name and limit",
+    "editHint": "Machines that are open are not touched",
+    "most": "Most machines",
+    "mostHint": "Empty means as many as fit",
+    "pause": "Turn off",
+    "resume": "Turn on",
+    "use": {
+      "cpu": "Processor",
+      "memory": "Memory",
+      "disk": "Disk",
+      "of": "{{used}} of {{all}}"
+    },
+    "remove": {
+      "action": "Remove",
+      "title": "Remove {{name}}?",
+      "confirm": "Remove",
+      "open_one": "{{count}} open machine on it closes",
+      "open_other": "{{count}} open machines on it close",
+      "hint": "It is cut off at once and can only come back as a new host. Its systems stay on its disk until you delete the volume there"
+    },
+    "update": {
+      "host": "It has an older version than this server. Run this on it to update it",
+      "hostNeeded": "It is too old for this server and gets no machines. Run this on it to update it",
+      "server": "It has a newer version than this server. Update this server",
+      "serverNeeded": "It is too new for this server and gets no machines. Update this server",
+      "hint": "Add the options you added yourself the first time. With compose, change the image there and run docker compose up -d"
+    },
+    "join": {
+      "hint": "Any Linux server with Docker and KVM can run machines for this one. It calls this server, so nothing has to be opened on it",
+      "server": "Address of this server",
+      "serverHint": "Where the new host reaches this server",
+      "loopback": "Only this computer reaches that address. Use one the new host can reach",
+      "allowHttp": "Allow plain HTTP",
+      "allowHttpHint": "Others on the way can read everything and take over the host. Only use it on a network you trust",
+      "create": "Create the command",
+      "run": "Run this on the new host",
+      "runHint": "It works once, until {{time}}. It is only shown now",
+      "compose": "Use Docker Compose instead",
+      "certificate": {
+        "none": "The connection is plain HTTP, so others on the way can read it",
+        "pinned": "The certificate of this server is not from a known authority, so the host only takes the one with this fingerprint",
+        "unknown": "This server could not reach itself at that address to look at its certificate. If it is one of your own, the host will refuse it"
+      },
+      "waiting": "Waiting for the host. It shows here the moment it connects",
+      "connecting": "The code was used from {{address}}. The host connects now",
+      "connected": "The host is connected",
+      "usedFrom": "The code was used from {{address}}",
+      "toSystems": "Build systems on it",
+      "another": "Add another host",
+      "open": "Waits for a host. The command works until {{time}}",
+      "cancel": "Stop waiting for {{name}}"
+    }
   },
   "auth": {
     "username": "User name",
@@ -1358,7 +1425,8 @@
     "notBuilt": "Not built yet",
     "hostAway": "This host is not connected, so what you see may be old",
     "missing": "No host has this system",
-    "alsoBuilding": "Also building:"
+    "alsoBuilding": "Also building:",
+    "allHosts": "All of them, one after another"
   },
   "source": {
     "title": "Where Windows comes from",
@@ -1399,7 +1467,6 @@
     "server": "This server",
     "checking": "Checking this server",
     "noKvm": "Machines can't run on this server until KVM works. You can also run them on another server",
-    "hosts": "Hosts on the Systems page",
     "pick": "Pick what to build",
     "more": "Show all systems",
     "noMemory": "Needs more memory than this server has",
@@ -1409,6 +1476,7 @@
     "time": "How long it takes is measured here and shows once the download runs",
     "skip": "Skip for now",
     "built": "{{name}} is ready",
-    "building": "{{name}} is being built"
+    "building": "{{name}} is being built",
+    "noHost": "This server runs no machines itself. Add a host, a server that runs them"
   }
 }
