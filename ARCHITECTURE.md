@@ -118,6 +118,19 @@ When an admin chose one of them, only that one is tried. Every address, also eac
 - The display driver is added after the setup, whose screen stays black with it.
 - Administrators get their rights without a question. To test the question itself, move the slider in "Change User Account Control settings" up, or set `ConsentPromptBehaviorAdmin` to 5 in `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`. Both work at once.
 
+How long it takes, on a virtual server with 8 cores of a Ryzen 5 3600. "Before" is with the clock of the server that virtual servers use on their own, and without the list of [first pages](#how-a-machine-opens):
+
+| What                                                | Before       | Now                                |
+| --------------------------------------------------- | ------------ | ---------------------------------- |
+| Building it, without the download                   |              | 30 minutes                         |
+| Opening a copy, 20 in a row                         | 2.6 to 3.6 s | half 0.4 s, 95 of 100 within 0.6 s |
+| The menu of the desktop, right after that           | 10 s         | 4 to 5 s                           |
+| Getting a file of 369 MB into the machine           | 35 s         | 13 to 20 s                         |
+| Installing it (Joplin, an Electron app with 694 MB) | 42 s         | 37 to 42 s                         |
+| The same without the watching of Defender           |              | 37 s                               |
+
+The installer itself unpacks with one processor, so nothing outside of it makes it faster. Files go in slower than the disk could take them, because the Windows driver of the serial port gives out 4 KB at a time.
+
 ### The clean list
 
 `clean.gz` in the folder of a system has everything a new machine has: files, packages or programs, services, what starts by itself, accounts and settings. It is made in the test copy, so it has what every copy has. `Link.Inventory` makes the same list of any machine, and both are in the same order, so they can be compared side by side. The format is in the package `inventory`. A file has its size and time, and a hash only when it is smaller than 64 kB and in a folder where people and programs keep settings. The store of Windows with its own parts, `WinSxS`, is left out.
