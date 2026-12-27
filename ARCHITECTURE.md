@@ -116,6 +116,7 @@ When an admin chose one of them, only that one is tried. Every address, also eac
 - Windows has no network while it is installed. Else it loads updates in the middle of its first start, and installs them when it turns off.
 - Windows starts some services two minutes after the others, so it is only saved when it runs for three. Meanwhile the Start menu and the menu of the desktop are opened once, since the first time takes long: the desktop menu took 22 seconds in a copy on the test server, and 5 after this.
 - The display driver is added after the setup, whose screen stays black with it.
+- After updates the build deletes what they replaced, which takes some minutes. Else a system grows by gigabytes with each month. The event logs are emptied too, so what they have in a copy comes from the app or from Windows there.
 - Administrators get their rights without a question. To test the question itself, move the slider in "Change User Account Control settings" up, or set `ConsentPromptBehaviorAdmin` to 5 in `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`. Both work at once.
 
 How long it takes, on a virtual server with 8 cores of a Ryzen 5 3600. "Before" is with the clock of the server that virtual servers use on their own, and without the list of [first pages](#how-a-machine-opens):

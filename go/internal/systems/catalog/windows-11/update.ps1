@@ -9,6 +9,7 @@ foreach ($update in $found) {
     [void]$updates.Add($update)
 }
 if ($updates.Count -gt 0) {
+    [void](New-Item "$env:windir\Temp\freshboot-updated" -ItemType Directory -Force) # For finish.ps1, which deletes it.
     Say 5 "Downloading $($updates.Count) updates"
     $downloader = $session.CreateUpdateDownloader()
     $downloader.Updates = $updates
