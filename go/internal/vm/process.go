@@ -11,14 +11,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
-	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
 
+	"github.com/Freshboot/Freshboot/go/internal/process"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
@@ -31,7 +29,7 @@ type VM struct {
 	dir    string
 	user   int
 	cmd    *exec.Cmd
-	output *tail
+	output *process.Tail
 
 	monitor                  *monitor
 	network, helper, display net.Conn
@@ -73,42 +71,15 @@ func (v *VM) Restarted() <-chan struct{} { return v.restarted }
 // Used is how much memory and disk space the machine has for itself, in bytes.
 // What it shares with other copies is not in it.
 func (v *VM) Used() (memory, disk int64) {
-	status, err := os.ReadFile(fmt.Sprintf("/proc/%d/status", v.cmd.Process.Pid))
-	if err == nil {
-		_, after, _ := strings.Cut(string(status), "RssAnon:")
-		_, _ = fmt.Sscan(after, &memory)
-		memory <<= 10
-	}
 	var info unix.Stat_t
 	if unix.Stat(filepath.Join(v.dir, diskFile), &info) == nil {
 		disk = info.Blocks * 512
 	}
-	return memory, disk
+	return process.Memory(v.cmd.Process.Pid), disk
 }
 
 // CPUTime is how long the machine has used a processor so far.
-func (v *VM) CPUTime() (time.Duration, error) {
-	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", v.cmd.Process.Pid))
-	if err != nil {
-		return 0, err
-	}
-	// The name in brackets may have spaces in it. Then come the third field and
-	// the others, 14 and 15 are the times in hundredths of a second.
-	_, after, _ := strings.Cut(string(stat), ") ")
-	fields := strings.Fields(after)
-	if len(fields) < 13 {
-		return 0, errors.New("the process has no times")
-	}
-	var ticks int64
-	for _, field := range fields[11:13] {
-		n, err := strconv.ParseInt(field, 10, 64)
-		if err != nil {
-			return 0, err
-		}
-		ticks += n
-	}
-	return time.Duration(ticks) * 10 * time.Millisecond, nil
-}
+func (v *VM) CPUTime() (time.Duration, error) { return process.CPUTime(v.cmd.Process.Pid) }
 
 // DiskUse is how many bytes the machine has read from its disk and written to
 // it so far.
@@ -190,33 +161,17 @@ func (f *files) open(path string) (string, error) {
 	return f.path(file), nil
 }
 
-// socket makes a pair of connected sockets: our end, and the one for QEMU.
-func socket() (*net.UnixConn, *os.File, error) {
-	pair, err := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
-	if err != nil {
-		return nil, nil, err
-	}
-	ours, theirs := os.NewFile(uintptr(pair[0]), "socket"), os.NewFile(uintptr(pair[1]), "socket")
-	defer func() { _ = ours.Close() }()
-	conn, err := net.FileConn(ours)
-	if err != nil {
-		return nil, nil, errors.Join(err, theirs.Close())
-	}
-	return conn.(*net.UnixConn), theirs, nil
-}
-
 // start runs QEMU for a machine that does not run yet. Its folder exists and is
 // filled by prepare, which also says what is different about this one. The
 // caller closes the VM, also when there is an error with it.
 func (e *Engine) start(ctx context.Context, name string, spec Spec, prepare func(dir string, h *hardware, f *files) error) (_ *VM, err error) {
 	v := &VM{engine: e, dir: filepath.Join(e.config.Machines, name), done: make(chan struct{}), migration: make(chan string, 32), restarted: make(chan struct{}, 1)}
-	select {
-	case v.user = <-e.users:
-	default:
+	var free bool
+	if v.user, free = e.group.Take(); !free {
 		return nil, protocol.Errorf(protocol.CodeNoRoom, "This host runs too many machines")
 	}
 	if err := os.Mkdir(v.dir, 0o700); err != nil {
-		e.users <- v.user
+		e.group.Give(v.user)
 		return nil, err
 	}
 	v.close = sync.OnceValue(v.closeOnce)
@@ -231,16 +186,16 @@ func (e *Engine) start(ctx context.Context, name string, spec Spec, prepare func
 	}{{&control, &h.Monitor}, {&network, &h.Network}, {&helper, &h.Helper}}
 	for _, s := range sockets {
 		var theirs *os.File
-		if *s.conn, theirs, err = socket(); err != nil {
+		if *s.conn, theirs, err = process.Socket(); err != nil {
 			break
 		}
 		*s.number = f.number(theirs)
 	}
-	screen, screenEnd, screenErr := socket()
+	screen, screenEnd, screenErr := process.Socket()
 	if err = errors.Join(err, screenErr); err != nil {
 		// Out of files. The ends we have are closed by the garbage collector.
 		_ = os.RemoveAll(v.dir)
-		e.users <- v.user
+		e.group.Give(v.user)
 		return nil, err
 	}
 	defer func() { _ = screenEnd.Close() }()
@@ -262,7 +217,7 @@ func (e *Engine) start(ctx context.Context, name string, spec Spec, prepare func
 	if err := prepare(v.dir, &h, &f); err != nil {
 		return nil, err
 	}
-	if err := own(v.dir, v.user); err != nil {
+	if err := process.Own(v.dir, v.user); err != nil {
 		return nil, err
 	}
 	if err := v.run(append(f.args, h.args()...), &f); err != nil {
@@ -284,31 +239,11 @@ func (e *Engine) start(ctx context.Context, name string, spec Spec, prepare func
 	return v, nil
 }
 
-// own gives a folder and the files in it to a user.
-func own(dir string, user int) error {
-	entries, err := os.ReadDir(dir)
-	for _, entry := range entries {
-		err = errors.Join(err, os.Lchown(filepath.Join(dir, entry.Name()), user, user))
-	}
-	return errors.Join(err, os.Lchown(dir, user, user))
-}
-
-// noCore is the limit that gives no crash dumps, which could have parts of a
-// machine in them. With 0, Linux still gives one to programs like
-// systemd-coredump, but not with 1. We may be unable to go up to 1 again. The
-// memory of the machine is never in a dump, see dump=off.
-func noCore() uint64 {
-	var limit unix.Rlimit
-	if unix.Getrlimit(unix.RLIMIT_CORE, &limit) != nil {
-		return 0
-	}
-	return min(1, limit.Max)
-}
-
 // run starts the process as its own user, with nothing from us but the files.
 func (v *VM) run(args []string, f *files) error {
 	limits := []string{
-		fmt.Sprintf("--core=%d", noCore()),
+		// The memory of the machine is never in a dump either way, see dump=off.
+		fmt.Sprintf("--core=%d", process.NoCore()),
 		"--nofile=1024",
 		// Threads. The user has no other processes.
 		"--nproc=256",
@@ -318,23 +253,15 @@ func (v *VM) run(args []string, f *files) error {
 	}
 	//nolint:noctx // It lives until Close and not as long as a request.
 	v.cmd = exec.Command("/usr/bin/prlimit", append(limits, args...)...)
-	v.output = &tail{}
+	v.output = &process.Tail{}
 	v.cmd.Dir = v.dir
 	v.cmd.Env = []string{"TMPDIR=" + v.dir}
 	v.cmd.Stderr = v.output
 	v.cmd.ExtraFiles = f.list
-	v.cmd.WaitDelay = time.Second
-	v.cmd.SysProcAttr = &syscall.SysProcAttr{
-		Credential: &syscall.Credential{Uid: uint32(v.user), Gid: uint32(v.user)},
-		Setsid:     true,
-		Pdeathsig:  syscall.SIGKILL,
-	}
-	if err := v.engine.spawn(v.cmd); err != nil {
+	if err := v.engine.group.Start(v.cmd, v.user); err != nil {
 		v.cmd = nil
 		return fmt.Errorf("could not start QEMU: %w", err)
 	}
-	// When memory runs out, a machine goes before the host program does.
-	_ = os.WriteFile(fmt.Sprintf("/proc/%d/oom_score_adj", v.cmd.Process.Pid), []byte("500"), 0)
 	go v.wait()
 	return nil
 }
@@ -420,26 +347,4 @@ func (v *VM) migrated(ctx context.Context) error {
 			return ctx.Err()
 		}
 	}
-}
-
-// tail keeps the last lines of what a process says.
-type tail struct {
-	mu   sync.Mutex
-	text []byte
-}
-
-const tailSize = 4096
-
-func (t *tail) Write(p []byte) (int, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.text = append(t.text, p[max(0, len(p)-tailSize):]...)
-	t.text = t.text[max(0, len(t.text)-tailSize):]
-	return len(p), nil
-}
-
-func (t *tail) String() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return strings.ToValidUTF8(strings.TrimSpace(string(t.text)), "?")
 }

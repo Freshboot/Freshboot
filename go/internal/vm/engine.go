@@ -7,22 +7,16 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json/jsontext"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
-	"golang.org/x/sys/unix"
-
+	"github.com/Freshboot/Freshboot/go/internal/process"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
@@ -55,10 +49,7 @@ const (
 type Engine struct {
 	config Config
 	host   fingerprint
-	users  chan int
-	starts chan func()
-	stop   chan struct{}
-	lock   *os.File
+	group  *process.Group
 
 	mu     sync.Mutex
 	open   map[*VM]struct{}
@@ -77,40 +68,18 @@ type Spec struct {
 // New makes an Engine. It needs root, to give every QEMU its own user. Machines
 // that a crash left behind are ended and deleted.
 func New(ctx context.Context, config Config) (*Engine, error) {
-	if os.Geteuid() != 0 {
-		return nil, errors.New("running machines needs root, to give each of them a user without any rights")
-	}
 	if config.FirstUser == 0 {
 		config.FirstUser = firstUser
 	}
 	if config.Log == nil {
 		config.Log = slog.New(slog.DiscardHandler)
 	}
-	e := &Engine{
-		config: config,
-		users:  make(chan int, users),
-		starts: make(chan func()),
-		stop:   make(chan struct{}),
-		open:   map[*VM]struct{}{},
-		states: map[string]*state{},
-	}
-	for i := range users {
-		e.users <- config.FirstUser + i
-	}
-	//nolint:gosec // Each machine has to get into its own folder, but can't list the others.
-	if err := os.MkdirAll(config.Machines, 0o711); err != nil {
+	group, err := process.New(config.Machines, config.FirstUser, users, config.Log)
+	if err != nil {
 		return nil, err
 	}
-	var err error
-	if e.lock, err = os.OpenFile(config.Machines+".lock", os.O_CREATE|os.O_RDWR, 0o600); err != nil {
-		return nil, err
-	}
-	if err := unix.Flock(int(e.lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		_ = e.lock.Close()
-		return nil, fmt.Errorf("another program runs machines in %s", config.Machines)
-	}
-	go e.starter()
-	if err := errors.Join(e.clean(), e.probe(ctx)); err != nil {
+	e := &Engine{config: config, group: group, open: map[*VM]struct{}{}, states: map[string]*state{}}
+	if err := e.probe(ctx); err != nil {
 		e.Close()
 		return nil, err
 	}
@@ -136,8 +105,7 @@ func (e *Engine) Close() {
 		wait.Go(func() { _ = v.Close() })
 	}
 	wait.Wait()
-	close(e.stop)
-	_ = e.lock.Close()
+	e.group.Close()
 }
 
 func (e *Engine) remember(v *VM) {
@@ -150,74 +118,7 @@ func (e *Engine) forget(v *VM) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	delete(e.open, v)
-	// The user goes to the end of the line.
-	e.users <- v.user
-}
-
-// starter starts all processes from one thread that lives as long as the
-// engine. Linux kills them when that thread ends, so none outlives us.
-func (e *Engine) starter() {
-	runtime.LockOSThread()
-	for {
-		select {
-		case start := <-e.starts:
-			start()
-		case <-e.stop:
-			return
-		}
-	}
-}
-
-func (e *Engine) spawn(cmd *exec.Cmd) error {
-	result := make(chan error, 1)
-	select {
-	case e.starts <- func() { result <- cmd.Start() }:
-		return <-result
-	case <-e.stop:
-		return errors.New("the engine is closed")
-	}
-}
-
-// clean ends and deletes what a crash left behind.
-func (e *Engine) clean() error {
-	processes, err := filepath.Glob("/proc/[0-9]*")
-	if err != nil {
-		return err
-	}
-	for _, process := range processes {
-		info, err := os.Stat(process)
-		if err != nil {
-			continue
-		}
-		user := int(info.Sys().(*syscall.Stat_t).Uid)
-		command, err := os.ReadFile(process + "/cmdline")
-		// The folder is checked too, since another data folder may have an
-		// engine of its own.
-		if err != nil || user < e.config.FirstUser || user >= e.config.FirstUser+users ||
-			!strings.Contains(string(command), e.config.Machines+"/") {
-			continue
-		}
-		id, err := strconv.Atoi(filepath.Base(process))
-		if err != nil {
-			continue
-		}
-		e.config.Log.Warn("ending a machine that was left behind", "process", id)
-		_ = syscall.Kill(id, syscall.SIGKILL)
-		for range 100 {
-			if syscall.Kill(id, 0) != nil {
-				break
-			}
-			time.Sleep(50 * time.Millisecond)
-		}
-	}
-	left, err := os.ReadDir(e.config.Machines)
-	if err != nil {
-		return err
-	}
-	for _, entry := range left {
-		err = errors.Join(err, os.RemoveAll(filepath.Join(e.config.Machines, entry.Name())))
-	}
-	return err
+	e.group.Give(v.user)
 }
 
 // fingerprint is what a saved state depends on.

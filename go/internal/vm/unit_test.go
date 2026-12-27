@@ -16,13 +16,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Freshboot/Freshboot/go/internal/process"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
 // fakeQEMU answers one line for each line it gets.
 func fakeQEMU(t *testing.T, answers ...string) (*monitor, chan string) {
 	t.Helper()
-	ours, end, err := socket()
+	ours, end, err := process.Socket()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,17 +230,6 @@ func TestSparseCopy(t *testing.T) {
 	}
 	if err := copyFile(t.Context(), to, from); err == nil {
 		t.Error("it wrote over a file")
-	}
-}
-
-func TestTail(t *testing.T) {
-	var out tail
-	for range 10 {
-		_, _ = out.Write(bytes.Repeat([]byte("x"), tailSize))
-	}
-	_, _ = out.Write([]byte("the end\n"))
-	if text := out.String(); len(text) > tailSize || !strings.HasSuffix(text, "the end") {
-		t.Errorf("kept %d bytes", len(text))
 	}
 }
 

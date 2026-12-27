@@ -28,6 +28,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/Freshboot/Freshboot/go/internal/process"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
@@ -158,7 +159,7 @@ func (l lab) nothingLeft(t *testing.T) {
 	if err != nil || len(entries) > 0 {
 		t.Errorf("files are left: %v %v", entries, err)
 	}
-	if free := len(l.engine.users); free != users {
+	if free := l.engine.group.Free(); free != users {
 		t.Errorf("%d of %d users are free", free, users)
 	}
 }
@@ -169,10 +170,10 @@ func (l lab) processes(t *testing.T) (found []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, process := range all {
-		command, _ := os.ReadFile(process + "/cmdline")
+	for _, one := range all {
+		command, _ := os.ReadFile(one + "/cmdline")
 		if bytes.Contains(command, []byte(l.engine.config.Machines+"/")) {
-			found = append(found, process)
+			found = append(found, one)
 		}
 	}
 	return found
@@ -309,7 +310,7 @@ func (l lab) testProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{fmt.Sprintf("Max core file size %d %[1]d", noCore()), "Max processes 256 256", "Max open files 1024 1024"} {
+	for _, want := range []string{fmt.Sprintf("Max core file size %d %[1]d", process.NoCore()), "Max processes 256 256", "Max open files 1024 1024"} {
 		if !strings.Contains(strings.Join(strings.Fields(string(limits)), " "), want) {
 			t.Errorf("a limit is missing: %s", want)
 		}
@@ -578,7 +579,7 @@ func (l lab) testEnd(t *testing.T) {
 	}
 	t.Logf("noticed after %v: %v", time.Since(started).Round(time.Millisecond), v.Err())
 	if err := v.Err(); err == nil || errors.Is(err, ErrOff) || !strings.Contains(err.Error(), "segmentation fault") ||
-		(noCore() == 1 && strings.Contains(err.Error(), "core dumped")) {
+		(process.NoCore() == 1 && strings.Contains(err.Error(), "core dumped")) {
 		t.Errorf("the reason is %v", err)
 	}
 	if err := errors.Join(v.Close(), v.Close()); err != nil {
