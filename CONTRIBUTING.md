@@ -1,0 +1,56 @@
+# Contributing
+
+Thanks for helping out. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the parts fit together.
+
+## Before you start
+
+- Check the open issues and pull requests first so you don't duplicate work.
+- For anything bigger than a small fix, open an issue first so we can agree on the approach.
+- Security problems go through the Security tab, not issues. See [SECURITY.md](https://github.com/Freshboot/.github/blob/main/SECURITY.md).
+
+## Setting up
+
+You need Node 26, npm 11 and the Go version in `go/go.mod`. You don't need KVM or Windows: development uses a fake host.
+
+```bash
+npm ci
+npm run dev
+```
+
+Open http://localhost:5190. The server restarts when you change it, and the fake host is built again when you change Go code. Set `FRESHBOOT_DEV_BIND` to open it from another device.
+
+## Checks
+
+CI runs all of these.
+
+| Command                                | What it does                                                           |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| `npm run lint`                         | ESLint, plain dashes, the changelog and where tests are                |
+| `npm run format`                       | Formats everything. `format:check` only looks                          |
+| `npm run type-check`                   | TypeScript                                                             |
+| `npm test`                             | Unit tests                                                             |
+| `npm run knip`                         | Finds code and packages nobody uses                                    |
+| `npm run test:go`                      | `go vet` and the Go tests                                              |
+| `npm run lint:go`                      | golangci-lint 2.16.0                                                   |
+| `npm run build` and `npm run build:go` | The server with the UI, and the Go programs                            |
+| `npm run test:e2e`                     | Browser tests. Needs both builds and `npx playwright install chromium` |
+
+## Making a change
+
+1. Fork the repo and create a branch from `main`.
+2. Make your change and add tests. They go in `src/**/tests`, beside the package in Go, or in `e2e` for whole flows.
+3. A new route needs a line in `authz.json`. A new protocol message needs a file in `protocol/examples` and the types on both sides.
+4. Text in the UI goes in `src/ui/locales/en.json`.
+5. If people will notice the change, add a line under the top version in `CHANGELOG.md`.
+6. Commit with a short message that starts with a type, like `feat: add Fedora` or `fix: keep the sidebar width after a reload`.
+7. Open a pull request with a clear description and link any related issues.
+
+## Style
+
+- Follow the code around your change. The formatters handle the rest.
+- Keep comments short and only where they help.
+- Write in English, in short plain sentences.
+
+## Getting help
+
+See [SUPPORT.md](https://github.com/Freshboot/.github/blob/main/SUPPORT.md).

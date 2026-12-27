@@ -1,0 +1,248 @@
+# Architecture
+
+How Freshboot is built and the rules its parts agree on. When code and this file disagree, one of them is a bug. Change both in the same commit.
+
+Freshboot is in early development. The server, the protocol and a fake host work. The packages that run real machines only have their interfaces so far.
+
+## The parts
+
+| Part             | Code                      | What it does                                                               |
+| ---------------- | ------------------------- | -------------------------------------------------------------------------- |
+| Web UI           | `src/ui`                  | React. Only talks to the API and to screen sockets                         |
+| Server           | `src/backend`             | Accounts, tests, apps, results, the API. Decides which host runs what      |
+| Host             | `go/cmd/freshboot-host`   | Builds systems and runs machines on one computer                           |
+| Helper           | `go/cmd/freshboot-helper` | The small program inside Windows and Linux machines                        |
+| Command line     | `go/cmd/freshboot`        | Uses the API from a terminal or a CI job                                   |
+| Shared contracts | `src/types`, `protocol/`  | Shapes of the API and the host protocol, and example files both sides test |
+
+A system is something you can open, like Windows 11. A machine is one running clean copy of a system. A host is a server that runs machines. A test is a group of machines opened together.
+
+The host dials the server. The server never dials a host, so a host works behind any router. The host in the main container uses the same protocol as every other one.
+
+```text
+browser  -- /api/v1, /ws/v1 -->  server  <-- /host/v1 --  freshboot-host  -- serial port --  helper in a machine
+```
+
+### Server folders
+
+`src/backend/<area>/` holds one topic: `auth`, `users`, `hosts`, `machines`, `tests`, `apps`, `results`, `share`, `settings`, `audit`, `http`, `db` and `events`. A folder appears with its first code.
+
+- Routes are in `<area>/routes/` and stay thin: read the input, call the area, return the answer.
+- `services.ts` makes one object of each area at the start. Routes get it as an argument. There are no global objects.
+- Tests are in `src/backend/tests/<area>/`, never beside the source.
+- Node runs the TypeScript directly in development, so imports have their `.ts` ending and enums and other syntax with code behind it are off. `npm run build` compiles it for the image.
+
+### Go packages
+
+`go/internal/` has one package per job. Only `host` knows most of the others.
+
+| Package    | Job                                                                                      |
+| ---------- | ---------------------------------------------------------------------------------------- |
+| `protocol` | The messages in this file as Go types                                                    |
+| `host`     | The connection to the server, and the machines behind it                                 |
+| `vm`       | Runs QEMU, saves a running system and opens copies of it                                 |
+| `android`  | Runs phones and tablets with Google's emulator                                           |
+| `netwall`  | The network of every machine and its rules                                               |
+| `screen`   | Picture, sound and input, for viewers and recordings                                     |
+| `helper`   | Talks to the helper inside a machine                                                     |
+| `systems`  | The list of systems and how to build them                                                |
+| `fake`     | Made up systems and machines for development and CI. The only place that makes up things |
+
+The interfaces between them:
+
+- `host.Backend` answers each request of the protocol. The real host and `fake` are the two of them. `host.Link` keeps the connection and calls it.
+- `host.Machine` is one running copy. QEMU with the helper and the Android emulator both fit it, so the rest can't tell them apart. It does what it is told and says what it saw. Which state that is gets decided in `host`.
+- `vm.Engine` builds, saves and opens. `Fits` says when a saved system belongs to another processor or QEMU version. Such a system is saved again, not installed again.
+- `netwall.Wall` takes over the network of a machine. Nothing gets through before that. Rules are checked on the real address when dialing, never only on a name.
+- `screen.Source` is one kind of screen. `screen.Session` is the one pipeline behind it for all viewers and the recording.
+- `helper.Client` talks over a serial port, never the network. When a system can't answer a question, it returns `ErrCantTell`.
+- `systems.Builder` builds systems. A failed build never replaces a system that works.
+
+## Host protocol
+
+Version 1. The types are in `src/types/host-protocol.ts` and `go/internal/protocol`. `protocol/examples/` has a file for every message. Vitest and `go test` both read each one, write it again and expect the same, so the two sides can't drift apart.
+
+### Connecting
+
+The host opens a WebSocket to `/host/v1/control` with `Authorization: Bearer <host token>`. Each message is one JSON object in one text message, at most 4 MiB:
+
+```json
+{ "type": "request", "id": "s_1", "method": "machine.close", "params": { "machine": "m_7K2QX4" } }
+{ "type": "response", "id": "s_1", "result": {} }
+{ "type": "response", "id": "s_1", "error": { "code": "not_found", "message": "There is no such machine" } }
+{ "type": "event", "event": "machine.state", "data": {} }
+```
+
+1. The host sends the request `hello` with its protocol version, its facts and checks, and the ids of requests it still works on.
+2. The server answers with the version both use, which is the lower one, and the name of the host.
+3. The server asks for `systems.list` and `machine.list` and corrects what it knows. Events only tell what changes after that.
+
+Both sides ping every 15 seconds and drop a connection that does not answer. A host dials again after half a second, then slower up to 30 seconds. A second connection of the same host replaces the first.
+
+### Growing without breaking
+
+- Unknown fields, events and stream types are ignored.
+- An unknown method is answered with `unknown_method`.
+- New things are optional fields, new methods or new events. The version only goes up when an old side would do something wrong.
+- What a host can do beyond the basics is in `capabilities` of the hello.
+
+### Requests that outlive a connection
+
+A request goes on when the connection breaks, for example an install while the server restarts. The host keeps the answer and sends it after the next hello. The hello lists these requests as `unfinished`. A request the server waits for that is not on the list never arrived, and it fails with `host_lost`. After 5 minutes without the host all of them fail with it.
+
+`host_lost` means nobody knows if it happened. It is never shown as a failure of the app.
+
+### Methods
+
+The server asks the host:
+
+| Methods                                                           | For                                                                |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `systems.list`, `.build`, `.cancel`, `.delete`                    | Systems of this host. A build answers at once and reports by event |
+| `machine.open`, `.list`, `.wipe`, `.close`, `.limits`             | The life of a machine. The server makes the id                     |
+| `machine.put_file`, `.list_files`, `.install`, `.launch`, `.exec` | Files, apps and commands                                           |
+| `machine.input`, `.clipboard`, `.screenshot`, `.logs`, `.record`  | What a person can do, for the API                                  |
+| `machine.network`, `.changes`                                     | Rules and slow connections, and what an app changed                |
+| `stream.open`                                                     | Asks the host to dial back with a data stream                      |
+| `artifact.list`, `.delete`                                        | Files a machine left behind                                        |
+
+`hello` is the only request a host sends. Its events are `systems.changed`, `machine.state`, `machine.progress`, `machine.connections`, `machine.closing_soon`, `artifact.ready` and `host.health`.
+
+A wipe is a close and an open with the same id. `run` counts from 1 and goes up with each wipe. Everything about a machine carries its run, so late news of an old copy is easy to drop.
+
+### Files
+
+- To a machine: the request has a `FileRef` with name, size, SHA-256 and a path below `/host/v1/files/`. The host gets it with a plain `GET` and its host token. The path only works for this file. The host checks size and hash before using it.
+- From a machine: screenshots, recordings, logs and lists of changes are artifacts. The host keeps an artifact until the server fetched it over a stream, checked its hash and sent `artifact.delete`. Proof is not lost when a connection breaks or a machine closes.
+
+### Errors
+
+Every error has a `code` for programs and a `message` for people. The common codes are in `src/types/common.ts`. A failed install, start or launch has its own code, like `installer_failed`. An unknown code is shown with its message.
+
+## Machine states
+
+The table is in `src/types/machines.ts`, `go/internal/protocol/machines.go` and `protocol/states.json`.
+
+| State        | It is only said when                                                                    | Next                                     |
+| ------------ | --------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `queued`     | There is no room yet. It has the place in line and the reason                           | `starting`                               |
+| `starting`   | The copy is being made                                                                  | `ready`                                  |
+| `ready`      | The helper answered and set the identity, or the phone finished booting                 | `copying`, `installing`, `opening`       |
+| `copying`    | The file of the app is on its way in                                                    | `installing`, `opening`, `ready`         |
+| `installing` | The installer runs                                                                      | `ready`, `opening`                       |
+| `opening`    | The app was started and we look for its window                                          | `opened`, `no_window`, `unverified`      |
+| `opened`     | A window of the app was seen. The state carries its title                               | everything after `ready`, or `no_window` |
+| `no_window`  | We looked for the whole time and there was none                                         | everything after `ready`, or `opened`    |
+| `unverified` | The system can't tell if there is a window                                              | everything after `ready`, or `opened`    |
+| `failed`     | A step went wrong. It has the step, a code and a message, and if the machine still runs | another try, or `closing`                |
+| `closing`    | The end has begun, with the reason                                                      | `closed`                                 |
+| `closed`     | Everything the machine had is deleted                                                   | nothing                                  |
+
+Every state before `closing` can also go to `failed` or `closing`.
+
+The honesty rule: a state is said after it was checked, never because it should be true by now. The proof is part of the message. `opened` without a window does not even parse. What can't be known is `unverified`, and the UI says so.
+
+A host that is gone is not a state of a machine. The server shows its machines as lost until the host is back and `machine.list` tells what is still there.
+
+## Streams
+
+Big data does not go over the control socket. The server sends `stream.open` with a random token. The host dials `/host/v1/stream/<token>` with its host token within 15 seconds. The stream token works once and only for that host.
+
+### Terminal, file and artifact
+
+Binary messages are the data. Text messages are JSON about it.
+
+- `{"type":"end","size":…,"sha256":"…"}` is the last message of a file. Size and hash are of what this stream carried. Without it the file was cut.
+- `{"type":"error","error":{"code":"…","message":"…"}}` ends a stream that failed.
+- `{"type":"resize","cols":…,"rows":…}` goes to a terminal, `{"type":"exit","exitCode":…}` is its end.
+- An artifact stream starts at `offset`, so a broken download goes on where it stopped.
+
+### Screen
+
+Only binary messages. The first byte is the type, numbers are big endian, and the rest depends on the type. `src/types/screen-protocol.ts` and `go/internal/protocol/frames.go` read and write it. `protocol/frames.json` has samples of each as hex.
+
+| Type   | From    | Name      | Content                                                                                                                                                           |
+| ------ | ------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0x01` | machine | tiles     | sequence u32, time u64, flags u8 (1 exact, 2 more to come), count u16, then per tile x, y, width, height u16, format u8 (1 JPEG, 2 PNG, 3 WebP), length u32, data |
+| `0x02` | machine | video     | sequence u32, time u64, flags u8 (1 key frame), one H.264 picture                                                                                                 |
+| `0x03` | machine | audio     | time u64, one Opus packet                                                                                                                                         |
+| `0x04` | machine | cursor    | kind u8: 0 hidden, 1 shape (width, height, hot x, hot y u16, PNG), 2 moved (x, y u16)                                                                             |
+| `0x05` | machine | clipboard | text                                                                                                                                                              |
+| `0x06` | machine | size      | width, height, picture width, picture height, scale percent, rotation, all u16                                                                                    |
+| `0x07` | machine | control   | JSON: `mode`, `access`, `pong`, `ended`                                                                                                                           |
+| `0x10` | viewer  | input     | kind u8: 1 key, 2 pointer, 3 wheel, 4 touch, 5 text, 6 button, 7 let go of everything                                                                             |
+| `0x11` | viewer  | clipboard | text                                                                                                                                                              |
+| `0x12` | viewer  | size      | width, height, scale percent, all u16                                                                                                                             |
+| `0x20` | viewer  | viewer    | JSON: `start`, `pause`, `seen`, `key_frame`, `ping`                                                                                                               |
+
+- Times are microseconds on one clock for picture and sound.
+- A viewer first sends `start` with the modes it can show, the most pictures a second and, for the wall, a width. It gets the mode, the size and a whole picture.
+- A viewer sends `seen` with the newest picture it drew. The host stops sending when it is 4 pictures ahead, so a slow browser gets fewer pictures and not a growing delay.
+- The size message has the real size of the machine and the size of the pictures. Pointer positions are always in the size of the machine.
+- Key codes are the Linux evdev codes in `src/types/keys.ts`.
+- `access` is added by the server. It says who is in control.
+
+The server sits between browser and host and drops every message from a browser that `mayPass` does not allow: `0x20` is for every viewer, `0x10` to `0x12` only for the person in control. Everything else is dropped. A host never has to know who is watching.
+
+Everything from a machine is hostile. Readers check every length, and a broken message ends the stream of that viewer only.
+
+## HTTP API
+
+Everything is under `/api/v1`. The UI has no other way in, so whatever the UI can do, a script can do.
+
+- A route is made with `defineRoute` in `src/backend/http/route.ts`: method, path, summary, zod shapes for what goes in and comes out, and a handler. The answer is parsed with its shape, so a field that is not in it never leaves the server.
+- `GET /api/v1/openapi.json` is made from the same shapes. Nobody writes it by hand.
+- An answer that is not a 2xx has the body `{"error":{"code":"…","message":"…"}}`. In code, throw a `Problem`.
+- Lists take `limit` and `cursor` and answer `{"items":[…],"next":"…"}`. `next` is null on the last page. A cursor is opaque.
+- Times are ISO 8601 with a zone, sizes are in bytes unless the name says `Mb`, durations end in `Seconds` or `Ms`.
+- Sockets for browsers are under `/ws/v1`. A socket with an `Origin` of another page is refused.
+
+### Who may do what
+
+`authz.json` has one line for every route and socket. The server reads its rules from there and does not start when a route is missing. A test compares the file with the real routes in both directions.
+
+`access` is `public`, `host`, or the lowest role that may call it: `viewer`, `member`, `admin`. What depends on the thing itself, like only seeing your own tests, is checked in the handler and named in `note`.
+
+There are no accounts yet. Until then `FRESHBOOT_DEV=1` makes everyone an admin, and without it only public routes answer.
+
+### Live news
+
+`GET /api/v1/events` sends server sent events. The names and shapes are in `serverEvents` in `src/types/api.ts`. An event has the whole new thing and not a difference, so getting one twice does no harm.
+
+- `reset` means: load what you show from the API now. It is the first event of a new stream.
+- The browser comes back with `Last-Event-ID` and gets what it missed. If that is too long ago, it gets `reset`.
+- Each event says who may get it.
+
+## Files on disk
+
+Everything is below `/data`, or `FRESHBOOT_DATA`.
+
+| Folder            | Whose  | What                                                                                                 |
+| ----------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| `/data/db`        | server | The database                                                                                         |
+| `/data/apps`      | server | Files of apps                                                                                        |
+| `/data/results`   | server | Screenshots, recordings and logs of tests                                                            |
+| `/data/keys`      | server | Secrets, only readable by the user of the server. `host-token` is for the host in the same container |
+| `/data/systems`   | host   | Built systems and their saved state                                                                  |
+| `/data/machines`  | host   | One folder for each running machine. Emptied when the host starts                                    |
+| `/data/artifacts` | host   | What the server did not fetch yet                                                                    |
+| `/data/cache`     | host   | Downloads. Can be deleted at any time                                                                |
+
+Names of folders and files are made from our own ids. A name from a person or a machine is never part of a path.
+
+## Settings of the programs
+
+| Variable                    | Default                 | For                                    |
+| --------------------------- | ----------------------- | -------------------------------------- |
+| `FRESHBOOT_PORT`            | `8400`                  | Port of the server                     |
+| `FRESHBOOT_BIND`            | `0.0.0.0`               | Address the server listens on          |
+| `FRESHBOOT_DATA`            | `/data`                 | The folder above                       |
+| `FRESHBOOT_DEV`             | off                     | Development only: everyone is an admin |
+| `FRESHBOOT_SERVER`          | `http://127.0.0.1:8400` | Where the host finds the server        |
+| `FRESHBOOT_HOST_TOKEN_FILE` | `/data/keys/host-token` | File with the token of the host        |
+
+## The fake host
+
+`freshboot-host --fake` needs no KVM. It has every system, opens machines in 200 ms (3 seconds for Android), draws a screen that shows the pointer and typed keys, beeps, runs a pretend terminal and makes artifacts. It uses the real protocol, so the server, the UI and the browser tests can't tell. It says that it is fake in its facts, and the UI shows that.
+
+To see the unhappy paths, put one of these in the name of the file you install: `slow`, `fail-install`, `fail-launch` or `no-window`. `go/internal/fake/machine.go` has all of them.
