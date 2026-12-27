@@ -130,7 +130,7 @@ How long it takes, on a virtual server with 8 cores of a Ryzen 5 3600. "Before" 
 | Installing it (Joplin, an Electron app with 694 MB) | 42 s         | 37 to 42 s                         |
 | The same without the watching of Defender           |              | 37 s                               |
 
-The installer itself unpacks with one processor, so nothing outside of it makes it faster. Files go in slower than the disk could take them, because the Windows driver of the serial port gives out 4 KB at a time.
+The installer itself unpacks with one processor, so nothing outside of it makes it faster. Files go in slower than the disk could take them, because the Windows driver of the serial port gives out 4 KB at a time and each read is slow. Bigger pieces in QEMU or in the helper did not help.
 
 ### The clean list
 
