@@ -51,7 +51,8 @@ only_this_kernel() {
     awk -v keep="${version%-*}" '$1 == "ii" && $2 ~ /^linux-.*-[0-9]+\.[0-9]+\.[0-9]+/ && !index($2, keep) { print $2 }')
 }
 
-# grub <options for the kernel>: starts at once and shows it on the screen
+# grub: starts at once, without the picture of plymouth. When that ends late, it
+# takes the screen away from the desktop, and GDM shows a second sign in there.
 grub() {
   rm -f /etc/default/grub.d/*cloud*
   cat > /etc/default/grub <<G
@@ -59,7 +60,7 @@ GRUB_DEFAULT=0
 GRUB_TIMEOUT_STYLE=hidden
 GRUB_TIMEOUT=0
 GRUB_DISTRIBUTOR=\`( . /etc/os-release && echo \${NAME} )\`
-GRUB_CMDLINE_LINUX_DEFAULT="$1"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet systemd.show_status=false"
 GRUB_CMDLINE_LINUX=""
 G
   update-grub

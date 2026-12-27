@@ -102,5 +102,5 @@ rm -f /etc/resolv.conf
 say 97 "Setting up the start"
 swap_file /swapfile
 no_background
-grub quiet
+grub
 /usr/libexec/freshboot-helper install

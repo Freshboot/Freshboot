@@ -75,5 +75,5 @@ no_background
 # with 6 GB or more.
 : > /etc/default/grub.d/kdump-tools.cfg
 systemctl disable --now kdump-tools.service
-grub "quiet splash"
+grub
 /usr/libexec/freshboot-helper install
