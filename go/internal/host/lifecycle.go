@@ -108,7 +108,7 @@ func (h *Host) OpenMachine(_ context.Context, params protocol.OpenParams) (none 
 	if err := netwallCheck(params.Network); err != nil {
 		return none, err
 	}
-	if message := h.neverFits(needs(params.Size)); message != "" {
+	if message := h.neverFits(needs(*system, params.Size)); message != "" {
 		return none, protocol.Errorf(protocol.CodeNoRoom, "%s", message)
 	}
 	m := &machine{host: h, params: params, system: *system, limits: params.Limits}
