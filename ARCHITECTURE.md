@@ -399,10 +399,10 @@ The helper has no network port. It only reads and writes the virtio serial port 
 
 ### Two parts
 
-| Part    | Runs as                                                | Does                                                                         |
-| ------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| Service | root or SYSTEM, starts with the system                 | The serial port, identity, reading files, processes, logs, commands as admin |
-| Session | the signed in person, in the desktop, with its display | New files, opening apps, windows, clipboard, screen size, commands as user   |
+| Part    | Runs as                                                | Does                                                                               |
+| ------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| Service | root or SYSTEM, starts with the system                 | The serial port, identity, reading files, processes, logs, commands as admin       |
+| Session | the signed in person, in the desktop, with its display | New files, opening apps, windows, clipboard, typing, screen size, commands as user |
 
 - Linux: the parts talk over `/run/freshboot-helper/session.sock`. The service only lets in its own program run by a normal user. An autostart entry gives the variables of the desktop to systemd and starts the user unit.
 - Windows: the service starts the session part itself with the token of the person at the screen. They talk over a named pipe with a random name that only SYSTEM and this person can open. A command as admin runs in a second one with the full token of the person, or as SYSTEM when the person is no administrator.
@@ -431,15 +431,17 @@ A command that ends normally may leave programs running, like an installer that 
 
 Windows on the screen, looked at every 100 ms while somebody waits:
 
-| Desktop                 | Windows                                                         | Clipboard | Screen size         |
-| ----------------------- | --------------------------------------------------------------- | --------- | ------------------- |
-| Windows                 | EnumWindows                                                     | yes       | yes                 |
-| Any desktop on X11      | EWMH, needs a window manager                                    | yes       | yes                 |
-| GNOME on Wayland        | Our small extension `helper@freshboot.site`, GNOME 48 and newer | same      | follows the display |
-| KDE Plasma 6 on Wayland | A KWin script                                                   | Klipper   | follows the display |
-| Other Wayland desktops  | unknown                                                         | unknown   | follows the display |
+| Desktop                 | Windows                                                         | Clipboard | Typing                                    | Screen size         |
+| ----------------------- | --------------------------------------------------------------- | --------- | ----------------------------------------- | ------------------- |
+| Windows                 | EnumWindows                                                     | yes       | SendInput                                 | yes                 |
+| Any desktop on X11      | EWMH, needs a window manager                                    | yes       | unused keys get the characters            | yes                 |
+| GNOME on Wayland        | Our small extension `helper@freshboot.site`, GNOME 48 and newer | same      | as an input method, not into X11 programs | follows the display |
+| KDE Plasma 6 on Wayland | A KWin script                                                   | Klipper   | unknown                                   | follows the display |
+| Other Wayland desktops  | unknown                                                         | unknown   | unknown                                   | follows the display |
 
 Unknown is the error `ErrCantTell`. A Wayland desktop shows programs nothing about each other, so there is no way that works everywhere. The X11 windows of such a desktop are not used, because a list with only some windows would be a guess. A crash or a missing extension also gives unknown, never an empty list.
+
+Typing is for text that no key of a US keyboard types, like accents and emoji from a phone. Everything else goes to the machine as keys.
 
 ### Identity
 
