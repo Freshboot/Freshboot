@@ -2,7 +2,8 @@ package protocol
 
 import "time"
 
-// NetworkConditions says how a connection behaves. Zero means no limit.
+// NetworkConditions says how a connection behaves. Zero means no limit. Delay
+// and jitter are for the way there and back. Loss is for each direction.
 type NetworkConditions struct {
 	Offline     bool    `json:"offline,omitzero"`
 	DelayMs     int     `json:"delayMs,omitzero"`
@@ -47,5 +48,6 @@ type Connection struct {
 	BytesUp   uint64 `json:"bytesUp"`
 	BytesDown uint64 `json:"bytesDown"`
 	Allowed   bool   `json:"allowed"`
-	Reason    string `json:"reason,omitzero"`
+	// Reason is why it was blocked, or why an allowed one did not work.
+	Reason string `json:"reason,omitzero"`
 }

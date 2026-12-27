@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { Count, Message, Time } from "./common.ts";
 
-/** How a machine's connection behaves. A missing value means no limit. */
+/**
+ * How a machine's connection behaves. A missing value means no limit. Delay and
+ * jitter are for the way there and back. Loss is for each direction.
+ */
 export const NetworkConditions = z.object({
   offline: z.boolean().optional(),
   delayMs: z.int().min(1).max(60_000).optional(),
@@ -11,6 +14,22 @@ export const NetworkConditions = z.object({
   upKbps: z.int().min(1).optional(),
 });
 export type NetworkConditions = z.infer<typeof NetworkConditions>;
+
+/** Ready made conditions. A long line has no jitter, it would only halve its speed. */
+export const networkPresets = {
+  offline: { offline: true },
+  slow3g: { delayMs: 400, downKbps: 400, upKbps: 400 },
+  "4g": { delayMs: 170, jitterMs: 20, downKbps: 9000, upKbps: 9000 },
+  badWifi: {
+    delayMs: 40,
+    jitterMs: 60,
+    lossPercent: 3,
+    downKbps: 5000,
+    upKbps: 2000,
+  },
+  satellite: { delayMs: 600, downKbps: 25_000, upKbps: 3000 },
+} as const satisfies Record<string, NetworkConditions>;
+export type NetworkPreset = keyof typeof networkPresets;
 
 export const NetworkAllow = z.object({
   /** One address or a range like 10.0.0.0/24. */
@@ -45,7 +64,7 @@ export const Connection = z.object({
   bytesUp: Count,
   bytesDown: Count,
   allowed: z.boolean(),
-  /** Why it was blocked. */
+  /** Why it was blocked, or why an allowed one did not work. */
   reason: Message.optional(),
 });
 export type Connection = z.infer<typeof Connection>;

@@ -2,7 +2,7 @@
 
 How Freshboot is built and the rules its parts agree on. When code and this file disagree, one of them is a bug. Change both in the same commit.
 
-Freshboot is in early development. The server, the protocol and a fake host work. The packages that run real machines only have their interfaces so far.
+Freshboot is in early development. The server, the protocol and a fake host work. `netwall` is done too. The other packages that run real machines only have their interfaces so far.
 
 ## The parts
 
@@ -57,6 +57,40 @@ The interfaces between them:
 - `screen.Source` is one kind of screen. `screen.Session` is the one pipeline behind it for all viewers and the recording.
 - `helper.Client` talks over a serial port, never the network. When a system can't answer a question, it returns `ErrCantTell`.
 - `systems.Builder` builds systems. A failed build never replaces a system that works.
+
+## The network of a machine
+
+QEMU sends the network frames of a machine over a local socket to `netwall`, which has a small network stack (gVisor) for each machine. No packet of a machine ever touches the network of the host. Every connection ends in that stack, and the host makes a new one to the real address if the rules allow it.
+
+Inside, every machine sees the same network: it is `10.213.77.2`, and the gateway and DNS server is `10.213.77.1`. A system is saved with this address and a lease that never ends, so a copy is online at once. Machines share no stack, so equal addresses don't matter and they can't see each other. A connection that was open when the system was saved is reset as soon as the machine uses it.
+
+### What gets through
+
+Every new connection and every DNS answer goes through the same check, in this order:
+
+1. The mode `off` blocks everything, also DNS and the allow list.
+2. `block`, the addresses the server says are its own, always wins.
+3. Loopback, link local with cloud metadata, multicast, broadcast and similar ranges are never reachable. A policy that wants to allow them is refused.
+4. The addresses of the host need an allow entry for exactly that address. A range is not enough. They are read again every 2 seconds.
+5. Private and reserved ranges need an allow entry. Everything else is the internet and open.
+6. Port 25 is blocked unless an allow entry names it, so nobody sends spam from a machine.
+
+The check is on the address the host then dials, so a name that changes its address or a redirect can't get around it. If the host can't read its own addresses, nothing is allowed. A new policy also cuts open connections it no longer allows.
+
+In a container the host only sees the addresses of the container. The server has to put the public address of the installation and the address of the computer under Docker in `block`.
+
+- The gateway only answers DHCP and DNS. DNS uses the name servers of the host, but no search domains and no `/etc/hosts`. Names without a dot, `.local`, `.lan` and private reverse lookups are answered with "no such name" and never leave the host. A name that leads to a blocked address gets the same answer. A machine may also ask a public DNS server by itself, which is a normal connection.
+- IPv6 is off. The gateway offers none, DNS has no IPv6 addresses, and IPv6 frames are dropped. Systems then have no IPv6 route and use IPv4 at once, without waiting. The rules know IPv6 too, for the day it is turned on.
+- Ping does not work. It is answered with "prohibited", so tools don't wait.
+- A machine may have 512 connections open and make 50 new ones a second, with room for 400 at once.
+
+### Slow and broken connections
+
+Conditions work on frames, below TCP, so apps see what they would see on a real bad line. Delay and jitter are for the way there and back, half in each direction. Loss is for each direction. Offline drops everything, and the cable stays plugged in. A change is in effect right away, also for open connections. The presets are in `src/types/network.ts`.
+
+### The connection log
+
+Every connection is an event with its time, address, port, protocol, bytes and if it was allowed. It comes when it starts, every 5 seconds while data moves, and when it ends. The name is from DNS or the start of a TLS connection. The content is never kept. The same blocked target is logged once in 10 seconds, and there is a limit on how many blocked ones are logged in a second.
 
 ## Host protocol
 
