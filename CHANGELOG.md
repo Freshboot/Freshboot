@@ -7,6 +7,7 @@
 - Machines show their screen as sharp pictures in every browser, and as smooth H.264 video over HTTPS
 - Sound from machines
 - Use machines in the browser with keyboard, mouse and touch, with an on screen keyboard on phones, full screen, zoom and a menu for keys like Ctrl+Alt+Del
+- Type accents, emoji and other characters that are on no key, whatever keyboard layout the machine has
 - Copy and paste text between your computer and a machine
 - One person controls a machine and others watch. Whoever may can take over
 - A machine's screen says when the picture is old, and connects again on its own

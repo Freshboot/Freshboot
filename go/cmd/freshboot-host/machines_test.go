@@ -226,6 +226,11 @@ func oneMachine(t *testing.T, data string) {
 		}
 	}
 	s.eventually("one", protocol.AsAdmin, typed, "Hello from the keyboard")
+	// No key types these, so the helper does.
+	must[protocol.None](s, "machine.input", protocol.InputParams{Machine: "one", Events: []protocol.InputEvent{
+		{Type: "text", Text: "echo Grüße 日本 😀 > /tmp/typed"}, {Type: "key", Key: "Enter", Action: "press"},
+	}})
+	s.eventually("one", protocol.AsAdmin, typed, "Grüße 日本 😀")
 
 	// A file goes in and comes out again.
 	content := bytes.Repeat([]byte("Freshboot\n"), 300_000)

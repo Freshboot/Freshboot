@@ -2,6 +2,7 @@ package screen
 
 import (
 	"image"
+	"io"
 	"net"
 	"os"
 	"testing"
@@ -221,5 +222,30 @@ func TestQEMUKeys(t *testing.T) {
 	}
 	if key := usKeys['?']; key.code != 53 || !key.shift {
 		t.Errorf("? is %+v", key)
+	}
+}
+
+// The keyboard drops keys that come too fast, and one that was let go would
+// stay down.
+func TestQEMUKeysWait(t *testing.T) {
+	ours, theirs := net.Pipe()
+	defer func() { _ = ours.Close() }()
+	go func() { _, _ = io.Copy(io.Discard, theirs) }()
+	bus, err := dbus.NewConn(ours)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := &QEMU{bus: bus}
+	started := time.Now()
+	for at := range 10 {
+		if err := q.Input(protocol.KeyInput{Code: 30, Down: at%2 == 0}); err != nil {
+			t.Fatal(err)
+		}
+		if at == 0 && time.Since(started) >= keyPause {
+			t.Error("the first key waited")
+		}
+	}
+	if took := time.Since(started); took < 9*keyPause {
+		t.Errorf("10 changes took %v", took)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"os"
 	"runtime/debug"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -58,13 +59,15 @@ type QEMU struct {
 	screen    qemuScreen
 	voice     qemuVoice
 
-	// Input comes from one caller at a time.
-	width, height int
-	buttons       byte
-	wheel         [2]int
-	finger        byte
-	touching      bool
-	inputMu       sync.Mutex
+	size atomic.Pointer[image.Point]
+
+	// Input comes from one caller at a time, and typing can take a while.
+	inputMu  sync.Mutex
+	buttons  byte
+	wheel    [2]int
+	finger   byte
+	touching bool
+	nextKey  time.Time // when the keyboard takes another change
 }
 
 // NewQEMU takes over the D-Bus connection to a QEMU machine. The clipboard of a
@@ -292,10 +295,9 @@ func goodPicture(width, height, stride, format uint32, size uint64) bool {
 
 func (s *qemuScreen) resize(picture Picture) {
 	s.picture = picture
-	s.source.inputMu.Lock()
-	same := s.source.width == picture.Width && s.source.height == picture.Height
-	s.source.width, s.source.height = picture.Width, picture.Height
-	s.source.inputMu.Unlock()
+	size := image.Pt(picture.Width, picture.Height)
+	before := s.source.size.Swap(&size)
+	same := before != nil && *before == size
 	if !same {
 		s.listener.Size(picture.Width, picture.Height, 0)
 	}

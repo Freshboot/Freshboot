@@ -20,6 +20,8 @@ const (
 	// something, and clipboardFor for how long.
 	clipboardEvery = time.Second
 	clipboardFor   = 5 * time.Second
+	// typeAfter is how long keys need to arrive in the system.
+	typeAfter = 20 * time.Millisecond
 )
 
 // display is the screen from QEMU with what only the helper can do for it: new
@@ -69,7 +71,45 @@ func (d *display) Input(event any) error {
 	case d.used <- struct{}{}:
 	default:
 	}
-	return d.QEMU.Input(event)
+	err := d.QEMU.Input(event)
+	if text, ok := event.(protocol.TextInput); ok && codeOf(err) == protocol.CodeNotSupported {
+		ctx, cancel := context.WithTimeout(context.Background(), helperTime)
+		defer cancel()
+		// The keys from before go another way, and it is the slower one.
+		time.Sleep(typeAfter)
+		pasted, err := typeText(ctx, d.helper, d.QEMU.Input, text.Text)
+		if pasted {
+			d.known(text.Text)
+		}
+		return err
+	}
+	return err
+}
+
+func codeOf(err error) string {
+	if err == nil {
+		return ""
+	}
+	return protocol.AsError(err).Code
+}
+
+// typeText is for text with characters that no key types. A desktop that lets
+// nobody type can still paste, and then the clipboard has the text.
+func typeText(ctx context.Context, inside helper.Client, input func(event any) error, text string) (pasted bool, err error) {
+	err = inside.Type(ctx, text)
+	if code := codeOf(err); code != protocol.CodeNotSupported && code != protocol.CodeUnknownMethod {
+		return false, err
+	}
+	if err := inside.SetClipboard(ctx, text); err != nil {
+		return false, err
+	}
+	control, v := protocol.KeyCodes["ControlLeft"], protocol.KeyCodes["KeyV"]
+	for _, key := range []protocol.KeyInput{{Code: control, Down: true}, {Code: v, Down: true}, {Code: v}, {Code: control}} {
+		if err := input(key); err != nil {
+			return true, err
+		}
+	}
+	return true, nil
 }
 
 // known says what the clipboard has, so it is not news.
