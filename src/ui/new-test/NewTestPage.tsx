@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { buildLabel } from "@/apps/actions";
@@ -11,7 +11,7 @@ import { BeakerIcon, DeviceDesktopIcon } from "@/components/icons";
 import { CardsLayout } from "@/components/layouts/layouts";
 import { SystemIcon } from "@/components/system-icon";
 import { live, showTest } from "@/data/live";
-import { useCan } from "@/data/session";
+import { useCan, useMe } from "@/data/session";
 import { ask } from "@/lib/api";
 import { codeOf, errorText } from "@/lib/errors";
 import { readLocalJson, saveLocalJson } from "@/lib/local-storage";
@@ -23,7 +23,7 @@ import { BuildDialog } from "@/systems/BuildDialog";
 import type { Build } from "@/types/apps";
 import { Test, type SystemOffer } from "@/types/tests";
 import { AppField } from "./AppField";
-import { newTestOf, noOptions } from "./options";
+import { allowedSizes, newTestOf, noOptions } from "./options";
 import { OptionsBlock } from "./OptionsBlock";
 import { recognize } from "./recognize";
 import { useChosenBuild } from "./use-chosen-build";
@@ -41,7 +41,12 @@ function neededFiles(build: Build, systems: SystemOffer[]) {
 
 function NewTestForm() {
   const { t } = useTranslation();
-  const systems = live.use((state) => state.systems);
+  const { limits } = useMe();
+  const offered = live.use((state) => state.systems);
+  const systems = useMemo(
+    () => offered?.map((system) => allowedSizes(system, limits)) ?? null,
+    [offered, limits],
+  );
   const loadError = live.use((state) => state.error);
   const chosen = useChosenBuild();
   const admin = useCan("admin");
@@ -67,6 +72,10 @@ function NewTestForm() {
   const whyNot = (system: SystemOffer): string | undefined => {
     const state = readiness(system);
     if (state !== "ready") return t(`systems.state.${state}`);
+    if (system.family === "windows" && !limits.windows) {
+      return t("newTest.windowsNotAllowed");
+    }
+    if (!system.sizes.length) return t("newTest.tooLarge");
     if (!build || build.url !== null || build.state === "fetching") return;
     const found = build.picks.find((one) => one.system === system.id);
     return found?.file === null ? found.why || t("newTest.noFile") : undefined;

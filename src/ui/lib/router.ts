@@ -43,7 +43,7 @@ export type Route =
   | { page: "test"; test: string }
   | { page: "compare"; a: string; b: string }
   | { page: "machine"; test: string; machine: string }
-  | { page: "settings"; section: string | null };
+  | { page: "settings"; section: string | null; item: string | null };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** A system id can have dots, like ubuntu-26.04. */
@@ -72,10 +72,10 @@ export function routeOf(path: string): Route {
   if (first === "results" && second && third && ID.test(third)) {
     return { page: "compare", a: second, b: third };
   }
-  if (third) return { page: "missing" };
-  if (first === "settings") {
-    return { page: "settings", section: second ?? null };
+  if (first === "settings" && (!third || ID.test(third))) {
+    return { page: "settings", section: second ?? null, item: third ?? null };
   }
+  if (third) return { page: "missing" };
   if (first === "apps" && second) return { page: "app", app: second };
   if (!second && (first === "apps" || first === "results")) {
     return { page: first };

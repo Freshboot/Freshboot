@@ -367,7 +367,12 @@
     "build": "Build {{name}}",
     "host": "Host",
     "hostAny": "The one with the fewest machines",
-    "hostHint": "The server the machines run on"
+    "hostHint": "The server the machines run on",
+    "windowsNotAllowed": "Only admins can open Windows here",
+    "tooLarge": "Its machines are larger than you may open",
+    "placeholderNoLinks": "App name",
+    "dropNoLinks": "Drop a file here or pick an app. Leave it empty for clean machines",
+    "noLinks": "Only admins can add apps from links here"
   },
   "missing": {
     "title": "Page not found",
@@ -580,16 +585,17 @@
     },
     "sections": {
       "profile": "Profile",
-      "password": "Password",
+      "password": "Password and codes",
       "sessions": "Sessions",
       "keys": "API keys",
       "look": "Look",
       "people": "People and invites",
       "limits": "Limits",
       "network": "Network defaults",
-      "server": "Address and sign in",
+      "server": "Server",
       "audit": "Audit log",
-      "links": "Shared links"
+      "links": "Shared links",
+      "sign-in": "Sign in"
     },
     "profile": {
       "emailHint": "Only admins see it. Freshboot sends no mail"
@@ -597,7 +603,8 @@
     "password": {
       "current": "Current password",
       "change": "Change password",
-      "changed": "Password changed. Your other sessions were signed out"
+      "changed": "Password changed. Your other sessions were signed out",
+      "none": "Your account has no password. An admin can make a link to set one"
     },
     "sessions": {
       "this": "This one",
@@ -606,7 +613,8 @@
       "end": "Sign out this session",
       "endTitle": "Sign out this session?",
       "endHint": "That device has to sign in again",
-      "ended": "Session signed out"
+      "ended": "Session signed out",
+      "none": "Not signed in anywhere"
     },
     "keys": {
       "none": "No API keys",
@@ -704,6 +712,18 @@
       "freshHint": "Links can open new machines for people without an account. Whoever makes one sets its limits",
       "maxDays": "Longest link in days",
       "maxDaysHint": "Also counts for links that are there already"
+    },
+    "members": {
+      "title": "Limits for everyone but admins",
+      "hint": "On top of the limits above",
+      "emptyHint": "Empty means the same as above",
+      "memory": "Largest machine",
+      "everySize": "Every size",
+      "windows": "May open Windows",
+      "links": "May add apps from links",
+      "linksHint": "The server downloads what is behind a link. Uploads always work",
+      "shareOutside": "May share with people without an account",
+      "shareOutsideHint": "Off also stops links that are out there already"
     }
   },
   "people": {
@@ -721,7 +741,7 @@
     "enable": "Enable account",
     "disable": "Disable account",
     "deleteTitle": "Delete {{name}}?",
-    "deleteHint": "Their sessions and API keys go with the account",
+    "deleteHint": "Their sessions, API keys and shared links go with the account",
     "deleted": "Account deleted",
     "invite": "Invite a person",
     "days": "Link works for",
@@ -734,7 +754,36 @@
     "deleteInvite": "Delete invite",
     "inviteDeleted": "Invite deleted",
     "linkTitle": "One time link",
-    "linkHint": "Give it to the person yourself. It works once and is not shown again"
+    "linkHint": "Give it to the person yourself. It works once and is not shown again",
+    "person": "Person",
+    "open": "Open",
+    "on": "On",
+    "off": "Off",
+    "lastSeen": "Last seen",
+    "noEmail": "None",
+    "since": "Added",
+    "actionsOf": "What to do with {{name}}",
+    "resetCodes": "Reset two step codes",
+    "resetCodesTitle": "Reset the two step codes of {{name}}?",
+    "resetCodesHint": "Be sure who asks for this. Their password alone is enough until they set up codes again",
+    "codesReset": "Two step codes reset",
+    "things": "Apps and tests",
+    "thingsChoice": {
+      "keep": "Keep without an owner",
+      "give": "Give to somebody",
+      "delete": "Delete too"
+    },
+    "thingsHint": {
+      "keep": "Only admins can change them then. Open tests are closed",
+      "give": "Open tests go on",
+      "delete": "With all files, screenshots and recordings"
+    },
+    "has": "The account has {{apps}} and {{tests}}",
+    "apps_one": "{{count}} app",
+    "apps_other": "{{count}} apps",
+    "tests_one": "{{count}} test",
+    "tests_other": "{{count}} tests",
+    "giveTo": "Give to"
   },
   "audit": {
     "check": "Check the log",
@@ -752,7 +801,20 @@
     "result": "Result",
     "worked": "Worked",
     "failed": "Failed",
-    "more": "Load more"
+    "more": "Load more",
+    "everyone": "Everyone",
+    "from": "From day",
+    "to": "To day",
+    "export": "Export",
+    "exportHint": "Everything that fits the filter, oldest first",
+    "formats": {
+      "csv": "CSV",
+      "jsonl": "JSON lines"
+    },
+    "checkFrom": "Older entries were removed for their age",
+    "keepTitle": "How long to keep it",
+    "keepDays": "Keep for days",
+    "keepHint": "At least 30. Empty keeps everything"
   },
   "accent": {
     "custom": "Custom color",
@@ -1478,5 +1540,153 @@
     "built": "{{name}} is ready",
     "building": "{{name}} is being built",
     "noHost": "This server runs no machines itself. Add a host, a server that runs them"
+  },
+  "signInSettings": {
+    "passwords": "Passwords",
+    "allow": "Sign in with a password",
+    "allowHint": "To turn it off, an admin has to sign in with single sign on first. On the server, freshboot-server allow-passwords turns it on again",
+    "codeRoles": "Needed for",
+    "codeRolesHint": "They set codes up at the next sign in",
+    "codeAfterSso": "After single sign on too",
+    "codeAfterSsoHint": "Off leaves it to the provider to ask for a second step"
+  },
+  "secondStep": {
+    "name": "Two step codes",
+    "title": "Type a code",
+    "code": "Code",
+    "codeHint": "From your authenticator app, or a backup code",
+    "firstHint": "The app shows it as soon as it knows the secret",
+    "setUpTitle": "Set up two step codes",
+    "setUpNeeded": "An admin wants a code at every sign in to your account",
+    "scan": "Scan this with an authenticator app on your phone, like Aegis or Google Authenticator",
+    "qr": "The secret for an authenticator app",
+    "secret": "Or type this secret",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "next": "Next",
+    "other": "Sign in as somebody else",
+    "codesHint": "Save these backup codes now, they are not shown again. Each one signs you in once when you don't have your phone",
+    "codesSaved": "I saved them",
+    "newCodes": "Make new backup codes",
+    "setUp": "Set up codes",
+    "off": "Signing in also asks for a code from an app on your phone",
+    "on_one": "On, with {{count}} backup code left",
+    "on_other": "On, with {{count}} backup codes left",
+    "needed": "An admin needs them for your role, so you can't turn them off",
+    "isOn": "Two step codes are on",
+    "isOff": "Two step codes are off"
+  },
+  "sso": {
+    "title": "Single sign on",
+    "signInAt": "Sign in with {{name}}",
+    "accounts": "Linked accounts",
+    "noAccounts": "No linked accounts",
+    "link": "Link {{name}}",
+    "linked": "The account is linked. You can sign in with it now",
+    "going": "Opening the provider",
+    "unlink": "Remove",
+    "unlinkFrom": "Remove the link to {{name}}",
+    "unlinkTitle": "Remove the link to {{name}}?",
+    "unlinkHint": "Nobody can sign in to this account with it any more",
+    "unlinked": "Link removed",
+    "lastSignIn": "last sign in {{time}}",
+    "neverUsed": "never signed in with",
+    "add": "Add provider",
+    "none": "No providers. People sign in with a password",
+    "isOff": "Off",
+    "gone": "There is no such provider",
+    "people_one": "{{count}} account",
+    "people_other": "{{count}} accounts",
+    "provider": "Provider",
+    "name": "Name",
+    "nameHint": "On the button people sign in with",
+    "redirect": "Redirect address",
+    "redirectHint": "Enter exactly this at the provider",
+    "issuer": "Issuer",
+    "issuerHint": "The address of an OpenID Connect provider, like Keycloak, Authentik, Entra ID or Google",
+    "clientId": "Client id",
+    "clientSecret": "Client secret",
+    "secretHint": "Empty for a public client. It is stored sealed and not shown again",
+    "secretSaved": "One is saved. Empty keeps it",
+    "enabled": "People can use it",
+    "scopes": "Scopes",
+    "scopesHint": "With spaces between them",
+    "who": "Who gets in",
+    "createAccounts": "Make accounts",
+    "createAccountsHint": "Somebody new gets an account at the first sign in. Off lets in only people who linked their account",
+    "defaultRole": "Role",
+    "defaultRoleHint": "For new accounts, and for people in none of the groups below",
+    "domains": "Email domains",
+    "domainsHint": "One per line. Then only people with a confirmed email there get in. Empty means everyone",
+    "groups": "Roles from groups",
+    "groupsHint": "With any group here, the groups decide the role at every sign in. The highest one counts",
+    "groupsClaim": "Claim",
+    "groupsClaimHint": "Where the provider lists the groups, with dots for parts inside, like realm_access.roles",
+    "groupsOf": "{{role}} groups",
+    "test": "Test",
+    "testResult": "Test result",
+    "tested": "The test is done",
+    "checks": {
+      "address": "Address",
+      "keys": "Keys",
+      "clock": "Clock",
+      "client": "Client",
+      "redirect": "Redirect address"
+    },
+    "results": {
+      "ok": "Fine",
+      "failed": "Problem",
+      "unknown": "Could not be checked"
+    },
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint_one": "{{count}} account can't sign in this way any more",
+    "deleteHint_other": "{{count}} accounts can't sign in this way any more",
+    "deleted": "Provider deleted",
+    "problem": {
+      "cancelled": "The provider stopped the sign in, or you did",
+      "expired": "That took too long. Try it again",
+      "failed": "Signing in did not work. An admin finds the reason in the audit log",
+      "clock": "The clocks of this server and the provider differ too much. An admin has to set them right",
+      "off": "This way to sign in is turned off",
+      "no_account": "There is no account for you here. Ask an admin, or sign in with your password and link this one",
+      "email_taken": "An account with your email is here already. Sign in to it and link this one in its settings",
+      "domain": "Your email is not from a domain that may sign in, or it is not confirmed at the provider",
+      "disabled": "Your account is disabled",
+      "linked_elsewhere": "That account belongs to somebody else here already",
+      "already_linked": "Your account has a link to this provider already"
+    }
+  },
+  "status": {
+    "title": "This server",
+    "version": "Version",
+    "uptime": "Running",
+    "since": "{{duration}}, since {{time}}",
+    "disk": "Disk",
+    "kinds": {
+      "database": "Database",
+      "apps": "Apps",
+      "results": "Results",
+      "uploads": "Unfinished uploads",
+      "systems": "Systems"
+    }
+  },
+  "diagnostics": {
+    "title": "Diagnostics",
+    "hint": "A file for a bug report with versions, checks and the last errors. Names, addresses and secrets are taken out, but look through it before you post it",
+    "download": "Download diagnostics"
+  },
+  "metrics": {
+    "title": "Metrics",
+    "hint": "Numbers for Prometheus: machines, start times, memory and failures",
+    "address": "Address",
+    "token": "Token",
+    "made": "Made {{time}}. Prometheus sends it as a bearer token",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "new": "New token",
+    "newTitle": "Make a new token?",
+    "newHint": "The one Prometheus uses now stops working",
+    "secretTitle": "Your token for metrics",
+    "secretHint": "Copy it now. It is not shown again"
   }
 }

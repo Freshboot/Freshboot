@@ -7,8 +7,11 @@ import { Button } from "@/components/button";
 import { ErrorLine, FormActions, FormRow } from "@/components/form-row";
 import { PasswordInput } from "@/components/password-input";
 import { SectionCard } from "@/components/section-card";
+import { useMe } from "@/data/session";
 import { send } from "@/lib/api";
 import { codeOf, errorText } from "@/lib/errors";
+import { LinkedAccountsCard } from "@/settings/LinkedAccountsCard";
+import { SecondStepCard } from "@/settings/SecondStepCard";
 
 interface Errors {
   current?: string;
@@ -17,7 +20,7 @@ interface Errors {
   form?: string;
 }
 
-export function PasswordSettings() {
+function PasswordCard() {
   const { t } = useTranslation();
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
@@ -52,7 +55,7 @@ export function PasswordSettings() {
   };
 
   return (
-    <SectionCard title={t("settings.sections.password")}>
+    <SectionCard title={t("auth.password")}>
       <form className="flex flex-col gap-3" onSubmit={change} noValidate>
         <FormRow label={t("settings.password.current")} error={errors.current}>
           <PasswordInput
@@ -78,5 +81,23 @@ export function PasswordSettings() {
         </FormActions>
       </form>
     </SectionCard>
+  );
+}
+
+export function PasswordSettings() {
+  const { t } = useTranslation();
+  const { user } = useMe();
+  return (
+    <>
+      {user.password ? (
+        <PasswordCard />
+      ) : (
+        <SectionCard title={t("auth.password")}>
+          <p className="text-fg-dim">{t("settings.password.none")}</p>
+        </SectionCard>
+      )}
+      <SecondStepCard />
+      <LinkedAccountsCard />
+    </>
   );
 }

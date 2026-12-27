@@ -59,6 +59,7 @@ export {
   ShieldIcon,
   SidebarCollapseIcon,
   SidebarExpandIcon,
+  SignInIcon,
   SignOutIcon,
   SlidersIcon,
   SquareIcon,

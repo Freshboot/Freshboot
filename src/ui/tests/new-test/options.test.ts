@@ -1,7 +1,13 @@
 import { expect, it } from "vitest";
-import { hostsFor, newTestOf, noOptions } from "@/new-test/options";
+import {
+  allowedSizes,
+  hostsFor,
+  newTestOf,
+  noOptions,
+} from "@/new-test/options";
 import { networkPresets } from "@/types/network";
 import { NewTest, type SystemOffer } from "@/types/tests";
+import { me } from "../lib/server";
 
 const sizes = [
   { cpus: 2, memoryMb: 2048 },
@@ -65,4 +71,20 @@ it("only offers and sends a host where every system is built", () => {
     newTestOf("a", undefined, chosen, { ...noOptions, host: "b" }).host;
   expect(host([everywhere])).toBe("b");
   expect(host([everywhere, one])).toBeUndefined();
+});
+
+it("offers only the sizes a role may open", () => {
+  const limits = { ...me("member").limits, maxMemoryMb: 4096 };
+  const system = {
+    sizes: [
+      { cpus: 4, memoryMb: 8192 },
+      { cpus: 2, memoryMb: 4096 },
+    ],
+  } as unknown as SystemOffer;
+  expect(allowedSizes(system, limits).sizes).toEqual([
+    { cpus: 2, memoryMb: 4096 },
+  ]);
+  expect(
+    allowedSizes(system, { ...limits, maxMemoryMb: null }).sizes,
+  ).toHaveLength(2);
 });

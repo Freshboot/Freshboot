@@ -9,6 +9,7 @@ import {
   ServerIcon,
   ShareAndroidIcon,
   ShieldIcon,
+  SignInIcon,
   SlidersIcon,
 } from "@/components/icons";
 import { atLeast } from "@/data/session";
@@ -26,6 +27,7 @@ const sections = [
   { id: "people", group: "server", icon: PeopleIcon, role: "admin" },
   { id: "limits", group: "server", icon: SlidersIcon, role: "admin" },
   { id: "network", group: "server", icon: GlobeIcon, role: "admin" },
+  { id: "sign-in", group: "server", icon: SignInIcon, role: "admin" },
   { id: "server", group: "server", icon: ServerIcon, role: "admin" },
   { id: "audit", group: "server", icon: LogIcon, role: "admin" },
 ] as const satisfies readonly {
@@ -36,6 +38,9 @@ const sections = [
   /** Needs an account with a password, which development mode has not. */
   signedIn?: boolean;
 }[];
+
+/** Sections where one person or provider has a page of its own. */
+export const withItems = new Set<string>(["people", "sign-in"]);
 
 export type SectionId = (typeof sections)[number]["id"];
 

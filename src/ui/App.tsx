@@ -60,7 +60,7 @@ function pageFor(route: Route) {
     case "system":
       return <SystemPage key={route.system} id={route.system} />;
     case "settings":
-      return <SettingsPage section={route.section} />;
+      return <SettingsPage section={route.section} item={route.item} />;
     case "missing":
       return <MissingPage />;
   }

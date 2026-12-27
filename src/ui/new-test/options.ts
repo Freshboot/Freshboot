@@ -1,3 +1,4 @@
+import type { Limits } from "@/types/accounts";
 import { networkPresets } from "@/types/network";
 import type { NewTest, SystemOffer } from "@/types/tests";
 import type { z } from "zod";
@@ -30,6 +31,17 @@ export const noOptions: Options = {
   private: false,
   host: "",
 };
+
+/** A system with only the sizes this person may open. */
+export const allowedSizes = (
+  system: SystemOffer,
+  { maxMemoryMb }: Limits,
+): SystemOffer => ({
+  ...system,
+  sizes: system.sizes.filter(
+    ({ memoryMb }) => maxMemoryMb === null || memoryMb <= maxMemoryMb,
+  ),
+});
 
 /** The hosts that can open all of these systems. */
 export const hostsFor = (systems: SystemOffer[]) =>

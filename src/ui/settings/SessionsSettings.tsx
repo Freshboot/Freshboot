@@ -29,6 +29,51 @@ function device(userAgent: string): string | null {
   return found.length ? found.join(" | ") : null;
 }
 
+/** Where an account is signed in, with a way to end each one. */
+export function SessionList({
+  sessions,
+  onEnd,
+}: {
+  sessions: Session[];
+  /** Missing shows them only. */
+  onEnd?: (session: Session) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <List
+      label={t("settings.sections.sessions")}
+      empty={<p className="p-3 text-fg-dim">{t("settings.sessions.none")}</p>}
+    >
+      {sessions.map((session) => (
+        <ListRow
+          key={session.id}
+          title={device(session.userAgent) ?? t("settings.sessions.unknown")}
+          badges={
+            session.current && (
+              <Badge variant="accent">{t("settings.sessions.this")}</Badge>
+            )
+          }
+          detail={t("settings.sessions.detail", {
+            address: session.address,
+            time: dateTime(session.lastSeenAt),
+          })}
+          actions={
+            onEnd &&
+            !session.current && (
+              <ListRowAction
+                label={t("settings.sessions.end")}
+                onClick={() => onEnd(session)}
+              >
+                <TrashIcon />
+              </ListRowAction>
+            )
+          }
+        />
+      ))}
+    </List>
+  );
+}
+
 export function SessionsSettings() {
   const { t } = useTranslation();
   const confirm = useConfirm();
@@ -57,35 +102,10 @@ export function SessionsSettings() {
       {error && <ErrorLine>{error}</ErrorLine>}
       {!data && !error && <p role="status">{t("common.loading")}</p>}
       {data && (
-        <List label={t("settings.sections.sessions")}>
-          {data.items.map((session) => (
-            <ListRow
-              key={session.id}
-              title={
-                device(session.userAgent) ?? t("settings.sessions.unknown")
-              }
-              badges={
-                session.current && (
-                  <Badge variant="accent">{t("settings.sessions.this")}</Badge>
-                )
-              }
-              detail={t("settings.sessions.detail", {
-                address: session.address,
-                time: dateTime(session.lastSeenAt),
-              })}
-              actions={
-                !session.current && (
-                  <ListRowAction
-                    label={t("settings.sessions.end")}
-                    onClick={() => void end(session)}
-                  >
-                    <TrashIcon />
-                  </ListRowAction>
-                )
-              }
-            />
-          ))}
-        </List>
+        <SessionList
+          sessions={data.items}
+          onEnd={(session) => void end(session)}
+        />
       )}
     </SectionCard>
   );

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, ButtonGroup } from "@/components/button";
-import { Checkbox } from "@/components/checkbox";
+import { CheckLine } from "@/components/check-line";
 import { CopyLine } from "@/components/copy-line";
 import {
   Dialog,
@@ -49,24 +49,6 @@ const LASTS = [1, 24, 168, 720, 8760] as const;
 /** Logs can hold private data, so nobody shares them by accident. */
 const USUAL: SharePart[] = ["screenshots", "video", "changes"];
 
-/** One thing that can be on or off, with its name beside the box. */
-function Check({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (on: boolean) => void;
-}) {
-  return (
-    <label className="flex min-h-control items-center gap-2 pointer-coarse:min-h-touch">
-      <Checkbox checked={checked} onCheckedChange={(on) => onChange(!!on)} />
-      <span className="min-w-0">{label}</span>
-    </label>
-  );
-}
-
 const toggled = <T,>(all: readonly T[], chosen: T[], one: T, on: boolean) =>
   all.filter((each) => (each === one ? on : chosen.includes(each)));
 
@@ -85,7 +67,7 @@ function PartsRow({
     >
       <div role="group" aria-label={t("share.shows")}>
         {shareParts.map((part) => (
-          <Check
+          <CheckLine
             key={part}
             label={t(`share.part.${part}`)}
             checked={shows.includes(part)}
@@ -264,7 +246,7 @@ function ShareForm({
           >
             <div role="group" aria-label={t("nav.systems")}>
               {systems.map(({ id, name }) => (
-                <Check
+                <CheckLine
                   key={id}
                   label={name}
                   checked={chosen.includes(id)}

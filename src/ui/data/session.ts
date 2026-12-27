@@ -14,19 +14,31 @@ export const session = createStore<{
     | "expired"
     | "signed_in";
   me: Me | null;
-}>({ status: "loading", me: null });
+  /** What this browser still needs to be signed in, after the first step. */
+  waiting: AuthState["waiting"];
+  passwords: boolean;
+  sso: AuthState["sso"];
+}>({
+  status: "loading",
+  me: null,
+  waiting: null,
+  passwords: true,
+  sso: [],
+});
 
 let loading: Promise<void> | null = null;
 
 async function load() {
   try {
-    const { setup, me } = await get("/auth", AuthState);
+    const { setup, me, ...ways } = await get("/auth", AuthState);
     const before = session.get().status;
-    if (me) session.set({ status: "signed_in", me });
-    else if (setup) session.set({ status: "setup", me: null });
+    if (me) session.set({ status: "signed_in", me, ...ways });
+    else if (setup) session.set({ status: "setup", me: null, ...ways });
     else {
-      const over = before === "signed_in" || before === "expired";
-      session.set({ status: over ? "expired" : "signed_out", me: null });
+      const over =
+        !ways.waiting && (before === "signed_in" || before === "expired");
+      const status = over ? "expired" : "signed_out";
+      session.set({ status, me: null, ...ways });
     }
   } catch {
     // Somebody already in the app keeps what is on the screen.
@@ -62,6 +74,8 @@ onUnauthorized(() => {
 export async function signOut() {
   await send("POST", "/auth/sign-out");
   session.set({ status: "signed_out", me: null });
+  // Ways to sign in can have changed since this page was opened.
+  void refreshSession();
   navigate("/", { replace: true });
 }
 
@@ -77,4 +91,10 @@ export function useMe(): Me {
   const me = session.use((state) => state.me);
   if (!me) throw new Error("nobody is signed in");
   return me;
+}
+
+/** Whether the server wants the password again before such a change. */
+export function useNeedsPassword(): boolean {
+  const { user } = useMe();
+  return session.use((state) => state.passwords) && user.password;
 }

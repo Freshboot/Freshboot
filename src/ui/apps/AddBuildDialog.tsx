@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/button";
-import { Checkbox } from "@/components/checkbox";
+import { CheckLine } from "@/components/check-line";
 import {
   Dialog,
   DialogContent,
@@ -17,29 +17,10 @@ import { UploadIcon } from "@/components/icons";
 import { Input } from "@/components/input";
 import { JobProgress } from "@/components/job-progress";
 import { addBuild } from "@/data/add-build";
+import { useMe } from "@/data/session";
 import { errorText } from "@/lib/errors";
 import { formatSize } from "@/lib/format";
 import { navigate } from "@/lib/router";
-
-function Check({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  label: string;
-}) {
-  return (
-    <label className="flex min-h-control cursor-pointer items-center gap-2 pointer-coarse:min-h-touch">
-      <Checkbox
-        checked={checked}
-        onCheckedChange={(next) => onChange(next === true)}
-      />
-      {label}
-    </label>
-  );
-}
 
 function AddForm({
   app,
@@ -51,6 +32,7 @@ function AddForm({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const { links } = useMe().limits;
   const [files, setFiles] = useState(first);
   const [link, setLink] = useState("");
   const [web, setWeb] = useState(false);
@@ -140,27 +122,33 @@ function AddForm({
           }}
         />
       </DropZone>
-      <FormRow label={t("apps.add.link")} hint={t("apps.add.linkHint")}>
-        <Input
-          autoComplete="off"
-          spellCheck={false}
-          dir="ltr"
-          maxLength={2048}
-          disabled={busy}
-          value={link}
-          placeholder="https://github.com/owner/repo"
-          onChange={(event) => {
-            setLink(event.target.value);
-            setFiles([]);
-            setFailed(null);
-          }}
-        />
-      </FormRow>
+      {links && (
+        <FormRow label={t("apps.add.link")} hint={t("apps.add.linkHint")}>
+          <Input
+            autoComplete="off"
+            spellCheck={false}
+            dir="ltr"
+            maxLength={2048}
+            disabled={busy}
+            value={link}
+            placeholder="https://github.com/owner/repo"
+            onChange={(event) => {
+              setLink(event.target.value);
+              setFiles([]);
+              setFailed(null);
+            }}
+          />
+        </FormRow>
+      )}
       {link.trim() !== "" && (
-        <Check checked={web} onChange={setWeb} label={t("apps.add.asWeb")} />
+        <CheckLine
+          checked={web}
+          onChange={setWeb}
+          label={t("apps.add.asWeb")}
+        />
       )}
       {!app && (
-        <Check
+        <CheckLine
           checked={isPrivate}
           onChange={setPrivate}
           label={t("apps.private")}

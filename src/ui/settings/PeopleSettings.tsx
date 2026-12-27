@@ -8,84 +8,33 @@ import { List, ListRow, ListRowAction } from "@/components/list";
 import { SecretDialog } from "@/components/secret-dialog";
 import { SectionCard } from "@/components/section-card";
 import { Select } from "@/components/select";
-import { useConfirm } from "@/components/surface/surface-hooks";
 import { Table } from "@/components/table";
 import { useMe } from "@/data/session";
 import { useLoad } from "@/data/use-load";
 import { ask, send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
+import { navigate } from "@/lib/router";
 import { date, dateTime } from "@/lib/time";
+import { fullLink, useAccountActions } from "@/settings/account-actions";
+import { Person } from "@/settings/Person";
 import { attempt } from "@/settings/save";
 import {
   CreatedInvite,
   Invite,
-  OneTimeLink,
   roles,
   User,
   type Role,
 } from "@/types/accounts";
 import { pageOf } from "@/types/api";
 
-/** The whole address, when the server does not know its own. */
-const fullLink = (link: string) =>
-  link.startsWith("/") ? window.location.origin + link : link;
-
 function Accounts({ onLink }: { onLink: (link: string) => void }) {
   const { t } = useTranslation();
   const me = useMe();
-  const confirm = useConfirm();
   const { data, error, reload } = useLoad("/users?limit=200", pageOf(User), [
     "user.changed",
     "user.deleted",
   ]);
-
-  const change = async (run: () => Promise<unknown>, done?: string) => {
-    await attempt(t, run, done);
-    reload();
-  };
-  const patch = (user: User, body: { role?: Role; disabled?: boolean }) =>
-    change(() => ask("PATCH", `/users/${user.id}`, body, User));
-
-  const resetLink = async (user: User) => {
-    await attempt(
-      t,
-      async () => {
-        const { link } = await ask(
-          "POST",
-          `/users/${user.id}/reset-link`,
-          undefined,
-          OneTimeLink,
-        );
-        onLink(fullLink(link));
-      },
-      t("people.linkMade"),
-    );
-  };
-
-  const remove = async (user: User) => {
-    const yes = await confirm({
-      title: t("people.deleteTitle", { name: user.username }),
-      description: t("people.deleteHint"),
-      confirmLabel: t("common.delete"),
-    });
-    if (!yes) return;
-    await change(
-      () => send("DELETE", `/users/${user.id}`),
-      t("people.deleted"),
-    );
-  };
-
-  const signOutEverywhere = async (user: User) => {
-    const yes = await confirm({
-      title: t("people.signOutTitle", { name: user.username }),
-      confirmLabel: t("people.signOut"),
-    });
-    if (!yes) return;
-    await change(
-      () => send("DELETE", `/users/${user.id}/sessions`),
-      t("people.signedOut"),
-    );
-  };
+  const { actions, dialog } = useAccountActions({ onLink, onChange: reload });
 
   return (
     <SectionCard title={t("people.accounts")}>
@@ -96,6 +45,8 @@ function Accounts({ onLink }: { onLink: (link: string) => void }) {
           label={t("people.accounts")}
           rows={data.items}
           rowKey={(user) => user.id}
+          openOnClick
+          onRowOpen={(user) => navigate(`/settings/people/${user.id}`)}
           columns={[
             {
               id: "name",
@@ -116,68 +67,39 @@ function Accounts({ onLink }: { onLink: (link: string) => void }) {
               header: t("people.role"),
               cell: (user) => t(`roles.name.${user.role}`),
               sortValue: (user) => user.role,
+              width: 100,
             },
             {
-              id: "email",
-              header: t("auth.email"),
-              cell: (user) => user.email ?? "",
-              sortValue: (user) => user.email,
+              id: "secondStep",
+              header: t("secondStep.name"),
+              cell: (user) => t(user.secondStep ? "people.on" : "people.off"),
+              sortValue: (user) => Number(user.secondStep),
               dim: true,
+              width: 120,
             },
             {
-              id: "lastSignIn",
-              header: t("people.lastSignIn"),
+              id: "lastSeen",
+              header: t("people.lastSeen"),
               cell: (user) =>
-                user.lastSignInAt
-                  ? dateTime(user.lastSignInAt)
+                user.lastSeenAt
+                  ? dateTime(user.lastSeenAt)
                   : t("people.neverSignedIn"),
-              sortValue: (user) => user.lastSignInAt,
+              sortValue: (user) => user.lastSeenAt,
               dim: true,
+              width: 180,
             },
           ]}
-          rowActions={(user) =>
-            user.id === me.user.id
-              ? []
-              : [
-                  ...roles
-                    .filter((role) => role !== user.role)
-                    .map((role) => ({
-                      id: role,
-                      label: t("people.makeRole", {
-                        role: t(`roles.name.${role}`),
-                      }),
-                      onSelect: () => void patch(user, { role }),
-                    })),
-                  {
-                    id: "reset",
-                    separator: true,
-                    label: t("people.resetLink"),
-                    onSelect: () => void resetLink(user),
-                  },
-                  {
-                    id: "sessions",
-                    label: t("people.signOut"),
-                    onSelect: () => void signOutEverywhere(user),
-                  },
-                  {
-                    id: "disable",
-                    label: user.disabled
-                      ? t("people.enable")
-                      : t("people.disable"),
-                    onSelect: () =>
-                      void patch(user, { disabled: !user.disabled }),
-                  },
-                  {
-                    id: "delete",
-                    label: t("common.delete"),
-                    danger: true,
-                    separator: true,
-                    onSelect: () => void remove(user),
-                  },
-                ]
-          }
+          rowActions={(user) => [
+            {
+              id: "open",
+              label: t("people.open"),
+              onSelect: () => navigate(`/settings/people/${user.id}`),
+            },
+            ...(user.id === me.user.id ? [] : actions(user)),
+          ]}
         />
       )}
+      {dialog}
     </SectionCard>
   );
 }
@@ -284,13 +206,20 @@ function Invites({ onLink }: { onLink: (link: string) => void }) {
   );
 }
 
-export function PeopleSettings() {
+/** Everyone, or one person when the address names one. */
+export function PeopleSettings({ item }: { item: string | null }) {
   const { t } = useTranslation();
   const [link, setLink] = useState<string | null>(null);
   return (
     <>
-      <Invites onLink={setLink} />
-      <Accounts onLink={setLink} />
+      {item === null ? (
+        <>
+          <Invites onLink={setLink} />
+          <Accounts onLink={setLink} />
+        </>
+      ) : (
+        <Person id={item} onLink={setLink} />
+      )}
       <SecretDialog
         title={t("people.linkTitle")}
         hint={t("people.linkHint")}

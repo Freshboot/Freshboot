@@ -10,6 +10,7 @@ import { Input } from "@/components/input";
 import { List, ListRow, ListRowAction } from "@/components/list";
 import { Meter } from "@/components/meter";
 import { live } from "@/data/live";
+import { useMe } from "@/data/session";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { pickFiles } from "@/lib/pick-files";
 import type { Build } from "@/types/apps";
@@ -87,6 +88,7 @@ export function AppField({
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  const { links } = useMe().limits;
   const apps = live.use((state) => state.apps);
   const [asked, setAsked] = useState(false);
   const { build, adding, error, addFiles, addLink, pick } = chosen;
@@ -104,7 +106,8 @@ export function AppField({
   const enter = () => {
     if (!typed) return onEmptyEnter();
     const [first] = matches;
-    if (link) take(link.link);
+    if (link && !links) setAsked(true);
+    else if (link) take(link.link);
     else if (first?.newest) {
       onText("");
       void pick(first.newest.id, first.name);
@@ -158,14 +161,16 @@ export function AppField({
             maxLength={2048}
             className="min-w-0 flex-1"
             value={text}
-            placeholder={t("newTest.placeholder")}
+            placeholder={t(
+              links ? "newTest.placeholder" : "newTest.placeholderNoLinks",
+            )}
             onChange={(event) => {
               setAsked(false);
               onText(event.target.value);
             }}
             onPaste={(event) => {
               const pasted = recognize(event.clipboardData.getData("text"));
-              if (text || !pasted) return;
+              if (text || !pasted || !links) return;
               event.preventDefault();
               take(pasted.link);
             }}
@@ -183,17 +188,19 @@ export function AppField({
           </Button>
         </div>
         <p id="new-test-hint" role="status" className="text-small text-fg-dim">
-          {link
-            ? t(`newTest.is.${link.kind}`, { name: link.name })
-            : typed && !matches.length
-              ? t("newTest.is.unknown")
-              : t("newTest.drop")}
+          {link && !links
+            ? t("newTest.noLinks")
+            : link
+              ? t(`newTest.is.${link.kind}`, { name: link.name })
+              : typed && !matches.length
+                ? t("newTest.is.unknown")
+                : t(links ? "newTest.drop" : "newTest.dropNoLinks")}
         </p>
       </DropZone>
       {(error || (asked && !link && !matches.length)) && (
         <ErrorLine>{error ?? t("newTest.is.unknown")}</ErrorLine>
       )}
-      {link ? (
+      {link && links ? (
         <span>
           <Button onClick={() => take(link.link)}>{t("newTest.add")}</Button>
         </span>

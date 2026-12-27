@@ -15,10 +15,20 @@ it("knows every page by its address", () => {
   expect(routeOf("/apps/a_1")).toEqual({ page: "app", app: "a_1" });
   expect(routeOf("/results")).toEqual({ page: "results" });
   expect(routeOf("/systems")).toEqual({ page: "systems" });
-  expect(routeOf("/settings")).toEqual({ page: "settings", section: null });
+  expect(routeOf("/settings")).toEqual({
+    page: "settings",
+    section: null,
+    item: null,
+  });
   expect(routeOf("/settings/look")).toEqual({
     page: "settings",
     section: "look",
+    item: null,
+  });
+  expect(routeOf("/settings/people/u_1")).toEqual({
+    page: "settings",
+    section: "people",
+    item: "u_1",
   });
 });
 
@@ -28,6 +38,8 @@ it("does not take what is not an id into a request", () => {
     "/tests/t_1/a?b",
     "/apps/..%2f",
     "/apps/a_1/b",
+    "/settings/people/..%2f",
+    "/settings/people/u_1/x",
     "/nothing",
     "/tests/a/b/c",
   ]) {
