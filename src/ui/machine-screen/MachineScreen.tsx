@@ -48,7 +48,11 @@ const BUTTONS: { button: DeviceButton; icon: typeof HomeIcon }[] = [
 
 export interface MachineScreenProps {
   /** Give it the machine's id as key too, so another one starts anew. */
-  machine: Pick<Machine, "id"> & { system: Pick<Machine["system"], "form"> };
+  machine: Pick<Machine, "id"> & {
+    system: Pick<Machine["system"], "form">;
+    /** With it, the screen is there the moment the machine is. */
+    state?: Machine["state"];
+  };
   name: string;
   /** A second line while it connects, like the host. */
   detail?: string;
@@ -75,11 +79,18 @@ export function MachineScreen({
   actions,
 }: MachineScreenProps) {
   const { t } = useTranslation();
+  const isStarting =
+    machine.state !== undefined &&
+    ["queued", "starting"].includes(machine.state.state);
   const { session, state } = useSession({
     machine: machine.id,
     share,
     control,
+    starting: isStarting,
   });
+  useEffect(() => {
+    if (!isStarting) session.ready();
+  }, [session, isStarting]);
   const isPhone = machine.system.form !== "desktop";
   const rootRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);

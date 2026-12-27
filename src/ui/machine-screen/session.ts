@@ -87,6 +87,8 @@ export interface ScreenOptions {
    * like the one of a build. Then `machine` only names it.
    */
   path?: string;
+  /** The machine is still starting, so there is nothing to connect to yet. */
+  starting?: boolean;
 }
 
 const PING_MS = 2000;
@@ -152,6 +154,7 @@ export class ScreenSession {
   private repairedAt = -Infinity;
   private paused = false;
   private visible = true;
+  private starting: boolean;
   private sound: Sound | null = null;
   private volume = 1;
   private bytes = 0;
@@ -161,6 +164,7 @@ export class ScreenSession {
   constructor(options: ScreenOptions) {
     this.options = options;
     this.wantsControl = options.control ?? false;
+    this.starting = options.starting ?? false;
     this.painter = new Painter({
       onDrawn: (sequence) => this.drawn(sequence),
       onHole: () => this.repair(),
@@ -177,7 +181,8 @@ export class ScreenSession {
 
   /** Opens the screen. Call the result to end it. */
   open(): () => void {
-    this.connect();
+    if (this.starting) this.wait({ code: "starting", message: "" }, false);
+    else this.connect();
     this.timer = setInterval(() => this.check(), PING_MS / 4);
     const onVisible = () => this.look();
     const onOnline = () => this.again();
@@ -212,6 +217,17 @@ export class ScreenSession {
     clearTimeout(this.retry);
     this.set({ attempt: 0, retryAt: null });
     void this.reconnect();
+  }
+
+  /** The machine is up, so the screen is there now. */
+  ready() {
+    if (!this.starting) return;
+    this.starting = false;
+    const { phase, reason } = this.state;
+    if (phase !== "lost" || reason?.code !== "starting") return;
+    clearTimeout(this.retry);
+    this.set({ retryAt: null });
+    this.connect();
   }
 
   takeControl() {
