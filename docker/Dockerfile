@@ -59,6 +59,8 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=1s C
 ENTRYPOINT ["freshboot-start"]
 
 FROM server AS image-arm64
+# Node needs it there. Copied, so nothing has to run on the other processor.
+COPY --from=node /usr/lib/aarch64-linux-gnu/libatomic.so.1 /usr/lib/aarch64-linux-gnu/
 ENV FRESHBOOT_MODE=server
 
 FROM server AS image-amd64

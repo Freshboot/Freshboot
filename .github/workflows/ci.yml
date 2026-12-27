@@ -186,6 +186,109 @@ jobs:
           printf %s "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
           docker push "$IMAGE"
 
+  image:
+    name: Image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - *checkout
+      - *node
+      - *go
+      - *install
+
+      # QEMU comes from there, unless docker/qemu changed.
+      - name: Sign in to the registry
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: printf %s "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
+
+      - name: Build for amd64 and arm64
+        run: |
+          scripts/build-image.sh --file image.tar
+          skopeo copy --override-arch amd64 oci-archive:image.tar docker-daemon:freshboot:test
+
+      - name: Look for known holes
+        run: scripts/scan-image.sh image.tar
+
+      - name: Install genisoimage
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends genisoimage
+
+      - name: Use it with a real machine
+        run: scripts/test-image.sh freshboot:test
+
+      - name: Upload it for the next jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: image.tar
+          compression-level: 0
+          retention-days: 1
+
+  image-arm64:
+    name: Image on arm64
+    needs: image
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - &image
+        name: Download image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+
+      # There it is only the server, without machines.
+      - name: Start it
+        run: |
+          skopeo copy oci-archive:image.tar docker-daemon:freshboot:test
+          docker run --detach --name freshboot freshboot:test
+          for _ in {1..30}; do
+            docker exec freshboot freshboot-start health && exit
+            sleep 1
+          done
+          docker logs freshboot
+          exit 1
+
+  # Only what passed every test on main, and never as latest: that is for
+  # releases.
+  dev-image:
+    name: Push dev image
+    needs:
+      [
+        lint,
+        types,
+        unit,
+        go,
+        machines,
+        image,
+        helper-linux,
+        helper-windows,
+        e2e,
+        workflow-lint,
+        supply-chain,
+      ]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - *image
+
+      - name: Push
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+          SHA: ${{ github.sha }}
+        run: |
+          printf %s "$GHCR_TOKEN" | skopeo login ghcr.io --username "$GHCR_USER" --password-stdin
+          for tag in "dev-$SHA" dev; do
+            skopeo copy --all --retry-times 3 oci-archive:image.tar "docker://ghcr.io/freshboot/freshboot:$tag"
+          done
+
   helper-linux:
     name: Helper on Linux
     runs-on: ubuntu-24.04
