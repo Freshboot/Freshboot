@@ -12,8 +12,7 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" /v EnableFi
 reg add %policies%\Windows\CloudContent /v DisableWindowsConsumerFeatures /t REG_DWORD /d 1 /f
 reg add %policies%\Windows\CloudContent /v DisableSoftLanding /t REG_DWORD /d 1 /f
 
-rem No updates and no new drivers while a machine runs. Somebody can still look
-rem for updates in the settings, and the Store works.
+rem No updates and no new drivers while a machine runs. The Store works.
 reg add %policies%\Windows\WindowsUpdate /v ExcludeWUDriversInQualityUpdate /t REG_DWORD /d 1 /f
 reg add %policies%\Windows\WindowsUpdate\AU /v NoAutoUpdate /t REG_DWORD /d 1 /f
 reg add %policies%\WindowsStore /v AutoDownload /t REG_DWORD /d 2 /f

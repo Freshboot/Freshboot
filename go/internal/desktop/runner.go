@@ -29,7 +29,7 @@ import (
 
 const (
 	// bootTime is how long a system may take to start and sign in before it is
-	// saved, and updateTime how long it may take after that to get quiet.
+	// saved, and updateTime how long the update of the helper may take.
 	bootTime   = 10 * time.Minute
 	updateTime = 5 * time.Minute
 	// A system is quiet when it used less than quietShare of one processor and
@@ -250,12 +250,25 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 	return ended(r.quiet(ctx, image, v))
 }
 
-// signedIn waits until somebody is.
-func signedIn(ctx context.Context, link *helper.Link) (helper.Facts, error) {
+// asked is the part of the link that signedIn needs.
+type asked interface {
+	Connect(ctx context.Context) (helper.Facts, error)
+	Facts(ctx context.Context) (helper.Facts, error)
+}
+
+// signedIn waits until somebody is. The helper can answer and go away again,
+// since Windows restarts more than once for some updates.
+func signedIn(ctx context.Context, link asked) (helper.Facts, error) {
 	facts, err := link.Connect(ctx)
-	for err == nil && !facts.Session {
-		if err = pause(ctx, 200*time.Millisecond); err == nil {
+	for (err == nil && !facts.Session) || (err != nil && protocol.AsError(err).Code == protocol.CodeTimedOut) {
+		if err := pause(ctx, 200*time.Millisecond); err != nil {
+			return facts, fmt.Errorf("nobody was signed in: %w", err)
+		}
+		if err == nil {
 			facts, err = link.Facts(ctx)
+		}
+		if err != nil {
+			facts, err = link.Connect(ctx)
 		}
 	}
 	if err != nil {

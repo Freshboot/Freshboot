@@ -34,6 +34,23 @@ function Stop-Background {
     Get-Content "$PSScriptRoot\background.log"
 }
 
+# Update-Edge gets the Edge of today, also for apps that use it as a part. It does
+# not do that by itself later. The program that is asked ends at once and others
+# do the work.
+function Update-Edge {
+    $folder = "${env:ProgramFiles(x86)}\Microsoft\EdgeUpdate"
+    & "$folder\MicrosoftEdgeUpdate.exe" /ua /installsource scheduler
+    $end = (Get-Date).AddMinutes(15)
+    $idle = 0
+    while ($idle -lt 5 -and (Get-Date) -lt $end) {
+        Start-Sleep 2
+        if (Get-Process | Where-Object { $_.Path -like "$folder\*" }) { $idle = 0 } else { $idle++ }
+    }
+    Remove-Item "$folder\Download\*", "$folder\Install\*" -Recurse -Force -ErrorAction SilentlyContinue
+    $edge = Get-Item "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
+    Write-Output "Edge has version $($edge.VersionInfo.ProductVersion)"
+}
+
 # Show-Version says what was installed, and until when an evaluation works.
 function Show-Version {
     $about = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'

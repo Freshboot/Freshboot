@@ -50,10 +50,10 @@ Set-Value 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' 'VerifiedAndReputab
 
 # Nothing comes up by itself.
 Set-Value "$policies\Dsh" 'AllowNewsAndInterests' 0
+Set-Value "$policies\Windows\Windows Search" 'EnableDynamicContentInWSB' 0
 Set-Value "$policies\Edge" 'HideFirstRunExperience' 1
 Set-Value "$policies\Edge" 'StartupBoostEnabled' 0
 Set-Value "$policies\Edge" 'BackgroundModeEnabled' 0
-Set-Value "$policies\EdgeUpdate" 'UpdateDefault' 0
 Set-Value "$policies\Windows\CurrentVersion\PushNotifications" 'NoCloudApplicationNotification' 1
 Set-Value "$mine\UserProfileEngagement" 'ScoobeSystemSettingEnabled' 0
 Set-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive' 'DisableFileSyncNGSC' 1
@@ -62,14 +62,17 @@ Set-Value 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OneDrive' 'DisableFileSyncN
 Set-Value 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Schedule\Maintenance' 'MaintenanceDisabled' 1
 Set-MpPreference -ScanScheduleDay Never -RemediationScheduleDay Never -SignatureScheduleDay Never -SignatureUpdateInterval 0 `
     -CheckForSignaturesBeforeRunningScan $false -DisableCatchupQuickScan $true -DisableCatchupFullScan $true
-Stop-Background
 Disable-ComputerRestore -Drive 'C:\'
-foreach ($service in 'edgeupdate', 'edgeupdatem') { Set-Service $service -StartupType Manual -ErrorAction SilentlyContinue }
+Stop-Background
 
-Say 10 'Updating Defender'
+Say 5 'Updating Edge'
+Update-Edge
+foreach ($service in 'edgeupdate', 'edgeupdatem') { Set-Service $service -StartupType Manual }
+
+Say 40 'Updating Defender'
 try { Update-MpSignature } catch { Write-Output "Defender has no new list: $_" }
 
-Say 30 'Compiling .NET'
+Say 50 'Compiling .NET'
 foreach ($folder in 'Framework64', 'Framework') {
     & "$env:windir\Microsoft.NET\$folder\v4.0.30319\ngen.exe" executeQueuedItems /nologo /silent | Out-Null
 }

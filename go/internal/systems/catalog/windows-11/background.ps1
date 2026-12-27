@@ -25,9 +25,11 @@ $left = foreach ($task in Get-ScheduledTask) {
 }
 Set-Content $log $left
 
-# Looks for updates only when somebody asks for it in the settings.
-Set-Service UsoSvc -StartupType Manual
-Stop-Service UsoSvc -Force -ErrorAction SilentlyContinue
-# Reads programs from the disk that somebody might use later today.
-Set-Service SysMain -StartupType Disabled
-Stop-Service SysMain -Force -ErrorAction SilentlyContinue
+# UsoSvc looks for updates of Windows, the Store and Edge, and turns its tasks on
+# again. Everybody can still install from the Store without it. InventorySvc sends
+# lists of programs to Microsoft, and SysMain reads programs from the disk that
+# somebody might use later today.
+foreach ($service in 'UsoSvc', 'InventorySvc', 'SysMain') {
+    Set-Service $service -StartupType Disabled
+    Stop-Service $service -Force -ErrorAction SilentlyContinue
+}

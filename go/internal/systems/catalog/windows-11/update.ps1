@@ -21,6 +21,8 @@ if ($updates.Count -gt 0) {
     $result = $installer.Install().ResultCode
     if ($result -notin 2, 3) { throw "The updates could not be installed ($result)" }
 }
+Say 85 'Updating Edge'
+Update-Edge
 Say 90 'Updating Defender'
 try { Update-MpSignature } catch { Write-Output "Defender has no new list: $_" }
 Stop-Background
