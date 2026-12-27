@@ -6,7 +6,9 @@ function legacyCopy(text: string): boolean {
   area.style.position = "fixed";
   area.style.opacity = "0";
   const focused = document.activeElement as HTMLElement | null;
-  document.body.appendChild(area);
+  // A dialog takes the focus back from anything outside of it.
+  const near = focused?.closest("[role=dialog]") ?? document.body;
+  near.appendChild(area);
   area.select();
   try {
     return document.execCommand("copy");
