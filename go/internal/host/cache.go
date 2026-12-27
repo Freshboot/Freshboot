@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -214,6 +215,10 @@ func (c *Cache) fetch(ctx context.Context, file protocol.FileRef, out *os.File, 
 	}
 	response, err := c.client.Do(request)
 	if err != nil {
+		// Its text has the address, and the path in it is a secret.
+		if whole, ok := errors.AsType[*url.Error](err); ok {
+			err = whole.Err
+		}
 		return true, err
 	}
 	defer func() { _ = response.Body.Close() }()

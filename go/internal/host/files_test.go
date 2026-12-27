@@ -144,6 +144,15 @@ func TestCacheRefusesWrongFiles(t *testing.T) {
 	}
 }
 
+func TestCacheKeepsThePathSecret(t *testing.T) {
+	server, cache := newFileServer(t, nil)
+	server.Close()
+	_, err := get(t, cache, fileRef("a", random(10)))
+	if err == nil || strings.Contains(err.Error(), protocol.FilesPath) {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestCacheStopsWithTheMachine(t *testing.T) {
 	_, cache := newFileServer(t, nil)
 	ctx, cancel := context.WithCancel(t.Context())

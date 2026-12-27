@@ -96,7 +96,7 @@ func New(source Source, options Options) (*Session, error) {
 	}
 	program, err := exec.LookPath(options.FFmpeg)
 	if err != nil {
-		options.Log.Warn("There is no ffmpeg, so no video and no recordings", "error", err)
+		options.Log.Debug("There is no ffmpeg, so no video and no recordings", "error", err)
 	}
 	s := &Session{
 		source: source, ffmpeg: program, log: options.Log,

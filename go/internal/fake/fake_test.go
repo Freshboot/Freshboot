@@ -186,8 +186,14 @@ func TestScreenshot(t *testing.T) {
 	data := t.TempDir()
 	h, _ := start(t, data)
 	open(t, h, "debian-13")
-	time.Sleep(openTime + 200*time.Millisecond)
 	taken, err := h.Screenshot(t.Context(), protocol.MachineParams{Machine: "m"})
+	for range 100 {
+		if code(err) != protocol.CodeNotReady {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+		taken, err = h.Screenshot(t.Context(), protocol.MachineParams{Machine: "m"})
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
