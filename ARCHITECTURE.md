@@ -303,7 +303,7 @@ Version 1. The types are in `src/types/host-protocol.ts` and `go/internal/protoc
 
 ### Connecting
 
-The host opens a WebSocket to `/host/v1/control` with `Authorization: Bearer <host token>`. Each message is one JSON object in one text message, at most 4 MiB:
+The host opens a WebSocket to `/host/v1/control` with `Authorization: Bearer <token>`, see [Joining](#joining). Each message is one JSON object in one text message, at most 4 MiB:
 
 ```json
 { "type": "request", "id": "s_1", "method": "machine.close", "params": { "machine": "m_7K2QX4" } }
@@ -318,12 +318,29 @@ The host opens a WebSocket to `/host/v1/control` with `Authorization: Bearer <ho
 
 Both sides ping every 15 seconds and drop a connection that does not answer. A host dials again after half a second, then slower up to 30 seconds. A second connection of the same host replaces the first.
 
+### Joining
+
+An extra host has a key of its own. Nothing the server stores can act as a host.
+
+1. An admin makes a join (`POST /api/v1/host-joins`). The answer has the command with a code that works once, for an hour. The database has its hash.
+2. The host makes an Ed25519 key and sends the public half with the code to `/host/v1/join`. The key and the address of the server stay in `/data/keys/host.json`, readable by root only. The same key may use the same code again, for when the answer got lost.
+3. For each session the host asks `/host/v1/challenge` for a challenge and signs `freshboot host v1`, its id and the challenge, with a line for each. `/host/v1/session` gives a token for one hour, which is only in the memory of both.
+
+The audit log and the list of hosts have the address a code was used from, also when a used or old code was tried. Removing a host ends its sessions and its connection at once. A host the server does not take waits until somebody gives it a new code, and does not ask again.
+
+The certificate of the server is checked like in a browser. When the server sees at its own address that nobody trusts its certificate, the command has its SHA-256, and the host takes that certificate and no other. Plain HTTP needs `FRESHBOOT_ALLOW_HTTP=true`. Hosts follow no redirects, so a token never goes anywhere else.
+
+The host in the main container does not join. It reads `/data/keys/host-token`, which only counts for that host.
+
+A host is hostile input like a machine is. It can only tell about its own machines, and only gets files and streams that were made for it.
+
 ### Growing without breaking
 
 - Unknown fields, events and stream types are ignored.
 - An unknown method is answered with `unknown_method`.
 - New things are optional fields, new methods or new events. The version only goes up when an old side would do something wrong.
 - What a host can do beyond the basics is in `capabilities` of the hello.
+- The hello also has `oldest`, the lowest version the host still speaks. When the two sides have no version in common, the host still connects and is shown, but gets no machines. `update` of a host says which side is too old, with the command for it.
 
 ### Requests that outlive a connection
 
@@ -352,7 +369,7 @@ A wipe is a close and an open with the same id. `run` counts from 1 and goes up 
 
 ### Files
 
-- To a machine: the request has a `FileRef` with name, size, SHA-256 and a path below `/host/v1/files/`. The host gets it with a plain `GET` and its host token. The path only works for this file. The host checks size and hash before using it, and keeps up to 10 GB in `/data/cache`, so a build is only downloaded once. A broken download goes on where it stopped.
+- To a machine: the request has a `FileRef` with name, size, SHA-256 and a path below `/host/v1/files/`. The host gets it with a plain `GET` and its token. The path only works for this file. The host checks size and hash before using it, and keeps up to 10 GB in `/data/cache`, so a build is only downloaded once. A broken download goes on where it stopped.
 - From a machine: screenshots, recordings, logs and lists of changes are artifacts. The host keeps an artifact until the server fetched it over a stream, checked its hash and sent `artifact.delete`. Proof is not lost when a connection breaks or a machine closes.
 - The host also takes some by itself. A screenshot a second after an app opened (or no window was seen), one when something failed and one right before closing, each with that `moment`. The log of a machine right before closing, with 5 seconds to read it at most. A log starts when its machine did, so what the system wrote while it was built is not in it.
 - A recording is announced with `recording.started`. A stream of its artifact gives what is there so far, so the server can bring it over while the machine runs. `artifact.ready` or `artifact.dropped` ends it, and `artifact.list` names the ones still being made.
@@ -397,7 +414,7 @@ A host that is gone is not a state of a machine. The server shows its machines a
 
 ### Which host
 
-`Queue` looks at all waiting machines each time something ends, a host comes back or a limit changes, those of people first and the oldest first, then those of tests a follow opened. A host fits when it has the system ready, is turned on, and has room: 90% of its memory is for machines, and an admin can set the most machines. The host with the fewest machines wins. When a machine waits for a host, no younger one gets that host first. A machine that waits has its place and the reason.
+`Queue` looks at all waiting machines each time something ends, a host comes back or a limit changes, those of people first and the oldest first, then those of tests a follow opened. A host fits when it has the system ready, is turned on, and has room: 90% of its memory is for machines, and an admin can set the most machines. The host with the fewest machines wins. A test can name its host (`host`), and then it only waits for that one. When a machine waits for a host, no younger one gets that host first. A machine that waits has its place and the reason.
 
 The limits are settings: machines for each person and in total, the longest time, and the time without use after which a machine closes. Input and actions count as use, looking does not. The host closes machines by itself when the time is up, so that works without the server too.
 
@@ -409,7 +426,9 @@ The machines of a lost host are shown as lost, with the state that was known las
 - A machine it does not have any more is closed, with the failure `missing`.
 - A machine the server does not know, or that should have been closed, is closed on the host.
 
-The same happens after a restart of the server. A host that is turned off keeps its machines but gets no new ones. It can only be removed when it has no open machines or is lost.
+The same happens after a restart of the server. A host that is turned off keeps its machines but gets no new ones. It can only be removed when it has no open machines or is lost, or with `close=true`, which closes them first. A host that was removed while it was lost closes its machines after its 10 minutes.
+
+Built systems are not copied between hosts. A saved state only works on the processor it was made on, so each host builds its own, and a build can be started on all of them at once.
 
 ### Actions
 
@@ -510,7 +529,7 @@ A provider knows one kind of server: it reads a link, lists releases, lists the 
 
 ## Streams
 
-Big data does not go over the control socket. The server sends `stream.open` with a random token. The host dials `/host/v1/stream/<token>` with its host token within 15 seconds. The stream token works once and only for that host.
+Big data does not go over the control socket. The server sends `stream.open` with a random token. The host dials `/host/v1/stream/<token>` with its own token within 15 seconds. The stream token works once and only for that host.
 
 ### Terminal, file and artifact
 
@@ -721,7 +740,8 @@ Every change by a person is an entry: `audit.write(context, …)` with an action
 - `lib/router.ts`: a few lines of our own instead of a router library. Every place has an address, like `/tests/:id/:machine` or `/settings/:section`, so reload and back work. There are no tabs inside the app.
 - `data/`: `session.ts` knows who is signed in. `live.ts` holds the one event stream of the app, with open tests, systems, hosts and jobs. A page loads the rest with `useLoad`, which loads again on an event or `reset`.
 - `find/`: the Find box. What it can find comes from sources added with `registerFindSource`.
-- `first-run/`: the page after the first account. It shows what the built in host found about the server and builds the first system.
+- `first-run/`: the page after the first account. It shows what the host found about its server and builds the first system. Without a host it leads to adding one.
+- `hosts/`: the hosts on the Systems page, and the page that adds one.
 - `systems/`: the page of one system, where a build is watched with its steps, screen and log, and the dialogs to build one.
 - `new-test/`: the page that opens tests. `recognize.ts` says what a typed text looks like while somebody types, the server has the last word. A click on Open waits for the file when it is still on its way.
 - `machines/`: the wall and the view of one machine. `wall-layout.ts` finds the largest picture height where all cards fit, `details.ts` remembers which tab of the side list is open, `use-timeline.ts` loads what happened and keeps it current. Closed machines get a small card below the others. Only machines on the page have a screen connection.
@@ -768,7 +788,7 @@ Names of folders and files are made from our own ids. A name from a person or a 
 
 `docker/Dockerfile` makes the one image, `docker-bake.hcl` puts our QEMU and ffmpeg into it, and `scripts/build-image.sh` builds it. Machines need amd64. The arm64 image only has the server. `compose.yaml` is what people use.
 
-`freshboot-start` is the first program. `FRESHBOOT_MODE` says what it runs: `all`, `server` for the web app alone, or `host` for one more host, which needs `FRESHBOOT_SERVER` and its token, as `FRESHBOOT_HOST_TOKEN` or in the file `/data/keys/host-token`. A token from the variable is written to that file, readable by root only, and taken out of the environment of everything that starts.
+`freshboot-start` is the first program. `FRESHBOOT_MODE` says what it runs: `all`, `server` for the web app alone, or `host` for one more host, which joins with `FRESHBOOT_SERVER` and `FRESHBOOT_JOIN_CODE`. After that it knows its server, so a newer image only needs the mode and the same volume.
 
 - The host starts when the server answers. A part that crashes starts again after 1 to 30 seconds and the other one stays, so machines live on when the server crashes.
 - When a part never worked, the container ends with the reason. That is so for a data folder that can't be written, or a database from a newer Freshboot.
@@ -798,25 +818,28 @@ Rootless Docker and rootless Podman work too. There the person who runs the cont
 
 ## Settings of the programs
 
-| Variable                      | Default                  | For                                                      |
-| ----------------------------- | ------------------------ | -------------------------------------------------------- |
-| `FRESHBOOT_MODE`              | `all`                    | What the container runs: `all`, `server` or `host`       |
-| `FRESHBOOT_PORT`              | `8400`                   | Port of the server                                       |
-| `FRESHBOOT_BIND`              | `0.0.0.0`                | Address the server listens on                            |
-| `FRESHBOOT_DATA`              | `/data`                  | The folder above                                         |
-| `FRESHBOOT_TRUST_PROXY`       | none                     | Addresses and ranges of proxies, with commas between     |
-| `FRESHBOOT_DEV`               | off                      | Development only: everyone is an admin                   |
-| `FRESHBOOT_GITHUB_API`        | `https://api.github.com` | Where GitHub releases are read. Another one is for tests |
-| `FRESHBOOT_SERVER`            | `http://127.0.0.1:8400`  | Where the host finds the server                          |
-| `FRESHBOOT_HOST_TOKEN`        | none                     | Token of a host container, `FRESHBOOT_MODE=host` only    |
-| `FRESHBOOT_HOST_TOKEN_FILE`   | `/data/keys/host-token`  | File with the token of the host                          |
-| `FRESHBOOT_FFMPEG`            | `ffmpeg`                 | The ffmpeg for video, recordings and clips               |
-| `FRESHBOOT_VIDEO_ENCODER`     | `software`               | Or `vaapi` or `nvenc`                                    |
-| `FRESHBOOT_QEMU`              | `/opt/qemu`              | Folder of our QEMU                                       |
-| `FRESHBOOT_HELPERS`           | beside the host program  | Folder with the helpers for inside machines              |
-| `FRESHBOOT_MEMORY_MB`         | what is free             | The most memory for all machines                         |
-| `FRESHBOOT_SPARES`            | one for each Android     | Unused machines to keep open: `android-17-phone=2`       |
-| `FRESHBOOT_SERVER_LOST_AFTER` | `10m`                    | How long machines stay open without a server             |
+| Variable                       | Default                                       | For                                                       |
+| ------------------------------ | --------------------------------------------- | --------------------------------------------------------- |
+| `FRESHBOOT_MODE`               | `all`                                         | What the container runs: `all`, `server` or `host`        |
+| `FRESHBOOT_PORT`               | `8400`                                        | Port of the server                                        |
+| `FRESHBOOT_BIND`               | `0.0.0.0`                                     | Address the server listens on                             |
+| `FRESHBOOT_DATA`               | `/data`                                       | The folder above                                          |
+| `FRESHBOOT_TRUST_PROXY`        | none                                          | Addresses and ranges of proxies, with commas between      |
+| `FRESHBOOT_DEV`                | off                                           | Development only: everyone is an admin                    |
+| `FRESHBOOT_IMAGE`              | `ghcr.io/freshboot/freshboot` of this version | Image in the commands for hosts                           |
+| `FRESHBOOT_GITHUB_API`         | `https://api.github.com`                      | Where GitHub releases are read. Another one is for tests  |
+| `FRESHBOOT_SERVER`             | `http://127.0.0.1:8400`                       | Where the host finds the server                           |
+| `FRESHBOOT_JOIN_CODE`          | none                                          | Lets an extra host in, once                               |
+| `FRESHBOOT_SERVER_FINGERPRINT` | none                                          | SHA-256 of a certificate of the server nobody else trusts |
+| `FRESHBOOT_ALLOW_HTTP`         | off                                           | `true` lets an extra host use a plain HTTP address        |
+| `FRESHBOOT_HOST_TOKEN_FILE`    | `/data/keys/host-token`                       | File with the token of the host beside the server         |
+| `FRESHBOOT_FFMPEG`             | `ffmpeg`                                      | The ffmpeg for video, recordings and clips                |
+| `FRESHBOOT_VIDEO_ENCODER`      | `software`                                    | Or `vaapi` or `nvenc`                                     |
+| `FRESHBOOT_QEMU`               | `/opt/qemu`                                   | Folder of our QEMU                                        |
+| `FRESHBOOT_HELPERS`            | beside the host program                       | Folder with the helpers for inside machines               |
+| `FRESHBOOT_MEMORY_MB`          | what is free                                  | The most memory for all machines                          |
+| `FRESHBOOT_SPARES`             | one for each Android                          | Unused machines to keep open: `android-17-phone=2`        |
+| `FRESHBOOT_SERVER_LOST_AFTER`  | `10m`                                         | How long machines stay open without a server              |
 
 `freshboot-host systems build debian-13` builds a system without a server, and `systems list` shows what is there. Only one host program can use a data folder at a time.
 

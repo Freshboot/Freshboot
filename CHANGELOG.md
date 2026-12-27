@@ -26,7 +26,6 @@
 - Systems page with state, hosts, disk use, build date, support end and open machines, where admins build, update and delete
 - Licenses are asked for once and kept with who accepted them
 - Notices when a system is built or failed to build, and when its maker stopped updating it
-- A host container takes its token from `FRESHBOOT_HOST_TOKEN`
 - Update the packages of a system, by hand or every month
 - `freshboot-host systems build` builds a system from the command line
 - `freshboot-host check` says in plain words if a server can run machines
@@ -47,7 +46,13 @@
 - Several people can watch one machine, one of them is in control and others can take over
 - Limits for machines per person and in total, how long they run and when unused ones close
 - Private tests that only their owner and admins see
-- More than one host, each can be turned off or removed
+- Add more servers that run machines with one pasted command. They call the server, so nothing has to be opened on them
+- A join code works once and for an hour, and each host signs in with a key of its own. Removing a host cuts it off at once
+- Hosts check the certificate of the server, and pin it when it is self signed. Plain HTTP only works when you allow it
+- See the version, processor, memory, disk and machines of each host, rename it, limit it, turn it off or remove it
+- A machine opens on the host that has room and the fewest machines, or on one you pick
+- A host with another version still connects and says how to update it
+- Run the server without machines of its own (`FRESHBOOT_MODE=server`), and let other hosts run them
 - Dark and light themes that follow the system
 - New test page: drop a file, paste a link or pick an app, choose systems and open them. The last choice is remembered, so it is two clicks
 - Every machine of a test side by side and live, with its state, how long it takes and why it failed
@@ -73,7 +78,7 @@
 - Links to private addresses are refused unless an admin allows them
 - One Docker image with everything, started with one command and only `/dev/kvm`, never `--privileged`
 - Without KVM the web app still starts and says what is missing and how to turn it on
-- `FRESHBOOT_MODE` runs only the server or only a host, and the image for arm64 has the server
+- The image for arm64 has the server
 - Works behind Caddy, nginx and Tailscale serve, and with rootless Docker and Podman
 - Machines never reach the address you open Freshboot with, also when it runs in a container
 - A data folder from a newer version is refused with a clear message, and nothing in it is changed

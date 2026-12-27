@@ -17,7 +17,7 @@ services:
     # Machines close and recordings are saved before the end.
     stop_grace_period: 15s
     environment:
-      # all, server (only the web app) or host (only machines).
+      # all, or server for only the web app. Then add a host on the Systems page.
       FRESHBOOT_MODE: all
       # Behind a reverse proxy: the address it connects from. A proxy on this
       # computer comes from the gateway of the Docker network. Never put in a
