@@ -27,7 +27,7 @@
     { "name": "names on the internet", "as": "user", "run": "getent ahosts fedoraproject.org" },
     { "name": "admin rights with the password", "as": "user", "run": "echo freshboot | sudo -S -k -p '' true" },
     { "name": "SELinux enforcing", "as": "user", "run": "[ \"$(getenforce)\" = Enforcing ]" },
-    { "name": "an open wallet", "as": "user", "run": "busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service Unlock ao 1 /org/freedesktop/secrets/aliases/default | grep -x 'aoo 1 \"/org/freedesktop/secrets/aliases/default\" \"/\"'" },
+    { "name": "a wallet that opens without asking", "as": "user", "run": "echo check | timeout 30 secret-tool store --label=check freshboot check && [ \"$(timeout 30 secret-tool lookup freshboot check)\" = check ] && timeout 30 secret-tool clear freshboot check" },
     { "name": "a sound card", "as": "user", "run": "pw-cli list-objects Node | grep alsa_output" },
     { "name": "a screen that stays on", "as": "user", "run": "[ \"$(kreadconfig6 --file kscreenlockerrc --group Daemon --key Autolock)\" = false ]" },
     { "name": "Fedora's Flatpak remote", "as": "user", "run": "flatpak remotes --columns=name | grep -x fedora" },

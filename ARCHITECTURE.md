@@ -92,6 +92,8 @@ The first two are the same for every system, the others come from the `Maker`. `
 
 The account of Linux systems is `user` with the password `freshboot`. It is signed in by itself. Its keyring has no password, or the first app that keeps a secret would ask for one.
 
+Fedora is the KDE Plasma edition, made from the cloud image with the package group of that edition. For a new version, compare its packages with the edition's own disk: a few apps of the group are not on that disk. SELinux stays enforcing. Its keyring is KWallet, which can only make a new wallet with a window, so `wallet.py` does what the sign in module of KWallet does (`ksecretd --pam-login`) with an empty password. KWallet opens such a wallet without asking, on first use. The check that stores a secret fails when a new KDE does this differently.
+
 ### The clean list
 
 `clean.gz` in the folder of a system has everything a new machine has: files, packages, services, what starts by itself, accounts and settings. It is made in the test copy, so it has what every copy has. `Link.Inventory` makes the same list of any machine, and both are in the same order, so they can be compared side by side. The format is in the package `inventory`. A file has its size and time, and a hash only when it is smaller than 64 kB and in a folder where people and programs keep settings.

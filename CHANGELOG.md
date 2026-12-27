@@ -18,7 +18,7 @@
 - Machines that don't fit wait in line with the reason, and start on their own when there is room
 - Machines stay open for 10 minutes when the server is away, for example during an update
 - Time limits and idle limits for machines, with a warning before they close
-- Debian 13 with Xfce and Ubuntu 26.04 with GNOME, built from the official images without a question. They are like a fresh install, already signed in and without popups
+- Debian 13 with Xfce, Ubuntu 26.04 with GNOME and Fedora 45 with KDE Plasma, built from the official images without a question. They are like a fresh install, already signed in and without popups
 - Watch a system while it is built, read its log, cancel it. One that works stays until the new one is done
 - Update the packages of a system, by hand or every month
 - `freshboot-host systems build` builds a system from the command line

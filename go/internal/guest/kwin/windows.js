@@ -10,7 +10,10 @@ const windows = workspace
         window.dialog ||
         window.utility ||
         window.splash) &&
-      window.resourceClass != "plasmashell",
+      // The desktop itself, and the bridge for sharing the screen with X11
+      // programs, which has a window that nobody sees.
+      window.resourceClass != "plasmashell" &&
+      window.resourceClass != "xwaylandvideobridge",
   )
   .map((window) => ({
     id: String(window.internalId),
