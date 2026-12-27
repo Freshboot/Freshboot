@@ -43,9 +43,13 @@ func (s *Service) update(c *call) (any, error) {
 		return nil, err
 	}
 	// One that can't even say its version would cut the machine off for good.
-	ctx, cancel := context.WithTimeout(c.ctx, 20*time.Second)
+	// Windows that just started looks at a new program for a long time.
+	ctx, cancel := context.WithTimeout(c.ctx, 2*time.Minute)
 	defer cancel()
 	if err := exec.CommandContext(ctx, next, "version").Run(); err != nil {
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
 		return nil, protocol.Errorf(protocol.CodeBadRequest, "The new helper does not start: %v", err)
 	}
 	if runtime.GOOS == "windows" {
