@@ -1,0 +1,16 @@
+[Unit]
+Description=Freshboot helper
+Documentation=https://docs.freshboot.site
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=@PROGRAM@ service@ARGUMENTS@
+Restart=always
+RestartSec=100ms
+# Programs started by a command go on when the helper is replaced.
+KillMode=process
+RuntimeDirectory=freshboot-helper
+RuntimeDirectoryMode=0755
+
+[Install]
+WantedBy=multi-user.target

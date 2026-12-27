@@ -2,7 +2,7 @@
 
 How Freshboot is built and the rules its parts agree on. When code and this file disagree, one of them is a bug. Change both in the same commit.
 
-Freshboot is in early development. The server, the protocol and a fake host work. `vm`, `netwall` and `screen` are done too. The other packages that run real machines only have their interfaces so far.
+Freshboot is in early development. The server, the protocol and a fake host work. `vm`, `netwall`, `screen` and `helper` are done too. The other packages that run real machines only have their interfaces so far.
 
 ## The parts
 
@@ -45,6 +45,7 @@ browser  -- /api/v1, /ws/v1 -->  server  <-- /host/v1 --  freshboot-host  -- ser
 | `netwall`  | The network of every machine and its rules                                               |
 | `screen`   | Picture, sound and input, for viewers and recordings                                     |
 | `helper`   | Talks to the helper inside a machine                                                     |
+| `guest`    | The helper itself: what runs inside a machine                                            |
 | `systems`  | The list of systems and how to build them                                                |
 | `fake`     | Made up systems and machines for development and CI. The only place that makes up things |
 
@@ -309,6 +310,73 @@ Only binary messages. The first byte is the type, numbers are big endian, and th
 The server sits between browser and host and drops every message from a browser that `mayPass` does not allow: `0x20` is for every viewer, `0x10` to `0x12` only for the person in control. Everything else is dropped. A host never has to know who is watching.
 
 Everything from a machine is hostile. Readers check every length, and a broken message ends the stream of that viewer only.
+
+## Helper
+
+`freshboot-helper` runs inside Windows and Linux machines. Android has none. `go/internal/helper` is the side of the host and has the messages, `go/internal/guest` is the program. Neither side trusts the other: every size and time is limited, and a path from a machine is never used on the host.
+
+The helper has no network port. It only reads and writes the virtio serial port `site.freshboot.helper`, which is `/dev/virtio-ports/site.freshboot.helper` on Linux and `\\.\Global\site.freshboot.helper` on Windows.
+
+### Two parts
+
+| Part    | Runs as                                                | Does                                                                         |
+| ------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| Service | root or SYSTEM, starts with the system                 | The serial port, identity, reading files, processes, logs, commands as admin |
+| Session | the signed in person, in the desktop, with its display | New files, opening apps, windows, clipboard, screen size, commands as user   |
+
+- Linux: the parts talk over `/run/freshboot-helper/session.sock`. The service only lets in its own program run by a normal user. An autostart entry gives the variables of the desktop to systemd and starts the user unit.
+- Windows: the service starts the session part itself with the token of the person at the screen. They talk over a named pipe with a random name that only SYSTEM and this person can open. A command as admin runs in a second one with the full token of the person, or as SYSTEM when the person is no administrator.
+- `Facts.Session` is false until somebody is signed in. Requests for the session part then fail with `not_ready`.
+
+### The link
+
+A serial port has no beginning and no end, and a saved machine can stop in the middle of a message. So the bytes carry marks. `F7` starts one, and an `F7` in the data is sent as `F7 01`.
+
+1. The host sends `F7 02` and 32 hex digits, a new id each time, every 50 ms.
+2. The helper drops everything from before: commands are stopped, half written files are deleted. It answers `F7 03` with the same id.
+3. The host throws away whatever comes before this answer.
+
+On top of that is yamux with one stream for each request, so a big copy never holds up a small question. The helper can't open streams. A message is a kind byte, a length as u32 big endian and at most 4 MiB. A request is JSON with `method`, `timeoutMs` and `params`. When the host closes a stream, the helper stops that request.
+
+### What it says and how it knows
+
+| Question                      | Linux                                          | Windows                                                                         |
+| ----------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------- |
+| How a process ended           | News from the kernel about every start and end | Open handles. New children are looked for every 100 ms, a shorter one is missed |
+| Crash                         | Ended by a signal like SIGSEGV or SIGABRT      | An exit code that is an error of Windows, like `0xC0000005`                     |
+| Logs                          | The journal and core dumps                     | Event logs and Windows Error Reporting                                          |
+| Commands that ran out of time | The process group is killed with all children  | The job is ended with everything in it                                          |
+
+A command that ends normally may leave programs running, like an installer that opens the app. They stay.
+
+Windows on the screen, looked at every 100 ms while somebody waits:
+
+| Desktop                 | Windows                                                         | Clipboard | Screen size         |
+| ----------------------- | --------------------------------------------------------------- | --------- | ------------------- |
+| Windows                 | EnumWindows                                                     | yes       | yes                 |
+| Any desktop on X11      | EWMH, needs a window manager                                    | yes       | yes                 |
+| GNOME on Wayland        | Our small extension `helper@freshboot.site`, GNOME 48 and newer | same      | follows the display |
+| KDE Plasma 6 on Wayland | A KWin script                                                   | Klipper   | follows the display |
+| Other Wayland desktops  | unknown                                                         | unknown   | follows the display |
+
+Unknown is the error `ErrCantTell`. A Wayland desktop shows programs nothing about each other, so there is no way that works everywhere. The X11 windows of such a desktop are not used, because a list with only some windows would be a guess. A crash or a missing extension also gives unknown, never an empty list.
+
+### Identity
+
+`Hello` gives a copy its own name, time, time zone, machine id and random numbers. It takes a few milliseconds and only uses direct calls.
+
+- Linux: everything is new at once. The journal is started again in the background because its folder has the machine id. Programs that already ran keep what they read before.
+- Windows: programs that ask for the network name and commands started after it get the new one. Until a restart the old one is still in `whoami`, account names like `OLD\user`, network sharing and the environment of programs that were already open. `MachineGuid` changes too. Random numbers get new data from the virtual hardware (vmgenid), no program can add some, so a system needs that device.
+
+### Setup and updates
+
+`freshboot-helper install` runs as administrator while a system is built. It copies the program, registers both parts and is safe to run again. On GNOME it also turns on the extension with a schema override, so a system that sets `enabled-extensions` itself has to list ours too.
+
+`Facts.Program` is the hash of the running helper. When a system is saved again, the host sends the helper it came with if the hash differs. The new program has to start once before it takes the place of the old one.
+
+### Testing it
+
+`go test` runs both parts over a socket pair. `scripts/test-helper-linux.sh` adds what needs root and a desktop. `TestInstalled` checks a really installed helper. With `FRESHBOOT_TEST_SOCKET` it does that for a virtual machine over its serial port.
 
 ## HTTP API
 

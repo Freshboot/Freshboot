@@ -31,6 +31,7 @@ CI runs all of these.
 | `npm test`                             | Unit tests                                                             |
 | `npm run knip`                         | Finds code and packages nobody uses                                    |
 | `npm run test:go`                      | `go vet` and the Go tests                                              |
+| `scripts/test-helper-linux.sh`         | Tests of the helper that need root, `xvfb`, `openbox` and `xterm`      |
 | `npm run lint:go`                      | golangci-lint 2.16.0                                                   |
 | `npm run build` and `npm run build:go` | The server with the UI, and the Go programs                            |
 | `npm run test:e2e`                     | Browser tests. Needs both builds and `npx playwright install chromium` |

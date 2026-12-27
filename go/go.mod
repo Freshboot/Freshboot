@@ -3,8 +3,11 @@ module github.com/Freshboot/Freshboot/go
 go 1.27.5
 
 require (
+	github.com/Microsoft/go-winio v0.6.4
 	github.com/coder/websocket v1.8.17
 	github.com/godbus/dbus/v5 v5.2.4
+	github.com/hashicorp/yamux v0.1.2
+	github.com/jezek/xgb v1.3.1
 	github.com/pion/opus v0.2.0
 	golang.org/x/image v0.49.0
 	golang.org/x/net v0.65.0

@@ -179,6 +179,43 @@ jobs:
           printf %s "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
           docker push "$IMAGE"
 
+  helper-linux:
+    name: Helper on Linux
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *go
+
+      - name: Install a small desktop
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends openbox x11-xserver-utils xterm xvfb
+
+      - name: Test with everything installed
+        run: scripts/test-helper-linux.sh installed
+
+  helper-windows:
+    name: Helper on Windows
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *go
+
+      - name: Build
+        working-directory: go
+        run: go build -trimpath -o ../out/freshboot-helper.exe ./cmd/freshboot-helper
+
+      - name: Test with everything installed
+        working-directory: go
+        env:
+          FRESHBOOT_TEST_INSTALL: ${{ github.workspace }}\out\freshboot-helper.exe
+        run: go test -v -timeout 3m ./internal/helper ./internal/guest
+
   e2e:
     name: Browser tests
     runs-on: ubuntu-24.04

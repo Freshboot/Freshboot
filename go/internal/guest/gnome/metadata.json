@@ -1,0 +1,7 @@
+{
+  "uuid": "helper@freshboot.site",
+  "name": "Freshboot helper",
+  "description": "Tells freshboot-helper which windows are open and what is in the clipboard. Only in Freshboot machines.",
+  "url": "https://github.com/Freshboot/Freshboot",
+  "shell-version": ["48", "49", "50", "51", "52"]
+}

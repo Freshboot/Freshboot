@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Freshboot helper
+NoDisplay=true
+Exec=@PROGRAM@ signed-in

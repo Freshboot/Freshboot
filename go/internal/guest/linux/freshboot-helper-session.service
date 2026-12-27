@@ -1,0 +1,11 @@
+[Unit]
+Description=Freshboot helper in the desktop
+Documentation=https://docs.freshboot.site
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=@PROGRAM@ session
+Restart=always
+RestartSec=200ms
+# Apps that were opened stay open when the helper is replaced.
+KillMode=process
