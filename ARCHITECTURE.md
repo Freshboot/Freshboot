@@ -76,6 +76,8 @@ Before a system is saved it gets an identity once as a rehearsal. What it reads 
 
 The memory of a copy is a private map of the saved file. All copies share its pages in the memory of the host, and the kernel makes an own page for a copy when it writes to one. The disk is a new layer over the saved one, over the installed one. QEMU gets the saved files already open and only for reading, so no copy can change them or see another one.
 
+When the server is a virtual machine itself, each new page also costs work in the server around it. On most that is little. On one with a Ryzen 5 3600 and Linux 7.0 around it, about every second copy got new memory 15 times slower for as long as it was open, while opening and computing stayed fast. The runners of GitHub don't do this. The time goes into the page tables of the outer server, so nothing in Freshboot changes it. The test with real machines prints how long 16 MB take.
+
 The copies are equal, also in their network address. `vmgenid` tells the system to make new random numbers, and the helper sets the clock and the name.
 
 ### What a saved state fits
