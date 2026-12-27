@@ -1,6 +1,7 @@
 package guest
 
 import (
+	"bufio"
 	"bytes"
 	"cmp"
 	"crypto/rand"
@@ -29,7 +30,7 @@ func openTarget(target protocol.LaunchTarget, arguments []string) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		return launch(append([]string{"gio", "launch", entry}, arguments...))
+		return launch(append(starter(entry), arguments...))
 	}
 	path := target.Path
 	if !filepath.IsAbs(path) {
@@ -41,13 +42,44 @@ func openTarget(target protocol.LaunchTarget, arguments []string) (int, error) {
 	}
 	switch {
 	case strings.HasSuffix(path, ".desktop") && info.Mode().IsRegular():
-		return launch(append([]string{"gio", "launch", path}, arguments...))
+		return launch(append(starter(path), arguments...))
 	case info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0:
 		return start(path, arguments)
 	case len(arguments) > 0:
 		return 0, protocol.Errorf(protocol.CodeBadRequest, "Only a program takes arguments, and this is not marked as one")
 	}
 	return launch([]string{"xdg-open", path})
+}
+
+// starter gives the program that opens a .desktop file. Many apps are started
+// by the message bus. gio doesn't wait for them, and the bus forgets what it
+// asked for when it is gone before a slow app is there.
+func starter(entry string) []string {
+	id := strings.TrimSuffix(filepath.Base(entry), ".desktop")
+	if desktopEntry(entry)["DBusActivatable"] == "true" && strings.Contains(id, ".") {
+		return []string{"gapplication", "launch", id}
+	}
+	return []string{"gio", "launch", entry}
+}
+
+// desktopEntry reads what a .desktop file says about its app.
+func desktopEntry(path string) map[string]string {
+	values := map[string]string{}
+	file, err := os.Open(path)
+	if err != nil {
+		return values
+	}
+	defer func() { _ = file.Close() }()
+	for lines := bufio.NewScanner(file); lines.Scan(); {
+		line := strings.TrimSpace(lines.Text())
+		if strings.HasPrefix(line, "[") && line != "[Desktop Entry]" {
+			break
+		}
+		if name, value, found := strings.Cut(line, "="); found {
+			values[strings.TrimSpace(name)] = strings.TrimSpace(value)
+		}
+	}
+	return values
 }
 
 // start runs a program directly.
@@ -117,7 +149,7 @@ func findTagged(tag string, launcher int) int {
 	tagged := []byte(openTag + "=" + tag)
 	first := process{}
 	for _, one := range all {
-		if one.ID == launcher || one.Name == "gio" || strings.HasPrefix(one.Name, "gio-launch") ||
+		if one.ID == launcher || one.Name == "gio" || one.Name == "gapplication" || strings.HasPrefix(one.Name, "gio-launch") ||
 			strings.HasPrefix(one.Name, "xdg-") || strings.HasPrefix(one.Name, "exo-") || strings.HasPrefix(one.Name, "kde-") {
 			continue
 		}

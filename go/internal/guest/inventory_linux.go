@@ -1,7 +1,6 @@
 package guest
 
 import (
-	"bufio"
 	"context"
 	"io/fs"
 	"os"
@@ -120,22 +119,8 @@ func startups(context.Context) (items []inventory.Item, _ error) {
 		files = append(files, more...)
 	}
 	for _, path := range files {
-		file, err := os.Open(path)
-		if err != nil {
-			continue
-		}
-		values := map[string]string{}
-		for lines := bufio.NewScanner(file); lines.Scan(); {
-			line := strings.TrimSpace(lines.Text())
-			if strings.HasPrefix(line, "[") && line != "[Desktop Entry]" {
-				break
-			}
-			if name, value, found := strings.Cut(line, "="); found {
-				values[strings.TrimSpace(name)] = strings.TrimSpace(value)
-			}
-		}
-		_ = file.Close()
-		if values["Hidden"] != "true" {
+		values := desktopEntry(path)
+		if len(values) > 0 && values["Hidden"] != "true" {
 			items = append(items, inventory.Item{Kind: inventory.Startup, Name: path, Value: values["Exec"]})
 		}
 	}

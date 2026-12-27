@@ -678,8 +678,6 @@ func (l *Link) Update(ctx context.Context, program io.Reader, size int64, sha256
 	if _, err := send[protocol.None](ctx, l, MethodUpdate, FileParams{Size: size, SHA256: sha256}, program); err != nil {
 		return Facts{}, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, shortTime)
-	defer cancel()
 	for {
 		facts, err := l.Connect(ctx)
 		if err == nil && facts.Program == sha256 {

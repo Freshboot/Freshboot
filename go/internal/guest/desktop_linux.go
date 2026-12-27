@@ -21,8 +21,9 @@ import (
 const (
 	busName = "site.freshboot.Helper"
 	busPath = "/site/freshboot/Helper"
-	// busWait is how long a desktop may take to answer.
-	busWait = 3 * time.Second
+	// busWait is how long a desktop may take to answer. In a copy that just
+	// opened it draws its first picture, which takes some seconds on a slow server.
+	busWait = 20 * time.Second
 )
 
 // desktop is one kind of desktop. X11 has one way for all of them. Wayland has
