@@ -1,4 +1,9 @@
 import path from "node:path";
+import { Apps } from "./apps/apps.ts";
+import { Builds } from "./apps/builds.ts";
+import { Opening } from "./apps/opening.ts";
+import { AppStore } from "./apps/store.ts";
+import { AppUploads } from "./apps/uploads.ts";
 import { AuditLog } from "./audit/audit.ts";
 import { MainGate, type Gate } from "./auth/gate.ts";
 import { ApiKeys } from "./auth/keys.ts";
@@ -57,6 +62,10 @@ export interface Services {
   screens: Screens;
   hostFiles: HostFiles;
   uploads: Uploads;
+  apps: Apps;
+  builds: Builds;
+  appStore: AppStore;
+  appUploads: AppUploads;
   /** Of the built in host. */
   hostToken: string;
   /**
@@ -117,7 +126,23 @@ export function createServices(config: Config): Services {
   const records = new Records({ db, events, hosts, users });
   const machines = new Machines({ records, hosts, settings, rules });
   const queue = new Queue({ records, machines, hosts, settings });
+  const appStore = new AppStore(dirs.apps, db, settings);
+  const appUploads = new AppUploads(db, appStore);
+  const apps = new Apps({ db, records, systems, events, store: appStore });
+  const builds = new Builds({
+    db,
+    apps,
+    store: appStore,
+    uploads: appUploads,
+    settings,
+    network: rules,
+    vault,
+    githubApi: config.githubApi,
+  });
+  builds.resume();
   const tests = new Tests({
+    apps,
+    builds,
     records,
     machines,
     queue,
@@ -140,6 +165,15 @@ export function createServices(config: Config): Services {
     artifacts,
   });
   const screens = new Screens({ records, machines, streams });
+  const hostFiles = new HostFiles();
+  const opening = new Opening({
+    hosts,
+    records,
+    operations,
+    apps,
+    store: appStore,
+    hostFiles,
+  });
   const uploads = new Uploads(dirs.uploads);
 
   return {
@@ -167,10 +201,16 @@ export function createServices(config: Config): Services {
     artifacts,
     operations,
     screens,
-    hostFiles: new HostFiles(),
+    hostFiles,
     uploads,
+    apps,
+    builds,
+    appStore,
+    appUploads,
     hostToken,
     leaveHosts() {
+      builds.close();
+      opening.close();
       queue.close();
       screens.close();
       operations.close();
@@ -181,6 +221,8 @@ export function createServices(config: Config): Services {
       clearInterval(cleaning);
       rules.close();
       uploads.close();
+      builds.close();
+      appUploads.close();
       gate.close();
       close();
     },

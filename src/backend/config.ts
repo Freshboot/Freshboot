@@ -29,6 +29,10 @@ const Env = z.object({
   FRESHBOOT_DATA: z.string().default("/data"),
   /** Addresses and ranges of proxies, with commas between them. */
   FRESHBOOT_TRUST_PROXY: z.string().default(""),
+  /** Where GitHub releases are asked for. Another one is for tests. */
+  FRESHBOOT_GITHUB_API: z
+    .url({ protocol: /^https?$/ })
+    .default("https://api.github.com"),
   /** Everyone is an admin. Only for development and tests. */
   FRESHBOOT_DEV: z.stringbool().default(false),
 });
@@ -40,6 +44,7 @@ export interface Config {
   /** Proxies that may say where a request comes from. */
   trustProxy: string[];
   dev: boolean;
+  githubApi: string;
   /** Another folder with the UI, for tests. */
   ui?: string;
 }
@@ -54,5 +59,6 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
       .map((entry) => entry.trim())
       .filter(Boolean),
     dev: read.FRESHBOOT_DEV,
+    githubApi: read.FRESHBOOT_GITHUB_API.replace(/\/+$/, ""),
   };
 }

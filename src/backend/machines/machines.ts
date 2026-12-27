@@ -421,7 +421,10 @@ export class Machines {
       this.wiping.delete(row.id);
       records.endNotes(row, "wipe", now(), failure);
     }
-    return records.find(row.id) ?? row;
+    const after = records.find(row.id) ?? row;
+    // It is usable again only now, so say so once more.
+    records.publish(after);
+    return after;
   }
 
   /** Closes a machine. One on a lost host is closed when the host is back. */

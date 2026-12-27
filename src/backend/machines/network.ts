@@ -51,6 +51,7 @@ function assertAddress(entry: string): void {
 /** Checks what an admin wants to save about networks. */
 export function assertNetworkSettings(change: SettingsChange): void {
   for (const entry of change["network.block"] ?? []) assertAddress(entry);
+  for (const entry of change["links.allow"] ?? []) assertAddress(entry);
   for (const { address: entry } of change["network.allow"] ?? []) {
     assertAddress(entry);
     const [address = "", bits] = entry.split("/");
@@ -87,6 +88,11 @@ export class NetworkRules {
     this.settings = settings;
     this.last = JSON.stringify(this.shared());
     this.timer = setInterval(() => void this.refresh(), REFRESH_MS).unref();
+  }
+
+  /** The addresses of this server, as far as it knows them. */
+  own(): string[] {
+    return [...ownAddresses(), ...this.publicAddresses];
   }
 
   /** Calls it when machines that are open need new rules. */

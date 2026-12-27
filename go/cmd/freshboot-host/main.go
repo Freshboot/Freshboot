@@ -105,7 +105,16 @@ func serve() error {
 			}
 			defer func() { _ = os.RemoveAll(s.data) }()
 		}
-		backend, err = fake.New(version.Version, s.data, s.screens, s.log)
+		// The fake host downloads and checks the files like a real one, so
+		// tests prove that way too.
+		files, err := host.NewCache(filepath.Join(s.data, "cache"), host.CacheSize, *server, strings.TrimSpace(string(token)))
+		if err != nil {
+			return err
+		}
+		backend, err = fake.New(version.Version, s.data, s.screens, files, s.log)
+		if err != nil {
+			return err
+		}
 	} else {
 		var end func()
 		backend, end, err = s.real(ctx, *server, strings.TrimSpace(string(token)), memoryMb, wanted)

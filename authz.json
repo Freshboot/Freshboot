@@ -267,6 +267,84 @@
     "WS /ws/v1/machines/:id/screen": {
       "access": "viewer",
       "note": "Your own or public tests. Input only passes from the owner or an admin, one at a time."
+    },
+    "GET /api/v1/apps": {
+      "access": "viewer",
+      "note": "Private ones only your own. Admins see all."
+    },
+    "GET /api/v1/apps/:id": {
+      "access": "viewer",
+      "note": "Private ones only your own."
+    },
+    "GET /api/v1/apps/:id/icon": {
+      "access": "viewer",
+      "note": "Private ones only your own."
+    },
+    "PATCH /api/v1/apps/:id": {
+      "access": "member",
+      "note": "Only your own."
+    },
+    "DELETE /api/v1/apps/:id": {
+      "access": "member",
+      "note": "Only your own."
+    },
+    "PUT /api/v1/apps/:id/install/:system": {
+      "access": "member",
+      "note": "Only your own."
+    },
+    "DELETE /api/v1/apps/:id/install/:system": {
+      "access": "member",
+      "note": "Only your own."
+    },
+    "GET /api/v1/apps/:id/builds": {
+      "access": "viewer",
+      "note": "Private ones only your own."
+    },
+    "POST /api/v1/builds": {
+      "access": "member",
+      "note": "Into an app only when it is your own."
+    },
+    "GET /api/v1/builds/:id": {
+      "access": "viewer",
+      "note": "Private ones only your own."
+    },
+    "DELETE /api/v1/builds/:id": {
+      "access": "member",
+      "note": "Only your own."
+    },
+    "PUT /api/v1/builds/:id/picks/:system": {
+      "access": "member",
+      "note": "Only your own."
+    },
+    "POST /api/v1/app-uploads": {
+      "access": "member"
+    },
+    "GET /api/v1/app-uploads/:id": {
+      "access": "member",
+      "note": "Only your own."
+    },
+    "PUT /api/v1/app-uploads/:id": {
+      "access": "member",
+      "note": "Only your own."
+    },
+    "DELETE /api/v1/app-uploads/:id": {
+      "access": "member",
+      "note": "Only your own."
+    },
+    "GET /api/v1/storage": {
+      "access": "viewer"
+    },
+    "GET /api/v1/me/github-token": {
+      "access": "member",
+      "session": true
+    },
+    "PUT /api/v1/me/github-token": {
+      "access": "member",
+      "session": true
+    },
+    "DELETE /api/v1/me/github-token": {
+      "access": "member",
+      "session": true
     }
   }
 }

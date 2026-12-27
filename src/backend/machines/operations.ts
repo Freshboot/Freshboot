@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm";
+import { EventEmitter } from "node:events";
+import { and, asc, eq } from "drizzle-orm";
 import type {
   HostMethod,
   HostParams,
@@ -63,6 +64,7 @@ interface Parts {
  * server.
  */
 export class Operations {
+  readonly news = new EventEmitter<{ ended: [row: OperationRow] }>();
   private readonly parts: Parts;
   /** Called when an operation is over. */
   private readonly ended = new Map<string, Set<() => void>>();
@@ -104,7 +106,8 @@ export class Operations {
     }: {
       kind: K;
       subject: string;
-      byId: string;
+      /** Null when the account of who asked is gone. */
+      byId: string | null;
       params: Omit<HostParams<MethodOf<K>>, "machine">;
       timeoutMs: number;
       /** Called when it is over in any way. */
@@ -213,6 +216,7 @@ export class Operations {
     }
     for (const tell of this.ended.get(id) ?? []) tell();
     this.ended.delete(id);
+    if (row) this.news.emit("ended", row);
   }
 
   private publish(machine: MachineRow, row: OperationRow) {
@@ -227,6 +231,16 @@ export class Operations {
   private view(row: OperationRow): Operation {
     const news = this.parts.records.operationNews(row);
     return { ...news, result: row.result } as Operation;
+  }
+
+  /** Those of one run of a machine, the oldest first. */
+  of(machineId: string, run: number): OperationRow[] {
+    return this.parts.records.db
+      .select()
+      .from(operations)
+      .where(and(eq(operations.machineId, machineId), eq(operations.run, run)))
+      .orderBy(asc(operations.startedAt))
+      .all();
   }
 
   find(id: string): OperationRow | undefined {

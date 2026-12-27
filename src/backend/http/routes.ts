@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { appRoutes } from "../apps/routes/apps.ts";
 import { auditRoutes } from "../audit/routes/audit.ts";
 import { authRoutes } from "../auth/routes/auth.ts";
 import { keyRoutes } from "../auth/routes/keys.ts";
@@ -41,6 +42,7 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
     ...machineRoutes(services),
     ...actionRoutes(services),
     ...fileRoutes(services),
+    ...appRoutes(services),
     ...artifactRoutes(services),
   ];
   let description: ReturnType<typeof describeApi> | undefined;

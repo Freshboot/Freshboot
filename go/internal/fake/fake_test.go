@@ -53,7 +53,7 @@ func (r *recorder) expect(want ...protocol.StateName) {
 
 func start(t *testing.T, data string) (*host.Host, *recorder) {
 	log := slog.New(slog.DiscardHandler)
-	h, err := New("test", data, screen.Options{Log: log}, log)
+	h, err := New("test", data, screen.Options{Log: log}, nil, log)
 	if err != nil {
 		t.Fatal(err)
 	}

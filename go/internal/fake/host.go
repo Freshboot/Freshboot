@@ -31,7 +31,11 @@ const (
 
 // New makes a host where every system is already built. It keeps artifacts in
 // the data folder.
-func New(version, data string, screens screen.Options, log *slog.Logger) (*host.Host, error) {
+// files gets the files the server sends. Without it only their names matter.
+func New(version, data string, screens screen.Options, files host.Files, log *slog.Logger) (*host.Host, error) {
+	if files == nil {
+		files = nothing{}
+	}
 	free := host.Usage{
 		Total:      host.Room{MemoryMb: memoryMb, DiskMb: diskMb},
 		Free:       host.Room{MemoryMb: memoryMb - 2000, DiskMb: diskMb / 2},
@@ -53,17 +57,17 @@ func New(version, data string, screens screen.Options, log *slog.Logger) (*host.
 		Data:    data,
 		Runners: map[string]host.Runner{protocol.Windows: runner{}, protocol.Linux: runner{}, protocol.Android: runner{}},
 		Builder: builder{},
-		Files:   files{},
+		Files:   files,
 		Usage:   func() host.Usage { return free },
 		Screens: screens,
 		Log:     log,
 	})
 }
 
-// files are never fetched, only their names matter.
-type files struct{}
+// nothing stands for files that are never fetched, for tests without a server.
+type nothing struct{}
 
-func (files) Get(context.Context, protocol.FileRef, func(int64)) (io.ReadCloser, error) {
+func (nothing) Get(context.Context, protocol.FileRef, func(int64)) (io.ReadCloser, error) {
 	return io.NopCloser(strings.NewReader("")), nil
 }
 

@@ -17,6 +17,8 @@ export const tests = sqliteTable("tests", {
   setup: text({ mode: "json" }).$type<TestSetup>().notNull(),
   createdAt: text("created_at").notNull(),
   endedAt: text("ended_at"),
+  /** The app of the build it tests. */
+  appId: text("app_id"),
 });
 export type TestRow = typeof tests.$inferSelect;
 
@@ -40,6 +42,8 @@ export const machines = sqliteTable("machines", {
   createdAt: text("created_at").notNull(),
   closesAt: text("closes_at"),
   endedAt: text("ended_at"),
+  /** The file of the build that goes on it. */
+  buildFile: text("build_file"),
 });
 export type MachineRow = typeof machines.$inferSelect;
 

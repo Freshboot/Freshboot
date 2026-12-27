@@ -31,6 +31,12 @@ export const auditActions = [
   "machine.closed",
   "machine.extended",
   "machine.network_changed",
+  "app.changed",
+  "app.deleted",
+  "build.added",
+  "build.changed",
+  "build.deleted",
+  "github_token.changed",
 ] as const;
 export const AuditAction = z.enum(auditActions);
 export type AuditAction = z.infer<typeof AuditAction>;

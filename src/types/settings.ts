@@ -35,6 +35,16 @@ export const Settings = z.object({
    * its computer, for example.
    */
   "network.block": z.array(z.string().max(64)).max(200),
+  /** The largest file a build can have, uploaded or downloaded. */
+  "apps.maxFileMb": z.int().min(1).max(102_400),
+  /** Room for the files of all builds together. */
+  "apps.maxStorageGb": z.int().min(1).max(102_400),
+  /**
+   * Private addresses and ranges the server may fetch links from, like an own
+   * Gitea.
+   * Machines don't get to them by this.
+   */
+  "links.allow": z.array(z.string().max(64)).max(200),
 });
 export type Settings = z.output<typeof Settings>;
 
@@ -49,6 +59,9 @@ export const defaultSettings: Settings = {
   "network.mode": "internet",
   "network.allow": [],
   "network.block": [],
+  "apps.maxFileMb": 4096,
+  "apps.maxStorageGb": 50,
+  "links.allow": [],
 };
 
 export const SettingsChange = z.strictObject(Settings.partial().shape);

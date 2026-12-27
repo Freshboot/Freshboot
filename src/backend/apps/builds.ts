@@ -1,0 +1,702 @@
+/**
+ * Making builds from what a person typed or dropped, and downloading their
+ * files.
+ */
+import fs from "node:fs";
+import { and, eq } from "drizzle-orm";
+import type { FileInfo, NewBuild } from "../../types/apps.ts";
+import type { ErrorBody } from "../../types/common.ts";
+import type { UserCaller } from "../auth/caller.ts";
+import { newId } from "../crypto/tokens.ts";
+import type { Vault } from "../crypto/vault.ts";
+import { atomic, type Db } from "../db/database.ts";
+import { Problem } from "../http/errors.ts";
+import { readLink, safeFetch, type FetchRules } from "../http/safe-fetch.ts";
+import { log } from "../log.ts";
+import type { NetworkRules } from "../machines/network.ts";
+import type { Settings } from "../settings/settings.ts";
+import type { Apps } from "./apps.ts";
+import {
+  appStem,
+  infoFromName,
+  isBeside,
+  patternOfName,
+  versionOfName,
+} from "./classify.ts";
+import {
+  lengthOf,
+  lookAt,
+  nameOf,
+  safeName,
+  save,
+  type Looked,
+} from "./download.ts";
+import { findRelease, parseGithubLink, type GithubLink } from "./github.ts";
+import { readFile, type Icon, type ReadResult } from "./read/index.ts";
+import { sha256Of, type AppStore } from "./store.ts";
+import {
+  apps as appTable,
+  buildFiles,
+  builds,
+  githubTokens,
+  type AppRow,
+  type BuildFileRow,
+  type BuildRow,
+} from "./tables.ts";
+import type { AppUploads } from "./uploads.ts";
+
+const MAX_ASSETS = 200;
+const MAX_NOTES = 20_000;
+/** Downloads can show more files to fetch, but not for ever. */
+const MAX_ROUNDS = 3;
+const PROGRESS_MS = 500;
+
+interface Parts {
+  db: Db;
+  apps: Apps;
+  store: AppStore;
+  uploads: AppUploads;
+  settings: Settings;
+  network: NetworkRules;
+  vault: Vault;
+  /** Like https://api.github.com */
+  githubApi: string;
+}
+
+interface Job {
+  abort: AbortController;
+  /** The app is new, so what the files say may still name it. */
+  madeApp: boolean;
+  /** A link that was already asked, for the first file. */
+  opened?: Extract<Looked, { kind: "file" }> | undefined;
+  done: Promise<void>;
+}
+
+interface NewApp {
+  given: AppRow | null;
+  key: string | null;
+  name: string;
+  private: boolean;
+  owner: string;
+}
+
+interface NewFile {
+  name: string;
+  size: number | null;
+  sha256?: string;
+  url?: string;
+  fetchUrl?: string;
+  state: BuildFileRow["state"];
+  info: FileInfo;
+}
+
+/** What the content says, filled up with what the name says. */
+function mergeInfo(name: string, { found, failed }: ReadResult) {
+  const byName = infoFromName(name);
+  if (!found) {
+    return failed === "slow"
+      ? byName
+      : { ...byName, kind: "other" as const, os: null };
+  }
+  return {
+    kind: found.kind,
+    installer: found.installer,
+    os:
+      found.os ??
+      (found.kind !== "other" && found.kind === byName.kind ? byName.os : null),
+    arch: found.arch ?? byName.arch,
+    name: found.name,
+    identifier: found.identifier,
+    version: found.version,
+    minOs: found.minOs,
+  };
+}
+
+const bodyOf = (error: unknown): ErrorBody => {
+  if (error instanceof Problem) return error.body;
+  log.warn("a file of a build failed", { error });
+  return { code: "internal", message: "Something went wrong on the server" };
+};
+
+export class Builds {
+  private readonly parts: Parts;
+  private readonly jobs = new Map<string, Job>();
+  private closed = false;
+
+  constructor(parts: Parts) {
+    this.parts = parts;
+  }
+
+  private fetchRules(): FetchRules {
+    const { settings, network } = this.parts;
+    return { allow: settings.get("links.allow"), own: network.own() };
+  }
+
+  tokenOf(userId: string | null): string | null {
+    if (userId === null) return null;
+    const row = this.parts.db
+      .select()
+      .from(githubTokens)
+      .where(eq(githubTokens.userId, userId))
+      .get();
+    return row
+      ? this.parts.vault.open(`github-token:${userId}`, row.sealed)
+      : null;
+  }
+
+  setToken(userId: string, token: string | null): void {
+    const { db, vault } = this.parts;
+    if (token === null) {
+      db.delete(githubTokens).where(eq(githubTokens.userId, userId)).run();
+      return;
+    }
+    const sealed = vault.seal(`github-token:${userId}`, token);
+    db.insert(githubTokens)
+      .values({ userId, sealed })
+      .onConflictDoUpdate({ target: githubTokens.userId, set: { sealed } })
+      .run();
+  }
+
+  /** Adds a build from uploads, a link, a release or a web address. */
+  async add(input: NewBuild, caller: UserCaller): Promise<BuildRow> {
+    const { apps } = this.parts;
+    // Said before anything is fetched.
+    const given =
+      input.app === undefined ? null : apps.get(input.app, caller, "change");
+    const to = { given, private: input.private, owner: caller.id };
+    if (input.uploads) return this.addUploads(input.uploads, to);
+    const url = readLink(input.link ?? "");
+    if (input.as === "web") return this.addWeb(url, to);
+    const github = parseGithubLink(url);
+    if (github) return this.addRelease(url, github, to);
+    const looked = await lookAt(url, this.fetchRules());
+    if (looked.kind === "web") return this.addWeb(url, to);
+    return this.addLink(url, looked, to);
+  }
+
+  /** Finds the app a build belongs to or makes it, and adds the build. */
+  private insert(
+    app: NewApp,
+    build: Pick<BuildRow, "version" | "notes" | "state" | "source" | "url">,
+    files: NewFile[],
+  ): { build: BuildRow; madeApp: boolean } {
+    const { db } = this.parts;
+    return atomic(db, () => {
+      let row =
+        app.given ??
+        (app.key === null
+          ? undefined
+          : db
+              .select()
+              .from(appTable)
+              .where(
+                and(eq(appTable.key, app.key), eq(appTable.ownerId, app.owner)),
+              )
+              .get());
+      const madeApp = !row;
+      row ??= db
+        .insert(appTable)
+        .values({
+          id: newId("p"),
+          name: app.name.slice(0, 100),
+          ownerId: app.owner,
+          private: app.private,
+          key: app.key ?? "",
+          lastNumber: 0,
+          install: {},
+          rules: {},
+          createdAt: new Date().toISOString(),
+        })
+        .returning()
+        .get();
+      const number = row.lastNumber + 1;
+      db.update(appTable)
+        .set({ lastNumber: number })
+        .where(eq(appTable.id, row.id))
+        .run();
+      const made = db
+        .insert(builds)
+        .values({
+          ...build,
+          id: newId("b"),
+          appId: row.id,
+          number,
+          chosen: {},
+          byId: app.owner,
+          createdAt: new Date().toISOString(),
+        })
+        .returning()
+        .get();
+      files.forEach((file, position) => {
+        db.insert(buildFiles)
+          .values({ ...file, id: newId("bf"), buildId: made.id, position })
+          .run();
+      });
+      return { build: made, madeApp };
+    });
+  }
+
+  private announce(build: BuildRow): BuildRow {
+    this.parts.apps.publishBuild(build.id);
+    this.parts.apps.publish(build.appId);
+    return build;
+  }
+
+  private addWeb(url: URL, to: Omit<NewApp, "key" | "name">): BuildRow {
+    const { build } = this.insert(
+      {
+        ...to,
+        key: `web:${url.origin}${url.pathname}`,
+        name: url.host,
+      },
+      {
+        version: null,
+        notes: "",
+        state: "ready",
+        source: { kind: "web", url: url.href, repo: null, tag: null },
+        url: url.href,
+      },
+      [],
+    );
+    this.prune(build.appId);
+    return this.announce(build);
+  }
+
+  private async addUploads(
+    ids: string[],
+    to: Omit<NewApp, "key" | "name">,
+  ): Promise<BuildRow> {
+    const { uploads, store } = this.parts;
+    const read = [];
+    for (const id of new Set(ids)) {
+      const file = uploads.complete(id, to.owner);
+      store.assertFileSize(file.size);
+      const sha256 = await sha256Of(file.path);
+      const result = await readFile(file.path, file.name);
+      const info = mergeInfo(file.name, result);
+      read.push({ id, ...file, sha256, info, icon: result.found?.icon });
+    }
+    // Somebody else may have used the uploads while they were read.
+    for (const { id } of read) uploads.complete(id, to.owner);
+    const [first] = read;
+    if (!first) throw new Problem("bad_request", "There is no file");
+    const named = read.find(({ info }) => info.name !== null)?.info.name;
+    const stem = appStem(first.name) ?? (named ? appStem(named) : null) ?? null;
+    const version =
+      read.find(({ info }) => info.version !== null)?.info.version ??
+      versionOfName(first.name);
+    for (const file of read) store.keep(file.path, file.sha256);
+    const { build, madeApp } = this.insert(
+      {
+        ...to,
+        key: stem && `file:${stem.toLowerCase()}`,
+        name: named ?? stem ?? first.name,
+      },
+      {
+        version,
+        notes: "",
+        state: "ready",
+        source: { kind: "upload", url: null, repo: null, tag: null },
+        url: null,
+      },
+      read.map(({ name, size, sha256, info }) => ({
+        name,
+        size,
+        sha256,
+        info,
+        state: "ready",
+      })),
+    );
+    for (const { id } of read) uploads.drop(id);
+    const icon = read.find((file) => file.icon)?.icon;
+    if (icon) this.setIcon(build.appId, icon, madeApp);
+    this.prune(build.appId);
+    return this.announce(build);
+  }
+
+  private addLink(
+    url: URL,
+    looked: Extract<Looked, { kind: "file" }>,
+    to: Omit<NewApp, "key" | "name">,
+  ): BuildRow {
+    const { store } = this.parts;
+    const name = nameOf(looked.answer);
+    const size = lengthOf(looked.answer);
+    try {
+      store.assertFileSize(size ?? 0);
+      store.assertRoom(size ?? 0);
+    } catch (error) {
+      looked.answer.body.destroy();
+      throw error;
+    }
+    const stem = appStem(name);
+    const { build, madeApp } = this.insert(
+      {
+        ...to,
+        key: stem && `file:${stem.toLowerCase()}`,
+        name: stem ?? url.host,
+      },
+      {
+        version: versionOfName(name),
+        notes: "",
+        state: "fetching",
+        source: { kind: "link", url: url.href, repo: null, tag: null },
+        url: null,
+      },
+      [
+        {
+          name,
+          size,
+          url: url.href,
+          state: "fetching",
+          info: infoFromName(name),
+        },
+      ],
+    );
+    this.start(build.id, madeApp, looked);
+    return this.announce(build);
+  }
+
+  private async addRelease(
+    url: URL,
+    link: GithubLink,
+    to: Omit<NewApp, "key" | "name">,
+  ): Promise<BuildRow> {
+    const { apps } = this.parts;
+    const token = this.tokenOf(to.owner);
+    const release = await findRelease(link, {
+      ...this.fetchRules(),
+      api: this.parts.githubApi,
+      token,
+    });
+    const assets = release.assets
+      .filter((asset) =>
+        link.asset === null ? !isBeside(asset.name) : asset.name === link.asset,
+      )
+      .slice(0, MAX_ASSETS);
+    const repo = `${link.owner}/${link.repo}`;
+    if (assets.length === 0) {
+      throw new Problem(
+        "not_found",
+        link.asset === null
+          ? `The release ${release.tag_name} of ${repo} has no files to install`
+          : `The release ${release.tag_name} of ${repo} has no file ${link.asset}`,
+      );
+    }
+    const version = release.tag_name.replace(/^v(?=\d)/, "");
+    const { build, madeApp } = this.insert(
+      {
+        ...to,
+        key: `github:${repo.toLowerCase()}`,
+        name: link.repo,
+      },
+      {
+        version,
+        notes: (release.body ?? "").slice(0, MAX_NOTES),
+        state: "fetching",
+        source: {
+          kind: "github",
+          url: url.href,
+          repo,
+          tag: release.tag_name,
+        },
+        url: null,
+      },
+      assets.map((asset) => {
+        const name = safeName(asset.name) ?? "download";
+        return {
+          name,
+          size: asset.size,
+          url: asset.browser_download_url,
+          fetchUrl: token ? asset.url : asset.browser_download_url,
+          state: "remote" as const,
+          info: infoFromName(name),
+        };
+      }),
+    );
+    const app = apps.find(build.appId);
+    if (app) {
+      // Only what some system needs is downloaded.
+      const wanted =
+        link.asset === null
+          ? new Set(apps.picks(app, build).map((pick) => pick.file))
+          : null;
+      for (const file of apps.files(build.id)) {
+        if (wanted === null || wanted.has(file.id)) {
+          this.writeFile(file.id, { state: "fetching" });
+        }
+      }
+    }
+    this.start(build.id, madeApp);
+    return this.announce(build);
+  }
+
+  /** Gets one file of a build that was not downloaded. */
+  want(file: BuildFileRow): void {
+    if (file.state === "ready" || file.url === null) return;
+    this.writeFile(file.id, { state: "fetching", error: null });
+    this.writeBuild(file.buildId, { state: "fetching", error: null });
+    if (!this.jobs.has(file.buildId)) this.start(file.buildId, false);
+  }
+
+  /** Remembers a pick for this build and as a rule for later ones. */
+  choose(
+    app: AppRow,
+    build: BuildRow,
+    system: string,
+    fileId: string | null,
+  ): void {
+    const { db, apps } = this.parts;
+    if (build.url !== null) {
+      throw new Problem("bad_request", "A web build has no files");
+    }
+    const file = apps.files(build.id).find(({ id }) => id === fileId);
+    if (fileId !== null && !file) {
+      throw new Problem("not_found", "This build has no such file");
+    }
+    const chosen = { ...build.chosen };
+    const rules = { ...app.rules };
+    if (file) {
+      chosen[system] = file.id;
+      rules[system] = {
+        pattern: patternOfName(file.name, build.version),
+        since: build.number,
+      };
+    } else {
+      delete chosen[system];
+      delete rules[system];
+    }
+    atomic(db, () => {
+      this.writeBuild(build.id, { chosen });
+      db.update(appTable).set({ rules }).where(eq(appTable.id, app.id)).run();
+    });
+    if (file) this.want(file);
+    apps.publishBuild(build.id);
+    apps.publish(app.id);
+  }
+
+  private writeFile(id: string, change: Partial<BuildFileRow>) {
+    this.parts.db
+      .update(buildFiles)
+      .set(change)
+      .where(eq(buildFiles.id, id))
+      .run();
+  }
+
+  private writeBuild(id: string, change: Partial<BuildRow>) {
+    this.parts.db.update(builds).set(change).where(eq(builds.id, id)).run();
+  }
+
+  private setIcon(appId: string, icon: Icon, replace: boolean) {
+    const app = this.parts.apps.find(appId);
+    if (!app || (app.iconType !== null && !replace)) return;
+    this.parts.db
+      .update(appTable)
+      .set({ icon: icon.data, iconType: icon.type })
+      .where(eq(appTable.id, appId))
+      .run();
+  }
+
+  private prune(appId: string) {
+    const app = this.parts.apps.find(appId);
+    if (app) this.parts.apps.prune(app);
+  }
+
+  private start(
+    buildId: string,
+    madeApp: boolean,
+    opened?: Extract<Looked, { kind: "file" }>,
+  ) {
+    const job: Job = {
+      abort: new AbortController(),
+      madeApp,
+      opened,
+      done: Promise.resolve(),
+    };
+    this.jobs.set(buildId, job);
+    job.done = this.run(buildId, job)
+      .catch((error: unknown) => {
+        log.error("a build could not be fetched", { build: buildId, error });
+      })
+      .finally(() => {
+        job.opened?.answer.body.destroy();
+        this.jobs.delete(buildId);
+      });
+  }
+
+  /** Stops the downloads of a build, before it is deleted. */
+  cancel(buildId: string): void {
+    this.jobs.get(buildId)?.abort.abort();
+  }
+
+  /** Waits until a build has nothing left to fetch. For tests. */
+  async settled(buildId: string): Promise<void> {
+    await this.jobs.get(buildId)?.done;
+  }
+
+  private stopped(job: Job) {
+    return this.closed || job.abort.signal.aborted;
+  }
+
+  private async run(buildId: string, job: Job) {
+    const { apps } = this.parts;
+    const tried = new Set<string>();
+    for (let round = 0; round < MAX_ROUNDS; round++) {
+      for (;;) {
+        const next = apps
+          .files(buildId)
+          .find(({ id, state }) => state === "fetching" && !tried.has(id));
+        if (!next) break;
+        tried.add(next.id);
+        await this.fetchFile(next, job);
+        if (this.stopped(job)) return;
+        apps.publishBuild(buildId);
+      }
+      // What was read may move a pick to a file that is not here yet.
+      const build = apps.findBuild(buildId);
+      const app = build && apps.find(build.appId);
+      if (!build || !app || build.source.kind !== "github") break;
+      const wanted = new Set(apps.picks(app, build).map((pick) => pick.file));
+      const more = apps
+        .files(buildId)
+        .filter(({ id, state }) => state === "remote" && wanted.has(id));
+      if (more.length === 0) break;
+      for (const file of more) this.writeFile(file.id, { state: "fetching" });
+    }
+    this.finish(buildId, job);
+  }
+
+  private async fetchFile(file: BuildFileRow, job: Job) {
+    const { apps, store } = this.parts;
+    const opened = job.opened;
+    job.opened = undefined;
+    const part = store.partPath(newId("p"));
+    let shown = 0;
+    const show = (done: number, total: number | null) => {
+      this.parts.apps.progress.set(file.buildId, { done, total });
+      if (Date.now() - shown < PROGRESS_MS) return;
+      shown = Date.now();
+      apps.publishBuild(file.buildId);
+    };
+    try {
+      const { answer, signal } = opened ?? (await this.open(file, job));
+      const total = lengthOf(answer) ?? file.size;
+      // Progress counts every file of the build.
+      const others = apps.files(file.buildId).filter((f) => f.id !== file.id);
+      const before = others
+        .filter((f) => f.state === "ready")
+        .reduce((sum, f) => sum + (f.size ?? 0), 0);
+      const after = others
+        .filter((f) => f.state === "fetching")
+        .reduce((sum, f) => sum + (f.size ?? 0), 0);
+      const all = total === null ? null : before + total + after;
+      const saved = await save(
+        answer,
+        part,
+        AbortSignal.any([signal, job.abort.signal]),
+        (bytes) => {
+          store.assertFileSize(bytes);
+          store.reserve(file.id, bytes);
+        },
+        (bytes) => show(before + bytes, all),
+      );
+      const result = await readFile(part, file.name);
+      if (this.stopped(job)) return;
+      store.keep(part, saved.sha256);
+      this.writeFile(file.id, {
+        ...saved,
+        state: "ready",
+        error: null,
+        info: mergeInfo(file.name, result),
+      });
+      const icon = result.found?.icon;
+      const build = apps.findBuild(file.buildId);
+      if (icon && build) this.setIcon(build.appId, icon, job.madeApp);
+    } catch (error) {
+      if (!this.stopped(job)) {
+        this.writeFile(file.id, { state: "failed", error: bodyOf(error) });
+      }
+    } finally {
+      store.unreserve(file.id);
+      // Gone already when it was kept.
+      fs.rmSync(part, { force: true });
+    }
+  }
+
+  private async open(file: BuildFileRow, job: Job) {
+    const build = this.parts.apps.findBuild(file.buildId);
+    const url = file.fetchUrl ?? file.url;
+    if (!build || url === null) {
+      throw new Problem("bad_request", "Nobody knows where this file is");
+    }
+    const fromApi = url.startsWith(`${this.parts.githubApi}/`);
+    const token = fromApi ? this.tokenOf(build.byId) : null;
+    const signal = AbortSignal.any([
+      job.abort.signal,
+      AbortSignal.timeout(2 * 60 * 60_000),
+    ]);
+    const answer = await safeFetch(new URL(url), {
+      ...this.fetchRules(),
+      signal,
+      headers: {
+        ...(fromApi && { Accept: "application/octet-stream" }),
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+    });
+    if (answer.status !== 200) {
+      answer.body.destroy();
+      throw new Problem("bad_request", `The download answers ${answer.status}`);
+    }
+    return { answer, signal };
+  }
+
+  /** Says how a build ended and names a new app after what was read. */
+  private finish(buildId: string, job: Job) {
+    const { apps, db } = this.parts;
+    apps.progress.delete(buildId);
+    const build = apps.findBuild(buildId);
+    const app = build && apps.find(build.appId);
+    if (!build || !app) return;
+    const files = apps.files(buildId);
+    const failed = files.find(({ state }) => state === "failed");
+    const ready = files.some(({ state }) => state === "ready");
+    const info = files.find((f) => f.state === "ready" && f.info.name)?.info;
+    this.writeBuild(buildId, {
+      state: failed && !ready ? "failed" : "ready",
+      error: failed && !ready ? failed.error : null,
+      version:
+        build.version ??
+        files.find(({ info }) => info.version !== null)?.info.version ??
+        null,
+    });
+    if (job.madeApp && info?.name) {
+      const stem = appStem(info.name);
+      db.update(appTable)
+        .set({
+          name: info.name.slice(0, 100),
+          // A name like download.exe says nothing, then what is inside does.
+          ...(app.key === "" && stem && { key: `file:${stem.toLowerCase()}` }),
+        })
+        .where(eq(appTable.id, app.id))
+        .run();
+    }
+    this.prune(app.id);
+    apps.publishBuild(buildId);
+    apps.publish(app.id);
+  }
+
+  /** Goes on with what a restart cut off. */
+  resume(): void {
+    const rows = this.parts.db
+      .select()
+      .from(builds)
+      .where(eq(builds.state, "fetching"))
+      .all();
+    for (const { id } of rows) this.start(id, false);
+  }
+
+  close(): void {
+    this.closed = true;
+    for (const { abort } of this.jobs.values()) abort.abort();
+  }
+}

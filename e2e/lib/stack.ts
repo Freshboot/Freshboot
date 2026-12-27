@@ -25,7 +25,11 @@ export interface Stack {
 }
 
 /** `dev` false means real accounts and sign in. */
-async function openStack(dataDir: string, dev: boolean): Promise<Stack> {
+async function openStack(
+  dataDir: string,
+  dev: boolean,
+  githubApi: string,
+): Promise<Stack> {
   const start = (port: number) =>
     startServer({
       port,
@@ -33,6 +37,7 @@ async function openStack(dataDir: string, dev: boolean): Promise<Stack> {
       dataDir,
       trustProxy: [],
       dev,
+      githubApi,
       ui: path.join(root, "e2e/.run/ui"),
     });
   const server = await start(0);
@@ -94,12 +99,18 @@ async function openStack(dataDir: string, dev: boolean): Promise<Stack> {
 }
 
 /** Playwright's test with a fresh stack that has a host connected. */
-export const test = base.extend<{ stack: Stack; dev: boolean }>({
+export const test = base.extend<{
+  stack: Stack;
+  dev: boolean;
+  githubApi: string;
+}>({
   // Set with test.use({ dev: false }) to sign in for real.
   dev: [true, { option: true }],
-  stack: async ({ dev }, use) => {
+  // Nothing listens there, so no test ever asks the real GitHub.
+  githubApi: ["http://127.0.0.1:9", { option: true }],
+  stack: async ({ dev, githubApi }, use) => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-e2e-"));
-    const stack = await openStack(dataDir, dev);
+    const stack = await openStack(dataDir, dev, githubApi);
     try {
       await stack.startHost();
       await use(stack);

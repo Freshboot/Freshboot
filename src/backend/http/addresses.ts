@@ -15,7 +15,7 @@ function groupsOf(address: string): number[] {
 }
 
 /** One spelling per address: no zone, and IPv4 also when it came inside IPv6. */
-function plainAddress(address: string): string {
+export function plainAddress(address: string): string {
   const bare = address.split("%")[0] ?? "";
   if (isIP(bare) !== 6) return bare;
   const groups = groupsOf(bare);

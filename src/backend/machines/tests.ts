@@ -10,6 +10,9 @@ import type {
   TestSystem,
 } from "../../types/tests.ts";
 import { MAX_MACHINES } from "../../types/tests.ts";
+import type { Apps } from "../apps/apps.ts";
+import type { Builds } from "../apps/builds.ts";
+import type { AppRow, BuildFileRow, BuildRow } from "../apps/tables.ts";
 import type { UserCaller } from "../auth/caller.ts";
 import { can, type Caller } from "../auth/permissions.ts";
 import { newId } from "../crypto/tokens.ts";
@@ -32,6 +35,8 @@ import {
 const MAX_OPEN = 300;
 
 interface Parts {
+  apps: Apps;
+  builds: Builds;
   records: Records;
   machines: Machines;
   queue: Queue;
@@ -41,6 +46,13 @@ interface Parts {
 }
 
 type TestNews = Omit<Test, "machines">;
+
+/** What the machines of a test with a build get. */
+interface TestBuild {
+  app: AppRow;
+  build: BuildRow;
+  files: BuildFileRow[];
+}
 
 interface ListQuery extends z.output<typeof PageQuery> {
   owner?: string | undefined;
@@ -220,10 +232,11 @@ export class Tests {
     owner: UserCaller,
     setup: TestSetup,
   ): Test {
-    const { records, queue } = this.parts;
-    if (setup.build !== undefined) {
-      throw new Problem("not_found", "There is no such build");
-    }
+    const { records, queue, apps } = this.parts;
+    const build =
+      setup.build === undefined
+        ? null
+        : this.withFiles(apps.getBuild(setup.build, owner, "see"));
     const row = atomic(records.db, () => {
       const test = records.db
         .insert(tests)
@@ -234,20 +247,67 @@ export class Tests {
           private: isPrivate,
           setup,
           createdAt: new Date().toISOString(),
+          appId: build?.app.id ?? null,
         })
         .returning()
         .get();
-      this.addTo(test, setup.systems);
+      this.addTo(test, setup.systems, build);
       return test;
     });
     this.follow(row.id);
     for (const machine of records.ofTest(row.id)) records.publish(machine);
     queue.place();
+    if (build) apps.publish(build.app.id);
     return this.view(row);
   }
 
+  private withFiles({
+    app,
+    build,
+  }: Pick<TestBuild, "app" | "build">): TestBuild {
+    if (build.state !== "ready") {
+      throw new Problem(
+        "not_ready",
+        build.state === "fetching"
+          ? "The files of this build are still downloading"
+          : "The files of this build could not be downloaded",
+      );
+    }
+    return { app, build, files: this.parts.apps.files(build.id) };
+  }
+
+  /** The file of the build that goes on a system, or null for a web build. */
+  private fileFor(
+    { app, build, files }: TestBuild,
+    { system, file }: TestSystem,
+    name: string,
+  ): string | null {
+    const { apps, builds } = this.parts;
+    if (build.url !== null) {
+      if (file === undefined) return null;
+      throw new Problem("bad_request", "A web build has no files");
+    }
+    const id = file ?? apps.picks(app, build, files, [system])[0]?.file;
+    if (id == null) {
+      throw new Problem(
+        "bad_request",
+        `No file of this build works on ${name}. Pick one on the page of the app or leave this system out`,
+      );
+    }
+    const found = files.find((one) => one.id === id);
+    if (!found) throw new Problem("not_found", "This build has no such file");
+    if (found.state !== "ready") {
+      builds.want(found);
+      throw new Problem(
+        "not_ready",
+        `${found.name} is downloading now. Try again when it is here`,
+      );
+    }
+    return found.id;
+  }
+
   /** Puts machines into the queue. */
-  private addTo(test: TestRow, wanted: TestSystem[]) {
+  private addTo(test: TestRow, wanted: TestSystem[], build: TestBuild | null) {
     const { records, systems } = this.parts;
     this.assertNotTooMany(test, wanted.length);
     for (const { system: id, size: asked, file } of wanted) {
@@ -255,9 +315,12 @@ export class Tests {
       if (!offer.hosts.some(({ state }) => state === "ready")) {
         throw new Problem("not_ready", `${offer.name} is not built yet`);
       }
-      if (file !== undefined) {
+      if (file !== undefined && !build) {
         throw new Problem("bad_request", "A file needs a build it is from");
       }
+      const buildFile = build
+        ? this.fileFor(build, { system: id, file }, offer.name)
+        : null;
       const size = asked
         ? offer.sizes.find(
             ({ cpus, memoryMb }) =>
@@ -292,6 +355,7 @@ export class Tests {
           lifetimeSeconds: test.setup.lifetimeSeconds,
           closeAsked: false,
           createdAt: at,
+          buildFile,
         })
         .run();
     }
@@ -326,8 +390,18 @@ export class Tests {
     if (row.endedAt !== null) {
       throw new Problem("conflict", "This test is over. Run it again instead");
     }
+    const { apps } = this.parts;
+    let build: TestBuild | null = null;
+    if (row.setup.build !== undefined) {
+      const found = apps.findBuild(row.setup.build);
+      const app = found && apps.find(found.appId);
+      if (!found || !app) {
+        throw new Problem("not_found", "The build of this test was deleted");
+      }
+      build = this.withFiles({ app, build: found });
+    }
     const added = atomic(records.db, () => {
-      this.addTo(row, [system]);
+      this.addTo(row, [system], build);
       const setup = {
         ...row.setup,
         systems: [...row.setup.systems, system],

@@ -34,6 +34,8 @@ export async function testServer({
   dev = true,
   trustProxy = [] as string[],
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-")),
+  // Nothing listens there, so no test ever asks the real GitHub.
+  githubApi = "http://127.0.0.1:9",
 } = {}) {
   const server = await startServer({
     port: 0,
@@ -41,6 +43,7 @@ export async function testServer({
     dataDir,
     trustProxy,
     dev,
+    githubApi,
   });
   onTestFinished(async () => {
     await server.close();

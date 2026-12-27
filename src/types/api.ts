@@ -1,6 +1,7 @@
 /** Shapes of the HTTP API under /api/v1. */
 import { z } from "zod";
 import { User } from "./accounts.ts";
+import { App, Build } from "./apps.ts";
 import { Count, ErrorBody, Id, Time } from "./common.ts";
 import { hostEvents, serverMethods } from "./host-protocol.ts";
 import { Settings } from "./settings.ts";
@@ -93,6 +94,12 @@ export const serverEvents = {
   "user.deleted": z.object({ id: Id }),
   /** For admins. */
   "settings.changed": Settings,
+  "app.changed": App,
+  /** Also when somebody may not see it any more. */
+  "app.deleted": z.object({ id: Id }),
+  /** At most twice a second while it downloads. */
+  "build.changed": Build,
+  "build.deleted": z.object({ id: Id, app: Id }),
 } as const;
 export type ServerEvent = keyof typeof serverEvents;
 export type ServerEventData<E extends ServerEvent> = z.infer<
