@@ -79,6 +79,8 @@ export function guestRoutes(services: Services): Route[] {
         let soon: NodeJS.Timeout | undefined;
         const look = () => {
           soon = undefined;
+          // It closes a moment after it ended.
+          if (res.writableEnded) return;
           try {
             const text = JSON.stringify(Shared.parse(shares.viewFor(guest)));
             // One that does not read gets the newest once it does.
@@ -102,7 +104,9 @@ export function guestRoutes(services: Services): Route[] {
         const onNews = () => (soon ??= setTimeout(look, TOGETHER_MS));
         records.news.on("changed", onNews);
         const timer = setInterval(look, LOOK_MS);
-        const alive = setInterval(() => res.write(":\n\n"), KEEP_ALIVE_MS);
+        const alive = setInterval(() => {
+          if (!res.writableEnded) res.write(":\n\n");
+        }, KEEP_ALIVE_MS);
         const unwatch = gate.watch(caller, () => res.end());
         res.on("close", () => {
           records.news.off("changed", onNews);

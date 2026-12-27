@@ -95,3 +95,20 @@ it("only remembers so much", () => {
   for (let i = 0; i < 1000; i++) bus.publish("host.changed", host);
   expect(bus.since(start)).toBeNull();
 });
+
+it("does not mind news between the end of a session and the end of its stream", async () => {
+  const { account, services, url } = await testServer({ dev: false });
+  const admin = await account("admin");
+  const { events, sessions, users } = services;
+  const reading = read(`${url}/api/v1/events`, Infinity, undefined, {
+    ...admin.headers,
+  });
+  await expect.poll(() => events["listeners"].size).toBe(1);
+  sessions.endAll(admin.user.id);
+  // The connection is not closed yet, so the stream still listens.
+  expect(events["listeners"].size).toBe(1);
+  users.change(admin.user.id, { email: "alex@example.com" });
+  const names = (await reading).map(({ event }) => event);
+  expect(names).toEqual(["reset"]);
+  await expect.poll(() => events["listeners"].size).toBe(0);
+});

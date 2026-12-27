@@ -22,10 +22,12 @@ export function eventRoutes({ events, gate }: Services): Route[] {
           "Cache-Control": "no-store, no-transform",
           "X-Accel-Buffering": "no",
         });
+        // It closes a moment after it ended, and news still comes until then.
+        const put = (text: string) => {
+          if (!res.writableEnded) res.write(text);
+        };
         const write = (id: string, event: string, data: unknown) => {
-          res.write(
-            `id: ${id}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`,
-          );
+          put(`id: ${id}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
           if (res.writableLength > MAX_WAITING_BYTES) res.destroy();
         };
         const send = ({ id, event, data, audience }: PublishedEvent) => {
@@ -36,7 +38,7 @@ export function eventRoutes({ events, gate }: Services): Route[] {
         if (missed) missed.forEach(send);
         else write(events.lastId, "reset", {});
         const stop = events.subscribe(send);
-        const alive = setInterval(() => res.write(":\n\n"), KEEP_ALIVE_MS);
+        const alive = setInterval(() => put(":\n\n"), KEEP_ALIVE_MS);
         // The browser comes back at once and is asked again who it is.
         const unwatch = gate.watch(caller, () => res.end());
         res.on("close", () => {
