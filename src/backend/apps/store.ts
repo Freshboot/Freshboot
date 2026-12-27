@@ -85,6 +85,7 @@ export class AppStore {
     const coming = this.db
       .select({ bytes: sql<number | null>`SUM(${appUploads.size})` })
       .from(appUploads)
+      .where(eq(appUploads.iso, false))
       .get();
     let downloads = 0;
     for (const bytes of this.reserved.values()) downloads += bytes;
@@ -109,6 +110,10 @@ export class AppStore {
         `The storage for apps is full (${size(used)} of ${size(this.limitBytes)} used). Delete builds or ask an admin to raise the limit`,
       );
     }
+    this.assertDisk(more);
+  }
+
+  assertDisk(more: number): void {
     const { bavail, bsize } = fs.statfsSync(this.parts);
     if (more > bavail * bsize - SPARE_BYTES) {
       throw new Problem("too_large", "The disk of the server is full");

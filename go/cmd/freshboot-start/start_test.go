@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -144,5 +145,48 @@ func TestData(t *testing.T) {
 	}
 	if left, _ := os.ReadDir(folder); len(left) != 0 {
 		t.Errorf("the test file is still there: %v", left)
+	}
+}
+
+func TestHostTokenIsKeptInAFileAndNotPassedOn(t *testing.T) {
+	const token = "made-up-token"
+	t.Setenv(tokenName, token)
+	env := map[string]string{"FRESHBOOT_MODE": "host", "FRESHBOOT_SERVER": "http://example.test", tokenName: " " + token + "\n"}
+	c, err := readConfig(func(name string) string { return env[name] })
+	if err != nil || c.token != token {
+		t.Fatalf("the config has the token %q: %v", c.token, err)
+	}
+	data := t.TempDir()
+	for range 2 {
+		path, err := keepToken(data, c.token)
+		if err != nil {
+			t.Fatal(err)
+		}
+		info, err := os.Stat(path)
+		if err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("the file has the rights %v: %v", info.Mode(), err)
+		}
+		if found, err := os.ReadFile(path); err != nil || string(found) != token+"\n" {
+			t.Errorf("the file has %q: %v", found, err)
+		}
+	}
+	if left, err := os.ReadDir(filepath.Join(data, "keys")); err != nil || len(left) != 1 {
+		t.Errorf("more than the token is there: %v, %v", left, err)
+	}
+	for _, one := range childEnv() {
+		if strings.Contains(one, token) {
+			t.Error("a program we start would get the token")
+		}
+	}
+	env["FRESHBOOT_MODE"] = "all"
+	if c, err := readConfig(func(name string) string { return env[name] }); err != nil || c.token != "" {
+		t.Errorf("the built in host would take the token: %v", err)
+	}
+}
+
+func TestSetEnvReplacesWhatIsThere(t *testing.T) {
+	got := setEnv([]string{"A=1", "B=2", "AB=3"}, "A", "4")
+	if !slices.Equal(got, []string{"B=2", "AB=3", "A=4"}) {
+		t.Errorf("the environment is %v", got)
 	}
 }

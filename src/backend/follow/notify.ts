@@ -39,6 +39,7 @@ const SENTENCES: Record<NoticeKind, (data: NoticeData) => string> = {
     `${d.app} ${d.version} changed after a test used it, so it is build ${d.number} now`,
   follow_failing: (d) =>
     `${d.app}: checking for new releases does not work. ${d.reason ?? ""}`,
+  system_built: (d) => `${d.system} is ready on ${d.host}`,
 };
 
 /** The kinds that also go to webhooks. */
@@ -132,15 +133,19 @@ export class Notifier {
     this.parts = parts;
   }
 
-  tell({ app, kind, data, path, build, test }: Message): void {
-    const { db, events, settings } = this.parts;
-    const all = { ...data, app: app.name };
+  /** Keeps a notice in the app. Only so many of an app, or of the server. */
+  private keep(
+    appId: string | null,
+    ownerId: string | null,
+    { kind, data, path }: { kind: NoticeKind; data: NoticeData; path: string },
+  ): void {
+    const { db, events } = this.parts;
     db.insert(notices)
       .values({
         id: newId("n"),
-        appId: app.id,
+        appId,
         kind,
-        data: all,
+        data,
         path,
         createdAt: new Date().toISOString(),
       })
@@ -148,7 +153,7 @@ export class Notifier {
     const old = db
       .select({ id: notices.id })
       .from(notices)
-      .where(eq(notices.appId, app.id))
+      .where(appId === null ? isNull(notices.appId) : eq(notices.appId, appId))
       .orderBy(desc(notices.createdAt))
       .all()
       .slice(KEPT)
@@ -156,7 +161,22 @@ export class Notifier {
     if (old.length > 0) {
       db.delete(notices).where(inArray(notices.id, old)).run();
     }
-    events.publish("notices.changed", {}, (to) => this.isFor(to, app.ownerId));
+    events.publish("notices.changed", {}, (to) => this.isFor(to, ownerId));
+  }
+
+  /** A system was built, which admins want to hear. */
+  systemBuilt(system: { id: string; name: string }, host: string): void {
+    this.keep(null, null, {
+      kind: "system_built",
+      data: { system: system.name, host },
+      path: `/systems/${system.id}`,
+    });
+  }
+
+  tell({ app, kind, data, path, build, test }: Message): void {
+    const { db, settings } = this.parts;
+    const all = { ...data, app: app.name };
+    this.keep(app.id, app.ownerId, { kind, data: all, path });
     if (!HOOKED.includes(kind)) return;
     const base = settings.get("server.publicUrl");
     const event = {
@@ -275,32 +295,36 @@ export class Notifier {
 
   list(caller: UserCaller): Notice[] {
     const mine = eq(appTable.ownerId, caller.id);
-    return this.parts.db
-      .select({ notice: notices })
-      .from(notices)
-      .innerJoin(appTable, eq(appTable.id, notices.appId))
-      .where(can(caller, "admin") ? or(mine, isNull(appTable.ownerId)) : mine)
-      .orderBy(desc(notices.createdAt))
-      .limit(KEPT)
-      .all()
-      .map(({ notice }) => ({
-        id: notice.id,
-        kind: notice.kind,
-        data: notice.data,
-        path: notice.path,
-        at: notice.createdAt,
-      }));
+    return (
+      this.parts.db
+        .select({ notice: notices })
+        .from(notices)
+        // Without an app it has no owner either, so admins get it.
+        .leftJoin(appTable, eq(appTable.id, notices.appId))
+        .where(can(caller, "admin") ? or(mine, isNull(appTable.ownerId)) : mine)
+        .orderBy(desc(notices.createdAt))
+        .limit(KEPT)
+        .all()
+        .map(({ notice }) => ({
+          id: notice.id,
+          kind: notice.kind,
+          data: notice.data,
+          path: notice.path,
+          at: notice.createdAt,
+        }))
+    );
   }
 
   dismiss(id: string, caller: UserCaller): void {
     const { db, apps, events } = this.parts;
     const row = db.select().from(notices).where(eq(notices.id, id)).get();
-    const app = row && apps.find(row.appId);
-    if (!row || !app || !this.isFor(caller, app.ownerId)) {
+    const app = row?.appId ? apps.find(row.appId) : undefined;
+    const ownerId = app?.ownerId ?? null;
+    if (!row || (row.appId && !app) || !this.isFor(caller, ownerId)) {
       throw new Problem("not_found", "There is no such notice");
     }
     db.delete(notices).where(eq(notices.id, id)).run();
-    events.publish("notices.changed", {}, (to) => this.isFor(to, app.ownerId));
+    events.publish("notices.changed", {}, (to) => this.isFor(to, ownerId));
   }
 
   close(): void {

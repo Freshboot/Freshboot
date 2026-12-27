@@ -87,6 +87,17 @@ type SystemsBuildParams struct {
 	Source  *BuildSource `json:"source,omitzero"`
 }
 
+// File is one in a folder of the host.
+type File struct {
+	Name string `json:"name"`
+	Size int64  `json:"size"`
+}
+
+// SystemsFilesResult answers systems.files.
+type SystemsFilesResult struct {
+	Files []File `json:"files"`
+}
+
 // SystemsLogParams asks for the log of the last build, from a byte on.
 type SystemsLogParams struct {
 	System SystemID `json:"system"`

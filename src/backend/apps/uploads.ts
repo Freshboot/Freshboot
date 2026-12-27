@@ -19,6 +19,8 @@ const KEPT_MS = 24 * 60 * 60_000;
 const CLEAN_MS = 10 * 60_000;
 /** Uploads one person can have at once. */
 const MAX_EACH = 50;
+/** Larger than any Windows ISO. */
+const MAX_ISO_BYTES = 16 * 1024 ** 3;
 
 export class AppUploads {
   private readonly db: Db;
@@ -66,7 +68,7 @@ export class AppUploads {
     return { id, name, size, offset: this.here(id), chunkSize: CHUNK_BYTES };
   }
 
-  create(ownerId: string, name: string, size: number): AppUpload {
+  create(ownerId: string, name: string, size: number, iso = false): AppUpload {
     const mine = this.db
       .select({ n: count() })
       .from(appUploads)
@@ -78,8 +80,14 @@ export class AppUploads {
         `You already have ${MAX_EACH} uploads. They are deleted after a day`,
       );
     }
-    this.store.assertFileSize(size);
-    this.store.assertRoom(size);
+    if (!iso) {
+      this.store.assertFileSize(size);
+      this.store.assertRoom(size);
+    } else if (size > MAX_ISO_BYTES) {
+      throw new Problem("too_large", "This is too large for a Windows ISO");
+    } else {
+      this.store.assertDisk(size);
+    }
     const row = this.db
       .insert(appUploads)
       .values({
@@ -87,6 +95,7 @@ export class AppUploads {
         ownerId,
         name,
         size,
+        iso,
         touchedAt: new Date().toISOString(),
       })
       .returning()
@@ -146,9 +155,12 @@ export class AppUploads {
     return this.view(row);
   }
 
-  /** A finished upload, to make a build of it. */
-  complete(id: string, ownerId: string) {
+  /** A finished upload, to make a build of it or to build Windows from it. */
+  complete(id: string, ownerId: string, iso = false) {
     const row = this.row(id, ownerId);
+    if (row.iso !== iso) {
+      throw new Problem("not_found", "There is no such upload");
+    }
     if (this.busy.has(id) || this.here(id) !== row.size) {
       throw new Problem(
         "conflict",

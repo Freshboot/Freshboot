@@ -88,13 +88,17 @@ export const noticeKinds = [
   "download_failed",
   "release_changed",
   "follow_failing",
+  "system_built",
 ] as const;
 export const NoticeKind = z.enum(noticeKinds);
 export type NoticeKind = z.infer<typeof NoticeKind>;
 
 /** What a notice names. */
 export const NoticeData = z.object({
-  app: z.string(),
+  app: z.string().optional(),
+  /** Of a notice about a system. */
+  system: z.string().optional(),
+  host: z.string().optional(),
   version: z.string().optional(),
   number: z.int().optional(),
   test: z.string().optional(),

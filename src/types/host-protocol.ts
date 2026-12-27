@@ -185,6 +185,13 @@ export const hostMethods = {
     params: z.object({ system: SystemId }),
     result: Nothing,
   },
+  /** Images in the folder "iso" of the data folder, to build Windows from. */
+  "systems.files": {
+    params: Nothing,
+    result: z.object({
+      files: z.array(z.object({ name: FileName, size: Count })).max(200),
+    }),
+  },
   /** A part of what the last build wrote, for when it went wrong. */
   "systems.log": {
     params: z.object({ system: SystemId, from: Count }),

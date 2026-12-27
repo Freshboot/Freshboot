@@ -35,6 +35,8 @@ type Definition struct {
 	// be free on the host for a build.
 	DiskGb  int `json:"diskGb"`
 	BuildGb int `json:"buildGb"`
+	// ResultGb is about what the built system takes on the disk.
+	ResultGb int `json:"resultGb,omitzero"`
 	// Account is who is signed in.
 	Account  *protocol.Account `json:"account,omitzero"`
 	Licenses []protocol.ID     `json:"licenses"`
@@ -84,6 +86,7 @@ func (d Definition) System() protocol.System {
 	return protocol.System{
 		ID: d.ID, Name: d.Name, Family: d.Family, Version: d.Version, Form: d.Form, State: protocol.SystemNotBuilt,
 		Sizes: d.Sizes, Licenses: d.Licenses, Note: d.Note, Account: d.Account, SupportEndsAt: d.SupportEndsAt,
+		BuildMb: d.BuildGb << 10, ResultMb: d.ResultGb << 10,
 	}
 }
 

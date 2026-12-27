@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { isOpen } from "@/lib/machines";
+import { daysLeft } from "@/lib/systems";
 import type { Host } from "@/types/api";
 import type { SystemOffer, Test } from "@/types/tests";
 
@@ -33,16 +34,45 @@ export function noticesOf(
       })),
     ...(systems ?? []).flatMap((system) =>
       system.hosts
-        .filter((host) => host.state === "failed")
+        // Also a failed rebuild of one that is still there.
+        .filter((host) => host.error && !host.build)
         .map((host) => ({
           id: `system:${system.id}:${host.id}`,
           text: t("notices.buildFailed", {
             system: system.name,
             host: host.name,
           }),
-          path: "/systems",
+          path: `/systems/${system.id}`,
         })),
     ),
+    // It is built again on its own before this, so here something is wrong.
+    ...(systems ?? []).flatMap((system) =>
+      system.hosts.flatMap((host) => {
+        const count = host.expiresAt ? daysLeft(host.expiresAt) : Infinity;
+        if (count >= 14) return [];
+        return {
+          id: `evaluation:${system.id}:${host.id}`,
+          text: t("notices.evaluation", {
+            system: system.name,
+            host: host.name,
+            count,
+          }),
+          path: `/systems/${system.id}`,
+        };
+      }),
+    ),
+    ...(systems ?? [])
+      .filter(
+        ({ supportEndsAt, hosts }) =>
+          supportEndsAt &&
+          Date.parse(supportEndsAt) < Date.now() &&
+          hosts.some((host) => host.state === "ready"),
+      )
+      .map((system) => ({
+        id: `support:${system.id}`,
+        text: t("notices.supportEnded", { system: system.name }),
+        path: `/systems/${system.id}`,
+      })),
     ...(tests ?? []).flatMap((test) =>
       test.machines
         .filter((machine) => machine.state.state === "failed")

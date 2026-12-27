@@ -82,6 +82,11 @@ export interface ScreenOptions {
   small?: { width: number; fps: number };
   /** Take control at the start when nobody else has it. */
   control?: boolean;
+  /**
+   * The socket of a screen that is not the one of a machine, to watch only,
+   * like the one of a build. Then `machine` only names it.
+   */
+  path?: string;
 }
 
 const PING_MS = 2000;
@@ -306,7 +311,8 @@ export class ScreenSession {
   private connect() {
     const { machine, share } = this.options;
     const from = share === undefined ? "" : `shared/${share}/`;
-    const path = `/ws/v1/${from}machines/${machine}/screen`;
+    const path =
+      this.options.path ?? `/ws/v1/${from}machines/${machine}/screen`;
     const url = new URL(path, location.href);
     url.protocol = url.protocol.replace("http", "ws");
     const socket = new WebSocket(url);
@@ -342,6 +348,8 @@ export class ScreenSession {
       if (this.socket !== socket) return;
       if (code === 1008)
         return this.end({ code: "no_access", message: reason });
+      // What is not a machine does not come back once it ended.
+      if (this.options.path && ended) return this.end(ended);
       this.lost(ended);
     };
   }
@@ -524,6 +532,8 @@ export class ScreenSession {
   /** The socket can't say why it did not open, so the machine is asked. */
   private async reconnect() {
     this.set({ retryAt: null });
+    // Nothing to ask about, the socket is all there is.
+    if (this.options.path) return this.connect();
     let machine: MachineLook;
     try {
       machine = await this.findMachine();

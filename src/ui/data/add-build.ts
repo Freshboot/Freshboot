@@ -6,6 +6,7 @@ import { createStore } from "@/data/store";
 import { ask, get, RequestFailed } from "@/lib/api";
 import { readLocal, saveLocal } from "@/lib/local-storage";
 import { AppUpload, Build } from "@/types/apps";
+import { Upload } from "@/types/tests";
 
 export interface UploadJob {
   id: string;
@@ -21,12 +22,15 @@ const RETRY_MS = [1000, 2000, 5000, 10_000, 15_000, 30_000];
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-const keyOf = ({ name, size, lastModified }: File) =>
-  `freshboot-upload:${size}:${lastModified}:${name}`;
+/** Where an upload is started. */
+type Kind = "/app-uploads" | "/iso-uploads";
+
+const keyOf = (kind: Kind, { name, size, lastModified }: File) =>
+  `freshboot${kind.replace("/", "-")}:${size}:${lastModified}:${name}`;
 
 /** The upload of this file that was cut before, or a new one. */
-async function begin(file: File): Promise<AppUpload> {
-  const before = readLocal(keyOf(file));
+async function begin(kind: Kind, file: File): Promise<AppUpload> {
+  const before = readLocal(keyOf(kind, file));
   if (before) {
     try {
       const found = await get(`/app-uploads/${before}`, AppUpload);
@@ -37,11 +41,11 @@ async function begin(file: File): Promise<AppUpload> {
   }
   const made = await ask(
     "POST",
-    "/app-uploads",
+    kind,
     { name: file.name, size: file.size },
     AppUpload,
   );
-  saveLocal(keyOf(file), made.id);
+  saveLocal(keyOf(kind, file), made.id);
   return made;
 }
 
@@ -55,8 +59,9 @@ const passing = (problem: unknown) =>
 async function upload(
   file: File,
   sent: (bytes: number) => void,
+  kind: Kind = "/app-uploads",
 ): Promise<string> {
-  const started = await begin(file);
+  const started = await begin(kind, file);
   const { id, chunkSize } = started;
   let { offset } = started;
   let failures = 0;
@@ -87,6 +92,8 @@ async function upload(
   return id;
 }
 
+let jobNumber = 0;
+
 const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 
 function job(id: string, change: UploadJob | null) {
@@ -100,6 +107,26 @@ function job(id: string, change: UploadJob | null) {
   } else window.removeEventListener("beforeunload", warn);
 }
 
+/** Sends a Windows ISO in pieces, and gives what to build from. */
+export async function uploadIso(
+  file: File,
+  onProgress: (fraction: number) => void,
+): Promise<Upload> {
+  const id = `upload-${++jobNumber}`;
+  const report = (bytes: number) => {
+    const fraction = file.size ? bytes / file.size : 1;
+    job(id, { id, name: file.name, percent: Math.floor(fraction * 100) });
+    onProgress(fraction);
+  };
+  try {
+    report(0);
+    const sent = await upload(file, report, "/iso-uploads");
+    return await ask("POST", `/iso-uploads/${sent}`, undefined, Upload);
+  } finally {
+    job(id, null);
+  }
+}
+
 export interface AddOptions {
   /** Adds to this app. Missing finds the app or makes one. */
   app?: string;
@@ -108,8 +135,6 @@ export interface AddOptions {
   /** Opens a link as a web page, whatever it is. */
   as?: "web";
 }
-
-let jobNumber = 0;
 
 /**
  * `what` is the files somebody picked, or a link they typed. `onProgress`

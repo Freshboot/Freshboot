@@ -11,7 +11,7 @@ import { startServer } from "../../src/backend/server.ts";
 const root = path.resolve(import.meta.dirname, "../..");
 const PASSWORD = "correct horse battery staple";
 
-async function startApp(dev) {
+async function startApp(dev, hostArgs = []) {
   const dataDir = fs.mkdtempSync(
     path.join(os.tmpdir(), "freshboot-check-data-"),
   );
@@ -28,6 +28,7 @@ async function startApp(dev) {
     path.join(root, "go/bin/freshboot-host"),
     [
       "--fake",
+      ...hostArgs,
       `--server=${url}`,
       `--token-file=${path.join(dataDir, "keys/host-token")}`,
     ],
@@ -216,6 +217,69 @@ async function seed(context, url) {
   };
 }
 
+/** The screens of building a system, on a host where nothing is built yet. */
+function buildViews(context, url) {
+  const api = (method, route, data) => call(context, url, method, route, data);
+  const here = async (id) => (await api("GET", `/systems/${id}`)).hosts[0];
+  const until = async (id, done) => {
+    for (let tries = 0; !done(await here(id)); tries++) {
+      if (tries > 400) throw new Error(`the build of ${id} did not get there`);
+      await new Promise((next) => setTimeout(next, 100));
+    }
+  };
+  const build = (id) => api("POST", `/hosts/builtin/systems/${id}/build`, {});
+  const view = (screen, route, more) => ({
+    screen,
+    url: `${url}${route}`,
+    ready: "main h1",
+    ...more,
+  });
+  return [
+    view("first-run", "/welcome"),
+    view("system-not-built", "/systems/windows-11"),
+    view("build-dialog", "", {
+      async prepare(page) {
+        await page.goto(`${url}/tests/new`);
+        await page.getByRole("button", { name: "Build Windows 11" }).click();
+        await page.getByRole("dialog").getByRole("checkbox").waitFor();
+      },
+    }),
+    view("build-dialog-iso", "", {
+      async prepare(page) {
+        await page.goto(`${url}/tests/new`);
+        await page.getByRole("button", { name: "Build Windows 11" }).click();
+        await page
+          .getByRole("combobox", { name: "Where Windows comes from" })
+          .click();
+        await page.getByRole("option", { name: "My own ISO" }).click();
+        await page.getByRole("button", { name: "Upload an ISO" }).waitFor();
+      },
+    }),
+    view("system-failed", "", {
+      async prepare(page) {
+        // The first build of Fedora fails on such a host.
+        const now = await here("fedora-45");
+        if (!now.error && !now.build) await build("fedora-45");
+        await until("fedora-45", (host) => host.error);
+        await page.goto(`${url}/systems/fedora-45`);
+        await page.getByRole("button", { name: "Try again" }).waitFor();
+      },
+    }),
+    view("system-building", "", {
+      async prepare(page) {
+        const now = await here("ubuntu-26.04");
+        if (now.state === "ready" && !now.build) {
+          await api("DELETE", "/hosts/builtin/systems/ubuntu-26.04");
+        }
+        if (!now.build) await build("ubuntu-26.04");
+        await until("ubuntu-26.04", (host) => host.build?.screen);
+        await page.goto(`${url}/systems/ubuntu-26.04`);
+        await page.locator("[data-phase=live]").waitFor();
+      },
+    }),
+  ];
+}
+
 /** Links to share: each opens in a browser where nobody is signed in. */
 async function seedLinks(context, url) {
   const api = (method, route, data) => call(context, url, method, route, data);
@@ -272,6 +336,10 @@ export async function openApp(browser) {
     // The second one stays without an account.
     const empty = await startApp(false);
     stops.push(empty.stop);
+    const unbuilt = await startApp(true, ["--fake-empty"]);
+    stops.push(unbuilt.stop);
+    const builder = await browser.newContext();
+    stops.push(() => builder.close());
 
     const seeded = await browser.newContext();
     const ids = await seed(seeded, own.url);
@@ -479,6 +547,8 @@ export async function openApp(browser) {
       }),
       sharing("settings-links", "/settings/links"),
       signedIn("systems", "/systems"),
+      signedIn("system", "/systems/debian-13"),
+      ...buildViews(builder, unbuilt.url),
       signedIn("new-test", "/tests/new"),
       signedIn("new-test-build", "", {
         async prepare(page) {

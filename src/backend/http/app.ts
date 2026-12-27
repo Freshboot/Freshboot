@@ -107,8 +107,10 @@ export function createApp({ routes, rules, gate, ui }: AppParts): Express {
   if (ui) {
     app.use(express.static(ui, { index: false }));
     app.use((req, res, next) => {
-      // A missing file must stay a 404 and not become the page.
-      if (req.method !== "GET" || path.extname(req.path)) return next();
+      // A missing file must stay a 404 and not become the page. The page of a
+      // system only looks like a file, its id can have a dot.
+      const file = path.extname(req.path) && !req.path.startsWith("/systems/");
+      if (req.method !== "GET" || file) return next();
       res.set("Cache-Control", "no-cache");
       res.sendFile("index.html", { root: ui });
     });

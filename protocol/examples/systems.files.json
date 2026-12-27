@@ -1,0 +1,19 @@
+{
+  "from": "server",
+  "method": "systems.files",
+  "request": {
+    "type": "request",
+    "id": "s_46",
+    "method": "systems.files",
+    "params": {}
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_46",
+      "result": {
+        "files": [{ "name": "Win11_25H2_English_x64.iso", "size": 7736000512 }]
+      }
+    }
+  ]
+}

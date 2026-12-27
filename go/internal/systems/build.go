@@ -72,9 +72,11 @@ type Job struct {
 	// Made is what the build finds out about the system.
 	Made Made
 
-	watch   Watch
-	mu      sync.Mutex
-	now     protocol.BuildProgress
+	watch Watch
+	mu    sync.Mutex
+	now   protocol.BuildProgress
+	// plan has the message of each step.
+	plan    []string
 	told    time.Time
 	started time.Time
 }
@@ -125,7 +127,9 @@ func (j *Job) begin(step Step, number, steps int) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.Logf("Step %d of %d: %s", number, steps, step.Message)
-	j.tell(protocol.BuildProgress{Step: step.ID, Number: number, Steps: steps, Message: step.Message, StartedAt: j.started})
+	j.tell(protocol.BuildProgress{
+		Step: step.ID, Number: number, Steps: steps, Message: step.Message, StartedAt: j.started, Plan: j.plan,
+	})
 }
 
 // Show lets people watch a screen, until it is called with nil. The Maker closes
@@ -362,6 +366,9 @@ func (f *Factory) steps(ctx context.Context, job *Job, maker Maker, was *unfinis
 	defer end()
 	steps = append(steps, own...)
 	first := slices.IndexFunc(steps, func(s Step) bool { return s.ID == was.Done }) + 1
+	for _, step := range steps {
+		job.plan = append(job.plan, step.Message)
+	}
 	for i, step := range steps {
 		if i < first {
 			continue

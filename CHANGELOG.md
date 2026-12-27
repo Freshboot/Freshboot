@@ -21,7 +21,12 @@
 - Debian 13 with Xfce, Ubuntu 26.04 with GNOME and Fedora 45 with KDE Plasma, built from the official images without a question. They are like a fresh install, already signed in and without popups
 - Windows 11 Pro, built from Microsoft's own download without a question or a key. It is not activated, and having a license is up to you
 - Windows 11 from your own ISO and key, or from the 90 day evaluation, which is built again before it ends
-- Watch a system while it is built, read its log, cancel it. One that works stays until the new one is done
+- A first run after the first account: it checks the server, suggests a first system and follows the build to the first machine
+- Watch a system while it is built, with its steps, screen and log, and cancel it. One that works stays until the new one is done
+- Systems page with state, hosts, disk use, build date, support end and open machines, where admins build, update and delete
+- Licenses are asked for once and kept with who accepted them
+- Notices when a system is built or failed to build, and when its maker stopped updating it
+- A host container takes its token from `FRESHBOOT_HOST_TOKEN`
 - Update the packages of a system, by hand or every month
 - `freshboot-host systems build` builds a system from the command line
 - `freshboot-host check` says in plain words if a server can run machines

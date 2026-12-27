@@ -37,6 +37,7 @@ export function navigate(to: string, { replace = false } = {}) {
 
 export type Route =
   | { page: "tests" | "new-test" | "apps" | "results" | "systems" | "missing" }
+  | { page: "system"; system: string }
   | { page: "app"; app: string }
   | { page: "test"; test: string }
   | { page: "compare"; a: string; b: string }
@@ -44,11 +45,16 @@ export type Route =
   | { page: "settings"; section: string | null };
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** A system id can have dots, like ubuntu-26.04. */
+const SYSTEM = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 
 /** What an address shows. */
 export function routeOf(path: string): Route {
   const parts = path.split("/").filter(Boolean);
   const [first = "tests", second, third] = parts;
+  if (first === "systems" && second && !third && SYSTEM.test(second)) {
+    return { page: "system", system: second };
+  }
   if (parts.length > 3 || (second && !ID.test(second))) {
     return { page: "missing" };
   }

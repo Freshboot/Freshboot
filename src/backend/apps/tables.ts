@@ -72,6 +72,8 @@ export const appUploads = sqliteTable("app_uploads", {
   name: text().notNull(),
   size: integer().notNull(),
   touchedAt: text("touched_at").notNull(),
+  /** A Windows ISO, which is not part of the apps. */
+  iso: integer({ mode: "boolean" }).notNull().default(false),
 });
 export type AppUploadRow = typeof appUploads.$inferSelect;
 

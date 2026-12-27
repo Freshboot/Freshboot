@@ -142,6 +142,16 @@
     "DELETE /api/v1/hosts/:id/systems/:system": {
       "access": "admin"
     },
+    "GET /api/v1/licenses": {
+      "access": "admin"
+    },
+    "GET /api/v1/hosts/:id/iso-files": {
+      "access": "admin"
+    },
+    "WS /ws/v1/hosts/:id/systems/:system/screen": {
+      "access": "admin",
+      "note": "Only to watch. No input reaches the machine that is being set up."
+    },
     "GET /api/v1/tests": {
       "access": "viewer",
       "note": "Your own or public tests."
@@ -348,6 +358,13 @@
     },
     "PUT /api/v1/builds/:id/picks/:system": {
       "access": "member",
+      "note": "Only your own."
+    },
+    "POST /api/v1/iso-uploads": {
+      "access": "admin"
+    },
+    "POST /api/v1/iso-uploads/:id": {
+      "access": "admin",
       "note": "Only your own."
     },
     "POST /api/v1/app-uploads": {

@@ -62,7 +62,8 @@ export const webhooks = sqliteTable("webhooks", {
 
 export const notices = sqliteTable("notices", {
   id: text().primaryKey(),
-  appId: text("app_id").notNull(),
+  /** Null for a notice about the server, which goes to the admins. */
+  appId: text("app_id"),
   kind: text().$type<NoticeKind>().notNull(),
   data: text({ mode: "json" }).$type<NoticeData>().notNull(),
   path: text().notNull(),

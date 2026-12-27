@@ -10,6 +10,7 @@
   ],
   "diskGb": 64,
   "buildGb": 20,
+  "resultGb": 9,
   "account": { "user": "user", "password": "freshboot" },
   "note": "Ubuntu is free to use. It comes from ubuntu.com",
   "supportEndsAt": "2031-05-29T00:00:00Z",

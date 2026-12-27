@@ -57,7 +57,7 @@ interface Parts {
  * Passes a message on without looking at it. The one who sends has to pause
  * while the other side is slow.
  */
-function pass(data: Buffer, from: WebSocket, to: WebSocket) {
+export function pass(data: Buffer, from: WebSocket, to: WebSocket) {
   if (to.readyState !== to.OPEN) return;
   to.send(data, { binary: true }, () => {
     if (from.isPaused && to.bufferedAmount < LOW) from.resume();

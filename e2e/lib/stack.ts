@@ -29,6 +29,7 @@ async function openStack(
   dataDir: string,
   dev: boolean,
   githubApi: string,
+  emptyHost: boolean,
 ): Promise<Stack> {
   const start = (port: number) =>
     startServer({
@@ -51,6 +52,7 @@ async function openStack(
       path.join(root, "go/bin/freshboot-host"),
       [
         "--fake",
+        ...(emptyHost ? ["--fake-empty"] : []),
         `--server=${url}`,
         `--token-file=${tokenFile}`,
         ...(data ? [`--data=${data}`] : []),
@@ -112,14 +114,17 @@ export const test = base.extend<{
   stack: Stack;
   dev: boolean;
   githubApi: string;
+  emptyHost: boolean;
 }>({
   // Set with test.use({ dev: false }) to sign in for real.
   dev: [true, { option: true }],
   // Nothing listens there, so no test ever asks the real GitHub.
   githubApi: ["http://127.0.0.1:9", { option: true }],
-  stack: async ({ dev, githubApi }, use) => {
+  // Nothing is built yet, and a build takes 20 seconds.
+  emptyHost: [false, { option: true }],
+  stack: async ({ dev, githubApi, emptyHost }, use) => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-e2e-"));
-    const stack = await openStack(dataDir, dev, githubApi);
+    const stack = await openStack(dataDir, dev, githubApi, emptyHost);
     try {
       await stack.startHost();
       await use(stack);

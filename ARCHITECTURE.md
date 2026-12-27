@@ -89,6 +89,9 @@ The first two are the same for every system, the others come from the `Maker`. `
 - A line like `::progress 40 Installing the desktop` from a script is what people see. Everything else goes to `build.log`, which `systems.log` gives in parts. While a machine is being set up, people can watch its screen with a stream of the kind `build`.
 - `::version` and `::expires` say what was installed and until when it works. `build.json` in the folder of the build keeps both, and where the files came from.
 - An update (`refresh`) starts with a copy of the disk that is there and runs `update` instead of `setup`. The setting `systems.monthlyUpdates` does that for systems older than 30 days. It is off at first.
+- The progress of a build has a `plan` with what each step does, and `screen` says there is something to watch. The server passes that screen to admins on `/ws/v1/hosts/:id/systems/:system/screen`. It is only to watch, no input reaches the machine.
+- A license a system needs is accepted once. The server keeps who did and when (`accepted_licenses`) and sends it with every later build. A build that did not start keeps nothing.
+- `resultGb` in `system.json` is about what the built system takes, as measured, so people know before they build.
 - A build that the host program took down goes on by itself, at most 3 times.
 
 The account of Linux systems is `user` with the password `freshboot`. It is signed in by itself. Its keyring has no password, or the first app that keeps a secret would ask for one.
@@ -335,6 +338,7 @@ The server asks the host:
 | Methods                                                           | For                                                                |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------ |
 | `systems.list`, `.build`, `.cancel`, `.delete`, `.log`            | Systems of this host. A build answers at once and reports by event |
+| `systems.files`                                                   | The `.iso` files in the folder `iso` of its data folder            |
 | `machine.open`, `.list`, `.wipe`, `.close`, `.limits`             | The life of a machine. The server makes the id                     |
 | `machine.put_file`, `.list_files`, `.install`, `.launch`, `.exec` | Files, apps and commands                                           |
 | `machine.input`, `.clipboard`, `.screenshot`, `.logs`, `.record`  | What a person can do, for the API                                  |
@@ -442,6 +446,7 @@ A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fe
 `POST /api/v1/builds` takes uploads or a link, so whatever a person drops or types goes to one place.
 
 - A file goes up first: `POST /api/v1/app-uploads`, then pieces of at most 8 MB with `PUT /api/v1/app-uploads/:id?offset=N`. What arrived stays, so a cut upload asks where it is and goes on. An upload nobody goes on with is deleted after a day.
+- A Windows ISO goes up the same way, started by an admin with `POST /api/v1/iso-uploads`. `POST /api/v1/iso-uploads/:id` makes what arrived an upload like any other, and its id is the `source.upload` of a build. It does not count as app storage.
 - A link to a repo or release on GitHub, GitLab, Gitea or Forgejo reads the release with its API, keeps its version and notes, and downloads only the files some system gets. Choosing another file downloads it then. A person can save a token for private repos, sealed in the database and only sent to the API.
 - Any other link is asked first. The answer says if it is a page or a file, not the end of the name.
 - Downloads go on in the background while the build is `fetching`, and start again after a restart.
@@ -480,6 +485,7 @@ A provider knows one kind of server: it reads a link, lists releases, lists the 
 - A release that changes later gets the new files in its build if no test used it. Else it becomes a second build.
 - A follow can open a test of each new build, with recording on and an end time, as the owner of the app and within their limits.
 - `notify.ts` writes a notice for the owner of the app and sends the webhooks of the app and the server through the safe fetch, with three tries. Webhook addresses are sealed, only their host is shown.
+- A finished system build writes a notice without an app, which only admins see. What is wrong and stays wrong, like a failed build or a system its maker stopped updating, is not a notice. The web app works it out from what it shows (`shell/notices.ts`).
 
 `tests/follow` has recorded answers of each server. `FRESHBOOT_LIVE=1 npx vitest run src/backend/tests/follow/live.test.ts` asks the real ones.
 
@@ -715,6 +721,8 @@ Every change by a person is an entry: `audit.write(context, …)` with an action
 - `lib/router.ts`: a few lines of our own instead of a router library. Every place has an address, like `/tests/:id/:machine` or `/settings/:section`, so reload and back work. There are no tabs inside the app.
 - `data/`: `session.ts` knows who is signed in. `live.ts` holds the one event stream of the app, with open tests, systems, hosts and jobs. A page loads the rest with `useLoad`, which loads again on an event or `reset`.
 - `find/`: the Find box. What it can find comes from sources added with `registerFindSource`.
+- `first-run/`: the page after the first account. It shows what the built in host found about the server and builds the first system.
+- `systems/`: the page of one system, where a build is watched with its steps, screen and log, and the dialogs to build one.
 - `new-test/`: the page that opens tests. `recognize.ts` says what a typed text looks like while somebody types, the server has the last word. A click on Open waits for the file when it is still on its way.
 - `machines/`: the wall and the view of one machine. `wall-layout.ts` finds the largest picture height where all cards fit, `details.ts` remembers which tab of the side list is open, `use-timeline.ts` loads what happened and keeps it current. Closed machines get a small card below the others. Only machines on the page have a screen connection.
 - `lib/machines.ts`: the words and color of each machine state, the same ones everywhere.
@@ -760,7 +768,7 @@ Names of folders and files are made from our own ids. A name from a person or a 
 
 `docker/Dockerfile` makes the one image, `docker-bake.hcl` puts our QEMU and ffmpeg into it, and `scripts/build-image.sh` builds it. Machines need amd64. The arm64 image only has the server. `compose.yaml` is what people use.
 
-`freshboot-start` is the first program. `FRESHBOOT_MODE` says what it runs: `all`, `server` for the web app alone, or `host` for one more host, which needs `FRESHBOOT_SERVER` and its token in `/data/keys/host-token`.
+`freshboot-start` is the first program. `FRESHBOOT_MODE` says what it runs: `all`, `server` for the web app alone, or `host` for one more host, which needs `FRESHBOOT_SERVER` and its token, as `FRESHBOOT_HOST_TOKEN` or in the file `/data/keys/host-token`. A token from the variable is written to that file, readable by root only, and taken out of the environment of everything that starts.
 
 - The host starts when the server answers. A part that crashes starts again after 1 to 30 seconds and the other one stays, so machines live on when the server crashes.
 - When a part never worked, the container ends with the reason. That is so for a data folder that can't be written, or a database from a newer Freshboot.
@@ -800,6 +808,7 @@ Rootless Docker and rootless Podman work too. There the person who runs the cont
 | `FRESHBOOT_DEV`               | off                      | Development only: everyone is an admin                   |
 | `FRESHBOOT_GITHUB_API`        | `https://api.github.com` | Where GitHub releases are read. Another one is for tests |
 | `FRESHBOOT_SERVER`            | `http://127.0.0.1:8400`  | Where the host finds the server                          |
+| `FRESHBOOT_HOST_TOKEN`        | none                     | Token of a host container, `FRESHBOOT_MODE=host` only    |
 | `FRESHBOOT_HOST_TOKEN_FILE`   | `/data/keys/host-token`  | File with the token of the host                          |
 | `FRESHBOOT_FFMPEG`            | `ffmpeg`                 | The ffmpeg for video, recordings and clips               |
 | `FRESHBOOT_VIDEO_ENCODER`     | `software`               | Or `vaapi` or `nvenc`                                    |
@@ -816,5 +825,7 @@ Rootless Docker and rootless Podman work too. There the person who runs the cont
 ## The fake host
 
 `freshboot-host --fake` needs no KVM. It has every system, opens machines in 200 ms (3 seconds for Android), draws a screen that shows the pointer and typed keys, beeps, runs a pretend terminal and makes artifacts. Everything but the machines is the real host, so the server, the UI and the browser tests can't tell. It says that it is fake in its facts, and the UI shows that.
+
+With `--fake-empty` nothing is built yet, a build takes 20 seconds and the first one of Fedora fails.
 
 To see the unhappy paths, put one of these in the name of the file you install: `slow`, `fail-install`, `fail-launch` or `no-window`. With `video` the app plays a film with sound. `go/internal/fake/machine.go` has all of them.

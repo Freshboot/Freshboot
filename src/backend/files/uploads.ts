@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { sha256Of } from "../apps/store.ts";
 import type { Upload } from "../../types/tests.ts";
 import { newId } from "../crypto/tokens.ts";
 import { Problem } from "../http/errors.ts";
@@ -107,16 +108,25 @@ export class Uploads {
       if (left > 0) this.arriving.set(ownerId, left);
       else this.arriving.delete(ownerId);
     }
-    const kept: Kept = {
-      id,
-      ownerId,
-      name,
-      size: bytes,
-      sha256: hash.digest("hex"),
-      path: file,
-      deletedAt: Date.now() + KEPT_MS,
-    };
-    this.kept.set(id, kept);
+    const sha256 = hash.digest("hex");
+    return this.keep({ id, ownerId, name, size: bytes, sha256, path: file });
+  }
+
+  /** Takes over a file that arrived in pieces. */
+  async adopt(
+    ownerId: string,
+    { name, size, path: from }: { name: string; size: number; path: string },
+  ): Promise<Upload> {
+    const sha256 = await sha256Of(from);
+    const id = newId("f");
+    const file = path.join(this.dir, id);
+    fs.renameSync(from, file);
+    return this.keep({ id, ownerId, name, size, sha256, path: file });
+  }
+
+  private keep(upload: Omit<Kept, "deletedAt">): Upload {
+    const kept: Kept = { ...upload, deletedAt: Date.now() + KEPT_MS };
+    this.kept.set(kept.id, kept);
     return { ...kept, deletedAt: new Date(kept.deletedAt).toISOString() };
   }
 

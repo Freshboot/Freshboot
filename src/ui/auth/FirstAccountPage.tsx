@@ -4,6 +4,7 @@ import { NewAccountForm } from "@/auth/NewAccountForm";
 import { refreshSession } from "@/data/session";
 import { send } from "@/lib/api";
 import { codeOf } from "@/lib/errors";
+import { navigate } from "@/lib/router";
 
 export function FirstAccountPage() {
   const { t } = useTranslation();
@@ -19,6 +20,8 @@ export function FirstAccountPage() {
             if (codeOf(problem) === "conflict") await refreshSession();
             throw problem;
           }
+          // Whoever set it up goes on to build the first system.
+          navigate("/welcome", { replace: true });
           await refreshSession();
         }}
       />

@@ -14,3 +14,9 @@ export const hosts = sqliteTable("hosts", {
   systems: text({ mode: "json" }).$type<Host["systems"]>().notNull(),
 });
 export type HostRow = typeof hosts.$inferSelect;
+
+export const acceptedLicenses = sqliteTable("accepted_licenses", {
+  license: text().primaryKey(),
+  by: text("accepted_by").notNull(),
+  at: text("accepted_at").notNull(),
+});

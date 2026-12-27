@@ -9,6 +9,7 @@ import { followRoutes } from "../follow/routes/follow.ts";
 import { fileRoutes } from "../files/routes/files.ts";
 import { hostRoutes } from "../hosts/routes/hosts.ts";
 import { systemRoutes } from "../hosts/routes/systems.ts";
+import { buildScreenSockets } from "../hosts/build-screen.ts";
 import { hostSockets } from "../hosts/sockets.ts";
 import { actionRoutes } from "../machines/routes/actions.ts";
 import { machineRoutes } from "../machines/routes/machines.ts";
@@ -69,5 +70,9 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
 
 /** Every WebSocket. */
 export function allSockets(services: Services): SocketRoute[] {
-  return [...hostSockets(services), ...screenSockets(services)];
+  return [
+    ...hostSockets(services),
+    ...screenSockets(services),
+    ...buildScreenSockets(services),
+  ];
 }

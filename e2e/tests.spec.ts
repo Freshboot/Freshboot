@@ -230,6 +230,7 @@ test.describe("with accounts", () => {
   }) => {
     await page.goto("/");
     await signUp(page, "alex");
+    await page.getByRole("button", { name: "Skip for now" }).click();
     await choose(page, "Debian 13", "Windows 11");
     await page.getByRole("button", { name: "Open 2 machines" }).click();
     await isIn(card(page, "Debian 13"), "ready");

@@ -85,6 +85,7 @@ func (b *build) Progress(progress protocol.BuildProgress) {
 		if s.State != protocol.SystemReady {
 			s.State = protocol.SystemBuilding
 		}
+		progress.Screen = b.watched != nil
 		s.Build = &progress
 	})
 }
@@ -107,6 +108,13 @@ func (b *build) Screen(source screen.Source) {
 	if before != nil {
 		_ = before.Close() // It has nothing of its own to close.
 	}
+	b.change(func(s *protocol.System) {
+		if s.Build != nil {
+			now := *s.Build
+			now.Screen = session != nil
+			s.Build = &now
+		}
+	})
 }
 
 // watchOnly is a screen that people can only look at. A click could ruin what

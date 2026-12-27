@@ -2,6 +2,8 @@ import { z } from "zod";
 import { PageQuery, pageOf } from "../../../types/api.ts";
 import { Id } from "../../../types/common.ts";
 import {
+  AcceptedLicense,
+  HostFile,
   ProductKey,
   SourceKind,
   SystemId,
@@ -45,13 +47,8 @@ const BuildSource = z
 
 const onHost = z.object({ id: Id, system: SystemId });
 
-export function systemRoutes({
-  audit,
-  hostFiles,
-  hosts,
-  systems,
-  uploads,
-}: Services): Route[] {
+export function systemRoutes(services: Services): Route[] {
+  const { audit, hostFiles, hosts, licenses, systems, uploads } = services;
   const find = ({ id, system: wanted }: z.infer<typeof onHost>) => {
     const host = hosts.get(id);
     const system = host.toJSON().systems.find((one) => one.id === wanted);
@@ -93,12 +90,31 @@ export function systemRoutes({
       handle: ({ params }) => systems.get(params.id),
     }),
     defineRoute({
+      method: "GET",
+      path: "/api/v1/licenses",
+      tag: "Systems",
+      summary: "Licenses that were accepted, with who and when",
+      response: z.object({ licenses: z.array(AcceptedLicense) }),
+      handle: () => ({ licenses: licenses.list() }),
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/hosts/:id/iso-files",
+      tag: "Systems",
+      summary: "Images in the data folder of a host",
+      description:
+        'The .iso files in the folder "iso" of its data folder, to build Windows from.',
+      params: z.object({ id: Id }),
+      response: z.object({ files: z.array(HostFile) }),
+      handle: ({ params }) => hosts.get(params.id).request("systems.files", {}),
+    }),
+    defineRoute({
       method: "POST",
       path: "/api/v1/hosts/:id/systems/:system/build",
       tag: "Systems",
       summary: "Starts to build a system on a host",
       description:
-        "It answers when the build has started. Follow it in the system. A system that is there keeps working until the new one is done.",
+        "It answers when the build has started. Follow it in the system. A system that is there keeps working until the new one is done. A license has to be accepted once, later builds use that.",
       params: onHost,
       body: z.object({
         /** Licenses of the system you read and accept. */
@@ -130,10 +146,15 @@ export function systemRoutes({
             : hostFiles.offer(host.id, uploads.get(upload, userOf(caller).id));
         const by = userOf(caller).name;
         const at = new Date().toISOString();
+        const before = licenses.of(system.licenses);
+        const fresh = system.licenses
+          .filter((license) => accepted.includes(license))
+          .filter((license) => !before.some((one) => one.license === license))
+          .map((license) => ({ license, by, at }));
         try {
           await host.request("systems.build", {
             system: system.id,
-            accepted: accepted.map((license) => ({ license, by, at })),
+            accepted: refresh ? [] : [...before, ...fresh],
             refresh,
             ...(source && { source: { ...from, file: offered?.ref } }),
           });
@@ -141,6 +162,7 @@ export function systemRoutes({
           offered?.withdraw();
           throw error;
         }
+        licenses.keep(fresh);
         // The host fetches it while it builds.
         if (offered) setTimeout(offered.withdraw, UPLOAD_MS).unref();
         const action = refresh

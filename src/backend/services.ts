@@ -20,6 +20,7 @@ import { HostFiles } from "./files/host-files.ts";
 import { Uploads } from "./files/uploads.ts";
 import { Follows } from "./follow/follows.ts";
 import { Notifier } from "./follow/notify.ts";
+import { Licenses } from "./hosts/licenses.ts";
 import { HostRegistry } from "./hosts/registry.ts";
 import { HostStreams } from "./hosts/streams.ts";
 import { Systems } from "./hosts/systems.ts";
@@ -57,6 +58,7 @@ export interface Services {
   hosts: HostRegistry;
   streams: HostStreams;
   systems: Systems;
+  licenses: Licenses;
   rules: NetworkRules;
   records: Records;
   machines: Machines;
@@ -126,6 +128,7 @@ export function createServices(config: Config): Services {
 
   const streams = new HostStreams();
   const systems = new Systems(hosts, events);
+  const licenses = new Licenses(db);
   const updates = new SystemUpdates(hosts, settings);
   const rules = new NetworkRules(settings);
   const records = new Records({ db, events, hosts, users });
@@ -216,6 +219,7 @@ export function createServices(config: Config): Services {
     network: rules,
     events,
   });
+  systems.news.on("built", (system, host) => notify.systemBuilt(system, host));
   const follows = new Follows({
     db,
     vault,
@@ -247,6 +251,7 @@ export function createServices(config: Config): Services {
     hosts,
     streams,
     systems,
+    licenses,
     rules,
     records,
     machines,

@@ -8,6 +8,8 @@ import (
 	"io"
 	"log/slog"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -808,4 +810,33 @@ func TestLogsAreInOrder(t *testing.T) {
 			t.Errorf("the log is %s", content)
 		}
 	})
+}
+
+func TestSystemFilesListsOnlyImages(t *testing.T) {
+	var data string
+	l := newLab(t, func(_ *lab, c *Config) { data = c.Data })
+	list := func() []protocol.File {
+		t.Helper()
+		found, err := l.SystemFiles(t.Context(), protocol.None{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return found.Files
+	}
+	if files := list(); len(files) != 0 {
+		t.Errorf("without a folder there are files: %v", files)
+	}
+	folder := filepath.Join(data, "iso")
+	if err := os.MkdirAll(filepath.Join(folder, "folder.iso"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"Win11.iso", "OTHER.ISO", "notes.txt", "bad\nname.iso"} {
+		if err := os.WriteFile(filepath.Join(folder, name), []byte("image"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []protocol.File{{Name: "OTHER.ISO", Size: 5}, {Name: "Win11.iso", Size: 5}}
+	if files := list(); !slices.Equal(files, want) {
+		t.Errorf("the files are %v, want %v", files, want)
+	}
 }

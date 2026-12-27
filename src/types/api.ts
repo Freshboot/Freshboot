@@ -40,6 +40,9 @@ export const HostFacts = serverMethods.hello.params.omit({
   unfinished: true,
 });
 
+/** The host in the same container as the server. */
+export const BUILTIN_HOST = "builtin";
+
 export const Host = z.object({
   id: Id,
   name: z.string(),

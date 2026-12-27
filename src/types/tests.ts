@@ -378,6 +378,8 @@ export const SystemOffer = System.pick({
   note: true,
   account: true,
   supportEndsAt: true,
+  buildMb: true,
+  resultMb: true,
 }).extend({
   /** A connected host has it, so a machine can open now. */
   available: z.boolean(),

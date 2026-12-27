@@ -118,6 +118,7 @@ it("serves the page for every path but not for missing files", async () => {
   };
   expect(await get("/")).toEqual([200, "the page"]);
   expect(await get("/machines/m_1")).toEqual([200, "the page"]);
+  expect(await get("/systems/ubuntu-26.04")).toEqual([200, "the page"]);
   expect((await get("/assets/old.js"))[0]).toBe(404);
   expect((await get("/api/v1/none"))[0]).toBe(404);
 });

@@ -21,7 +21,12 @@ export const BuildProgress = z.object({
   percent: z.number().min(0).max(100).optional(),
   message: Message,
   startedAt: Time,
+  /** What each step does, in order, when it is known before. */
+  plan: z.array(Message).max(30).optional(),
+  /** There is a screen to watch right now. */
+  screen: z.boolean().optional(),
 });
+export type BuildProgress = z.infer<typeof BuildProgress>;
 
 /** A part of the log of a build. Ask again from "next" for more. */
 export const SystemLog = z.object({
@@ -31,6 +36,19 @@ export const SystemLog = z.object({
   next: Count,
   text: z.string().max(1_000_000),
 });
+
+/** A license somebody accepted, so nobody is asked for it again. */
+export const AcceptedLicense = z.object({
+  license: Id,
+  /** The name of whoever accepted it. */
+  by: z.string().max(200),
+  at: Time,
+});
+export type AcceptedLicense = z.infer<typeof AcceptedLicense>;
+
+/** An image in the folder "iso" of the data folder of a host. */
+export const HostFile = z.object({ name: z.string().max(255), size: Count });
+export type HostFile = z.infer<typeof HostFile>;
 
 export const SystemState = z.enum(["not_built", "building", "ready", "failed"]);
 
@@ -83,5 +101,9 @@ export const System = z.object({
   expiresAt: Time.optional(),
   source: MadeFrom.optional(),
   diskMb: Count.optional(),
+  /** What has to be free on the disk to build it. */
+  buildMb: Count.optional(),
+  /** About what it takes on the disk once built, from builds measured before. */
+  resultMb: Count.optional(),
 });
 export type System = z.infer<typeof System>;

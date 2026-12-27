@@ -49,6 +49,8 @@
     "none": "Nothing needs you",
     "hostLost": "Lost the connection to {{name}}",
     "buildFailed": "{{system}} failed to build on {{host}}",
+    "evaluation_one": "The evaluation of {{system}} on {{host}} ends in {{count}} day",
+    "evaluation_other": "The evaluation of {{system}} on {{host}} ends in {{count}} days",
     "machineFailed": "{{system}} failed in {{test}}",
     "closingSoon": "{{system}} in {{test}} closes soon",
     "news": {
@@ -58,8 +60,10 @@
       "test_not_started": "{{app}} {{version}}: no test opened. {{reason}}",
       "download_failed": "{{app}} {{version}}: the download failed. {{reason}}",
       "release_changed": "{{app}} {{version}} changed after a test used it. It is build {{number}} now",
-      "follow_failing": "{{app}}: checking for releases fails. {{reason}}"
-    }
+      "follow_failing": "{{app}}: checking for releases fails. {{reason}}",
+      "system_built": "{{system}} is ready on {{host}}"
+    },
+    "supportEnded": "{{system}} gets no more updates from its maker"
   },
   "jobs": {
     "title": "Jobs",
@@ -359,7 +363,8 @@
     "minutes_one": "{{count}} minute",
     "minutes_other": "{{count}} minutes",
     "private": "Only I and admins can see it",
-    "recordOff": "An admin turned recording off"
+    "recordOff": "An admin turned recording off",
+    "build": "Build {{name}}"
   },
   "missing": {
     "title": "Page not found",
@@ -376,7 +381,47 @@
       "building": "Building",
       "failed": "Build failed",
       "not_built": "Not built",
-      "no_host": "No host connected"
+      "no_host": "No host connected",
+      "updating": "Updating",
+      "update_failed": "Update failed"
+    },
+    "hosts": "Hosts",
+    "disk": "Disk",
+    "built": "Built",
+    "support": "Updates until",
+    "supportEnded": "Ended {{date}}",
+    "open": "Open",
+    "firstRun": "Set up the first system",
+    "problems": "Builds that failed",
+    "problem": "{{name}} on {{host}}",
+    "showLog": "Show the log",
+    "actions": {
+      "show": "Details and log",
+      "sizes": "Sizes"
+    },
+    "sizes": {
+      "title": "Sizes of {{name}}",
+      "hint": "You pick a size when you open a machine",
+      "size_one": "{{count}} core, {{gb}} GB memory",
+      "size_other": "{{count}} cores, {{gb}} GB memory",
+      "default": "Default",
+      "docs": "About sizes"
+    },
+    "refresh": {
+      "action": "Rebuild with updates",
+      "title": "Update {{name}}?",
+      "hint": "Its packages are updated. The one you have keeps working until the new one is done",
+      "confirm": "Update"
+    },
+    "delete": {
+      "title": "Delete {{name}}?",
+      "hint": "No open machine uses it. It is removed from {{hosts}} and has to be built again to be used",
+      "used_one": "{{count}} open machine uses it. Close it first",
+      "used_other": "{{count}} open machines use it. Close them first"
+    },
+    "updates": {
+      "monthly": "Update systems every month",
+      "monthlyHint": "Rebuilds each system with updates once it is a month old"
     }
   },
   "hosts": {
@@ -395,7 +440,8 @@
     "check": {
       "error": "Problem",
       "warning": "Warning",
-      "unknown": "Could not be checked"
+      "unknown": "Could not be checked",
+      "ok": "Fine"
     },
     "kvmReal": "Intel VT-x or AMD-V, often called SVM, has to be on in the firmware settings (BIOS) of the server, and the container needs --device /dev/kvm.",
     "kvmVirtual": "This server is a virtual machine, so it needs nested virtualization. On Proxmox, set its processor type to host and turn on nested virtualization there. Many rented cloud servers can't do this, so pick one that can, or a dedicated server. The container needs --device /dev/kvm.",
@@ -1281,5 +1327,88 @@
     "openMachines_other": "Open {{count}} machines",
     "closeTitle": "Close your machines?",
     "closeHint": "Everything on them is gone"
+  },
+  "build": {
+    "title": "Build {{name}}",
+    "hint": "Freshboot downloads it from its maker and sets it up. This takes a while",
+    "hintDisk": "Freshboot downloads it from its maker and sets it up. This takes a while and needs up to {{gb}} GB of free disk",
+    "host": "Host",
+    "noHost": "No host can build it right now",
+    "start": "Build",
+    "again": "Try again",
+    "rebuild": "Build again",
+    "cancel": "Cancel the build",
+    "watch": "Watch the build",
+    "screen": "Screen of the machine that sets up {{name}}",
+    "log": "Log",
+    "noLog": "Nothing was logged yet",
+    "step": "Step {{number}} of {{steps}}: {{message}}",
+    "stepDone": "Done",
+    "time": "{{time}} so far",
+    "left": "About {{time}} left in this step",
+    "leave": "You can leave this page or close the browser. The build goes on",
+    "failed": "The build failed: {{reason}}",
+    "oldKept": "The system from before still works",
+    "ready": "Ready",
+    "evaluation_one": "Evaluation, {{count}} day left",
+    "evaluation_other": "Evaluation, {{count}} days left",
+    "builtAt": "Built {{date}}",
+    "onDisk": "{{size}} on disk",
+    "open": "Open a machine",
+    "notBuilt": "Not built yet",
+    "hostAway": "This host is not connected, so what you see may be old",
+    "missing": "No host has this system",
+    "alsoBuilding": "Also building:"
+  },
+  "source": {
+    "title": "Where Windows comes from",
+    "kind": {
+      "publisher": "Download from Microsoft",
+      "evaluation": "The 90 day evaluation",
+      "file": "My own ISO"
+    },
+    "hint": {
+      "publisher": "The normal ISO. If Microsoft refuses, the 90 day evaluation is used instead",
+      "evaluation": "Windows 11 Enterprise for 90 days. It is built again before it ends",
+      "file": "Upload one, or put it in the folder iso of the data folder of the host"
+    },
+    "folder": "Pick a file in the iso folder",
+    "upload": "Upload an ISO",
+    "uploading": "Uploading the ISO",
+    "notIso": "Pick an .iso file",
+    "key": "Product key (optional)",
+    "badKey": "A product key has five groups of five letters or numbers"
+  },
+  "license": {
+    "windows": {
+      "text": "Having a Windows license for what you do with it is your job.",
+      "link": "Read the Microsoft license terms",
+      "accept": "I have read it and I am responsible for the license"
+    },
+    "android_sdk": {
+      "text": "Android comes from Google under the Android SDK license.",
+      "link": "Read the Android SDK license",
+      "accept": "I accept the Android SDK license"
+    },
+    "acceptOther": "I accept the license {{license}}",
+    "accepted": "Accepted by {{name}} on {{date}}"
+  },
+  "firstRun": {
+    "title": "Set up your first system",
+    "hint": "Freshboot builds a system once. After that, clean machines of it open in a moment",
+    "server": "This server",
+    "checking": "Checking this server",
+    "noKvm": "Machines can't run on this server until KVM works. You can also run them on another server",
+    "hosts": "Hosts on the Systems page",
+    "pick": "Pick what to build",
+    "more": "Show all systems",
+    "noMemory": "Needs more memory than this server has",
+    "onDisk": "About {{gb}} GB on disk",
+    "memory": "{{gb}} GB memory per machine",
+    "toBuild": "{{gb}} GB free to build",
+    "time": "How long it takes is measured here and shows once the download runs",
+    "skip": "Skip for now",
+    "built": "{{name}} is ready",
+    "building": "{{name}} is being built"
   }
 }

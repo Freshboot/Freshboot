@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { eq } from "drizzle-orm";
 import type { WebSocket } from "ws";
-import type { HostChange } from "../../types/api.ts";
+import { BUILTIN_HOST, type HostChange } from "../../types/api.ts";
 import type {
   Hello,
   HostEvent,
@@ -17,7 +17,7 @@ import { RemoteHost } from "./remote-host.ts";
 import { hosts } from "./tables.ts";
 
 /** The host in the same container as the server. */
-export const BUILTIN_HOST = "builtin";
+export { BUILTIN_HOST };
 
 type HostNews = {
   [E in HostEvent]: [host: RemoteHost, data: HostEventData<E>];

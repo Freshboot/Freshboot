@@ -172,6 +172,64 @@ func TestBuildNeedsALicenseAndEndsReady(t *testing.T) {
 	})
 }
 
+func TestEmptyHostBuildsSlowlyAndFedoraFailsOnce(t *testing.T) {
+	data := t.TempDir()
+	synctest.Test(t, func(t *testing.T) {
+		log := slog.New(slog.DiscardHandler)
+		h, err := NewEmpty("test", data, screen.Options{Log: log}, nil, log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := &recorder{t: t}
+		h.Start(r.send)
+		t.Cleanup(h.Stop)
+		find := func(id protocol.SystemID) protocol.System {
+			t.Helper()
+			list, err := h.ListSystems(t.Context(), protocol.None{})
+			at := slices.IndexFunc(list.Systems, func(s protocol.System) bool { return s.ID == id })
+			if err != nil || at < 0 {
+				t.Fatalf("no system %s: %v", id, err)
+			}
+			return list.Systems[at]
+		}
+		build := func(id protocol.SystemID) {
+			t.Helper()
+			if _, err := h.BuildSystem(t.Context(), protocol.SystemsBuildParams{System: id}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if state := find("debian-13").State; state != protocol.SystemNotBuilt {
+			t.Fatalf("an empty host has a system that is %s", state)
+		}
+
+		build("debian-13")
+		time.Sleep(19 * time.Second)
+		if running := find("debian-13").Build; running == nil || !running.Screen || len(running.Plan) != running.Steps {
+			t.Errorf("after 19 seconds the build is %+v", running)
+		}
+		time.Sleep(3 * time.Second)
+		if state := find("debian-13").State; state != protocol.SystemReady {
+			t.Errorf("after 22 seconds the system is %s", state)
+		}
+
+		build("fedora-45")
+		time.Sleep(25 * time.Second)
+		failed := find("fedora-45")
+		if failed.State != protocol.SystemFailed || failed.Error == nil || failed.Error.Code != "install_failed" {
+			t.Fatalf("the first build of Fedora is %+v", failed)
+		}
+		text, err := h.SystemLog(t.Context(), protocol.SystemsLogParams{System: "fedora-45"})
+		if err != nil || !strings.Contains(text.Text, failed.Error.Message) {
+			t.Errorf("the log does not say why: %q, %v", text.Text, err)
+		}
+		build("fedora-45")
+		time.Sleep(25 * time.Second)
+		if state := find("fedora-45").State; state != protocol.SystemReady {
+			t.Errorf("the second build of Fedora is %s", state)
+		}
+	})
+}
+
 func TestScreenShowsKeysAndPointer(t *testing.T) {
 	for _, system := range systems.Catalog() {
 		d := newDisplay(system, protocol.Display{Width: 800, Height: 600}, func(string) {})

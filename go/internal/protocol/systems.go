@@ -41,6 +41,10 @@ type BuildProgress struct {
 	Percent   *float64  `json:"percent,omitzero"`
 	Message   string    `json:"message"`
 	StartedAt time.Time `json:"startedAt"`
+	// Plan says what each step does, when it is known before.
+	Plan []string `json:"plan,omitzero"`
+	// Screen means there is something to watch right now.
+	Screen bool `json:"screen,omitzero"`
 }
 
 // Account is who is signed in on a machine. Everyone may know the password: it
@@ -72,6 +76,10 @@ type System struct {
 	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 	Source    *MadeFrom `json:"source,omitzero"`
 	DiskMb    int       `json:"diskMb,omitzero"`
+	// BuildMb has to be free on the disk to build it.
+	BuildMb int `json:"buildMb,omitzero"`
+	// ResultMb is about what it takes on the disk once built.
+	ResultMb int `json:"resultMb,omitzero"`
 }
 
 // Kinds of sources.

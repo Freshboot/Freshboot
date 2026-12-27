@@ -10,6 +10,7 @@
   ],
   "diskGb": 64,
   "buildGb": 15,
+  "resultGb": 5,
   "account": { "user": "user", "password": "freshboot" },
   "note": "Debian is free software. It comes from debian.org",
   "supportEndsAt": "2028-08-09T00:00:00Z",

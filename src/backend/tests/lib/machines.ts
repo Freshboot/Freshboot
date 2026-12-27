@@ -203,7 +203,7 @@ export function playHost({
         headers: link?.headers ?? {},
       });
       socket.on("error", () => {});
-      if (target.kind === "screen") {
+      if (target.kind === "screen" || target.kind === "build") {
         const screen = { socket, got: [] as Buffer[] };
         screens.push(screen);
         socket.on("message", (data: Buffer) => screen.got.push(data));

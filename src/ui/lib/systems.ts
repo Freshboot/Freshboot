@@ -12,3 +12,15 @@ export function readiness({ available, hosts }: SystemOffer): Readiness {
   if (connected.some((host) => host.state === "failed")) return "failed";
   return "not_built";
 }
+
+export type SystemHost = SystemOffer["hosts"][number];
+
+export const gigabytes = (mb: number) => Math.round(mb / 1024);
+
+/** The hosts that can start building it now. */
+export const buildHosts = ({ hosts }: SystemOffer) =>
+  hosts.filter((host) => host.connected && !host.build);
+
+/** Whole days until a time, 0 when it is over. */
+export const daysLeft = (time: string) =>
+  Math.max(0, Math.ceil((Date.parse(time) - Date.now()) / 86_400_000));

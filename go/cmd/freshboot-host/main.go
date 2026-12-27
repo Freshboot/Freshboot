@@ -69,6 +69,7 @@ func serve() error {
 	spares := flag.String("spares", env("FRESHBOOT_SPARES", ""), "unused machines to keep open, like android-17-phone=2, or FRESHBOOT_SPARES")
 	lostAfter := flag.String("server-lost-after", env("FRESHBOOT_SERVER_LOST_AFTER", host.LostAfter.String()), "how long machines stay open without a server, or FRESHBOOT_SERVER_LOST_AFTER")
 	useFake := flag.Bool("fake", false, "make up machines instead of running them")
+	fakeEmpty := flag.Bool("fake-empty", false, "with --fake: nothing is built yet, and a build takes 20 seconds")
 	showVersion := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *showVersion {
@@ -117,7 +118,11 @@ func serve() error {
 		if err != nil {
 			return err
 		}
-		backend, err = fake.New(version.Version, s.data, s.screens, files, s.log)
+		start := fake.New
+		if *fakeEmpty {
+			start = fake.NewEmpty
+		}
+		backend, err = start(version.Version, s.data, s.screens, files, s.log)
 		if err != nil {
 			return err
 		}

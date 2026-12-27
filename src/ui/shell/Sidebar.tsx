@@ -153,7 +153,7 @@ type Shown = ReturnType<typeof noticesOf>[number] & {
 };
 
 /** News that is good to hear. */
-const GOOD: News["kind"][] = ["new_build", "test_ready"];
+const GOOD: News["kind"][] = ["new_build", "test_ready", "system_built"];
 
 function Notices() {
   const { t } = useTranslation();
@@ -221,6 +221,7 @@ function usePage() {
   if (route.page === "settings") return "settings";
   if (route.page === "test" || route.page === "machine") return null;
   if (route.page === "compare") return "results";
+  if (route.page === "system") return "systems";
   return route.page === "new-test" ? "tests" : route.page;
 }
 

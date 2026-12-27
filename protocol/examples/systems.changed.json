@@ -26,7 +26,13 @@
             "steps": 8,
             "percent": 41.5,
             "message": "Downloading the cloud image",
-            "startedAt": "2026-12-26T18:00:00Z"
+            "startedAt": "2026-12-26T18:00:00Z",
+            "plan": [
+              "Looking for free disk space",
+              "Downloading Debian 13",
+              "Installing the desktop"
+            ],
+            "screen": true
           }
         }
       }

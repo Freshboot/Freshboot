@@ -2,12 +2,16 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 	"github.com/Freshboot/Freshboot/go/internal/screen"
@@ -18,7 +22,8 @@ import (
 type Config struct {
 	// Facts go into the hello. The free disk space is filled in.
 	Facts protocol.HelloParams
-	// Data is the folder for artifacts.
+	// Data is the data folder. Artifacts are in it, and images people put into
+	// its folder iso.
 	Data string
 	// Runners open the machines of each family.
 	Runners map[string]Runner
@@ -256,6 +261,39 @@ func (h *Host) SystemLog(_ context.Context, params protocol.SystemsLogParams) (p
 	}
 	return h.config.Builder.Log(params.System, params.From)
 }
+
+// maxFiles is how many images SystemFiles tells about.
+const maxFiles = 200
+
+// SystemFiles implements Backend.
+func (h *Host) SystemFiles(context.Context, protocol.None) (protocol.SystemsFilesResult, error) {
+	found := protocol.SystemsFilesResult{Files: []protocol.File{}}
+	folder := filepath.Join(h.config.Data, "iso")
+	entries, err := os.ReadDir(folder)
+	if errors.Is(err, os.ErrNotExist) {
+		return found, nil
+	}
+	if err != nil {
+		return found, err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.EqualFold(filepath.Ext(name), ".iso") || strings.ContainsFunc(name, unfitInName) || len(name) > 255 {
+			continue
+		}
+		info, err := os.Stat(filepath.Join(folder, name))
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		found.Files = append(found.Files, protocol.File{Name: name, Size: info.Size()})
+		if len(found.Files) == maxFiles {
+			break
+		}
+	}
+	return found, nil
+}
+
+func unfitInName(r rune) bool { return r < ' ' || r == '\\' || r == utf8.RuneError }
 
 // DeleteSystem implements Backend.
 func (h *Host) DeleteSystem(_ context.Context, params protocol.SystemParams) (none protocol.None, err error) {

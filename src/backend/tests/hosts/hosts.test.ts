@@ -8,6 +8,7 @@ const windows: System = {
   id: "windows-11",
   name: "Windows 11",
   family: "windows",
+  licenses: ["windows"],
 };
 
 async function twoHosts() {

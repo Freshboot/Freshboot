@@ -20,6 +20,7 @@ var methods = map[string]shape{
 	"systems.cancel":     {SystemParams{}, None{}},
 	"systems.delete":     {SystemParams{}, None{}},
 	"systems.log":        {SystemsLogParams{}, SystemsLogResult{}},
+	"systems.files":      {None{}, SystemsFilesResult{}},
 	"machine.open":       {OpenParams{}, None{}},
 	"machine.list":       {None{}, MachineListResult{}},
 	"machine.wipe":       {MachineParams{}, WipeResult{}},

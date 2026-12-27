@@ -36,6 +36,7 @@ type Backend interface {
 	CancelBuild(context.Context, protocol.SystemParams) (protocol.None, error)
 	DeleteSystem(context.Context, protocol.SystemParams) (protocol.None, error)
 	SystemLog(context.Context, protocol.SystemsLogParams) (protocol.SystemsLogResult, error)
+	SystemFiles(context.Context, protocol.None) (protocol.SystemsFilesResult, error)
 
 	OpenMachine(context.Context, protocol.OpenParams) (protocol.None, error)
 	ListMachines(context.Context, protocol.None) (protocol.MachineListResult, error)
@@ -84,6 +85,7 @@ func handlers(b Backend) map[string]handler {
 		"systems.cancel":     handle(b.CancelBuild),
 		"systems.delete":     handle(b.DeleteSystem),
 		"systems.log":        handle(b.SystemLog),
+		"systems.files":      handle(b.SystemFiles),
 		"machine.open":       handle(b.OpenMachine),
 		"machine.list":       handle(b.ListMachines),
 		"machine.wipe":       handle(b.WipeMachine),

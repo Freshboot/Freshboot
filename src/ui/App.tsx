@@ -18,6 +18,8 @@ import { MissingPage } from "@/pages/MissingPage";
 import { NewTestPage } from "@/new-test/NewTestPage";
 import { useNewTestKeys } from "@/new-test/keys";
 import { SystemsPage } from "@/pages/SystemsPage";
+import { FirstRunPage } from "@/first-run/FirstRunPage";
+import { SystemPage } from "@/systems/SystemPage";
 import { TestsPage } from "@/pages/TestListPages";
 import { MachinePage, StartPage, TestPage } from "@/pages/TestPages";
 import { ComparePage } from "@/results/ComparePage";
@@ -52,6 +54,8 @@ function pageFor(route: Route) {
       );
     case "systems":
       return <SystemsPage />;
+    case "system":
+      return <SystemPage key={route.system} id={route.system} />;
     case "settings":
       return <SettingsPage section={route.section} />;
     case "missing":
@@ -66,6 +70,8 @@ function SignedIn() {
   const member = role !== "viewer";
   useEffect(() => startLive(admin), [user.id, admin]);
   useNewTestKeys(member);
+  // The first run has a screen of its own, without the frame around it.
+  if (path === "/welcome" && admin) return <FirstRunPage />;
   return (
     <AppShell>
       <ErrorBoundary key={path} fallback={<ErrorPage />}>

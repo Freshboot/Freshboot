@@ -24,6 +24,7 @@ export {
   DeviceCameraIcon,
   DeviceDesktopIcon,
   DeviceMobileIcon,
+  DotFillIcon,
   DownloadIcon,
   EyeClosedIcon,
   EyeIcon,

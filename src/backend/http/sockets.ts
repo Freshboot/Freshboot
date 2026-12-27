@@ -26,7 +26,7 @@ export interface SocketRoute {
 
 function matcher(path: string) {
   const pattern = new RegExp(
-    `^${path.replaceAll(".", "\\.").replace(/:(\w+)/g, "(?<$1>[A-Za-z0-9_-]+)")}$`,
+    `^${path.replaceAll(".", "\\.").replace(/:(\w+)/g, "(?<$1>[A-Za-z0-9_.-]+)")}$`,
   );
   return (pathname: string) => pattern.exec(pathname);
 }

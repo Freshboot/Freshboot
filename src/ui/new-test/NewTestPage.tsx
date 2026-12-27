@@ -19,6 +19,7 @@ import { navigate, useQuery } from "@/lib/router";
 import { readiness } from "@/lib/systems";
 import { Waiting } from "@/pages/Waiting";
 import { Page } from "@/shell/Page";
+import { BuildDialog } from "@/systems/BuildDialog";
 import type { Build } from "@/types/apps";
 import { Test, type SystemOffer } from "@/types/tests";
 import { AppField } from "./AppField";
@@ -43,6 +44,9 @@ function NewTestForm() {
   const systems = live.use((state) => state.systems);
   const loadError = live.use((state) => state.error);
   const chosen = useChosenBuild();
+  const admin = useCan("admin");
+  /** The system an admin asked to build from here. */
+  const [toBuild, setToBuild] = useState<string | null>(null);
   const { build, adding, addFiles, addLink, pick, clear } = chosen;
   const [text, setText] = useState("");
   const [options, setOptions] = useState(noOptions);
@@ -203,31 +207,41 @@ function NewTestForm() {
                 className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,var(--fb-list)),1fr))] gap-3"
               >
                 {systems.map((system) => (
-                  <ChoiceCard
-                    key={system.id}
-                    icon={<SystemIcon system={system} className="size-6" />}
-                    title={system.name}
-                    detail={
-                      build && !build.url
-                        ? build.files.find(
-                            ({ id }) =>
-                              id ===
-                              build.picks.find(
-                                (one) => one.system === system.id,
-                              )?.file,
-                          )?.name
-                        : undefined
-                    }
-                    reason={whyNot(system)}
-                    checked={ids.includes(system.id)}
-                    onChange={(on) => {
-                      const next = on
-                        ? [...ids, system.id]
-                        : ids.filter((id) => id !== system.id);
-                      setRemembered(next);
-                      saveLocalJson(REMEMBERED, next);
-                    }}
-                  />
+                  <div key={system.id} className="flex min-w-0 flex-col gap-1">
+                    <ChoiceCard
+                      icon={<SystemIcon system={system} className="size-6" />}
+                      title={system.name}
+                      detail={
+                        build && !build.url
+                          ? build.files.find(
+                              ({ id }) =>
+                                id ===
+                                build.picks.find(
+                                  (one) => one.system === system.id,
+                                )?.file,
+                            )?.name
+                          : undefined
+                      }
+                      reason={whyNot(system)}
+                      checked={ids.includes(system.id)}
+                      onChange={(on) => {
+                        const next = on
+                          ? [...ids, system.id]
+                          : ids.filter((id) => id !== system.id);
+                        setRemembered(next);
+                        saveLocalJson(REMEMBERED, next);
+                      }}
+                    />
+                    {admin &&
+                      ["not_built", "failed"].includes(readiness(system)) && (
+                        <Button
+                          className="self-start"
+                          onClick={() => setToBuild(system.id)}
+                        >
+                          {t("newTest.build", { name: system.name })}
+                        </Button>
+                      )}
+                  </div>
                 ))}
               </div>
             ) : (
@@ -246,6 +260,10 @@ function NewTestForm() {
           />
         </div>
       </CardsLayout>
+      <BuildDialog
+        system={systems.find(({ id }) => id === toBuild) ?? null}
+        onClose={() => setToBuild(null)}
+      />
     </DropZone>
   );
 }

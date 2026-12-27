@@ -8,6 +8,9 @@
 //	no-window      the app runs without a window
 //	video          the app plays a film with sound
 //	slow           everything about it takes ten times as long
+//
+// An empty host has nothing built. There a build takes 20 seconds, and the
+// first one of Fedora fails.
 package fake
 
 import (
@@ -16,6 +19,7 @@ import (
 	"log/slog"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Freshboot/Freshboot/go/internal/host"
@@ -33,6 +37,16 @@ const (
 // the data folder.
 // files gets the files the server sends. Without it only their names matter.
 func New(version, data string, screens screen.Options, files host.Files, log *slog.Logger) (*host.Host, error) {
+	return newHost(&builder{logs: map[protocol.SystemID]string{}}, version, data, screens, files, log)
+}
+
+// NewEmpty makes a host where nothing is built yet.
+func NewEmpty(version, data string, screens screen.Options, files host.Files, log *slog.Logger) (*host.Host, error) {
+	made := &builder{empty: true, logs: map[protocol.SystemID]string{}}
+	return newHost(made, version, data, screens, files, log)
+}
+
+func newHost(made *builder, version, data string, screens screen.Options, files host.Files, log *slog.Logger) (*host.Host, error) {
 	if files == nil {
 		files = nothing{}
 	}
@@ -56,7 +70,7 @@ func New(version, data string, screens screen.Options, files host.Files, log *sl
 		},
 		Data:    data,
 		Runners: map[string]host.Runner{protocol.Windows: runner{}, protocol.Linux: runner{}, protocol.Android: runner{}},
-		Builder: builder{},
+		Builder: made,
 		Files:   files,
 		Usage:   func() host.Usage { return free },
 		Screens: screens,
@@ -71,7 +85,19 @@ func (nothing) Get(context.Context, protocol.FileRef, func(int64)) (io.ReadClose
 	return io.NopCloser(strings.NewReader("")), nil
 }
 
-type builder struct{}
+// builder makes up builds.
+type builder struct {
+	empty bool
+
+	mu sync.Mutex
+	// logs has what the last build of each system wrote.
+	logs map[protocol.SystemID]string
+	// failed means the build that goes wrong did so once.
+	failed bool
+}
+
+// fails is the system whose first build fails on an empty host.
+const fails = "fedora-45"
 
 // evaluationTime is how long Windows works after a build from the evaluation.
 const evaluationTime = 90 * 24 * time.Hour
@@ -99,23 +125,33 @@ func built(system protocol.System, from *protocol.BuildSource) protocol.System {
 }
 
 // List implements systems.Builder.
-func (builder) List() ([]protocol.System, error) {
+func (b *builder) List() ([]protocol.System, error) {
 	all := systems.Catalog()
+	if b.empty {
+		return all, nil
+	}
 	for i := range all {
 		all[i] = built(all[i], nil)
 	}
 	return all, nil
 }
 
-var buildSteps = []struct{ step, message string }{
-	{"download", "Downloading"},
-	{"install", "Installing"},
-	{"check", "Checking"},
-	{"save", "Saving the running state"},
+type buildStep struct {
+	step, message string
+	// time is how long it takes on an empty host.
+	time time.Duration
 }
 
-// Build implements systems.Builder. It takes about two seconds.
-func (builder) Build(ctx context.Context, order systems.Order, watch systems.Watch) (system protocol.System, _ error) {
+var buildSteps = []buildStep{
+	{"download", "Downloading", 8 * time.Second},
+	{"install", "Installing", 8 * time.Second},
+	{"check", "Checking", 2 * time.Second},
+	{"save", "Saving the running state", 2 * time.Second},
+}
+
+// Build implements systems.Builder. It takes about two seconds, or 20 on an
+// empty host.
+func (b *builder) Build(ctx context.Context, order systems.Order, watch systems.Watch) (system protocol.System, _ error) {
 	for _, one := range systems.Catalog() {
 		if one.ID == order.System {
 			system = one
@@ -127,36 +163,78 @@ func (builder) Build(ctx context.Context, order systems.Order, watch systems.Wat
 		watch.Screen(nil)
 		_ = machine.Close()
 	}()
+	plan := make([]string, len(buildSteps))
+	for i, step := range buildSteps {
+		plan[i] = step.message
+	}
+	b.write(system.ID, "", true)
 	started := protocol.Now()
 	for at, step := range buildSteps {
-		for _, percent := range []float64{0, 50, 100} {
+		b.write(system.ID, step.message, false)
+		parts, pause := 2, 150*time.Millisecond
+		if b.empty {
+			pause = 250 * time.Millisecond
+			parts = int(step.time / pause)
+		}
+		for part := range parts + 1 {
+			percent := float64(part * 100 / parts)
 			watch.Progress(protocol.BuildProgress{
-				Step: step.step, Number: at + 1, Steps: len(buildSteps), Percent: &percent, Message: step.message, StartedAt: started,
+				Step: step.step, Number: at + 1, Steps: len(buildSteps), Percent: &percent, Message: step.message,
+				StartedAt: started, Plan: plan,
 			})
-			if err := sleep(ctx, 150*time.Millisecond); err != nil {
+			if err := sleep(ctx, pause); err != nil {
+				b.write(system.ID, "The build ended: "+err.Error(), false)
 				return system, err
 			}
+		}
+		if step.step == "install" && b.failsNow(system.ID) {
+			err := protocol.Errorf("install_failed", "The installer could not download its packages")
+			b.write(system.ID, "The build ended: "+err.Message, false)
+			return system, err
 		}
 	}
 	return built(system, order.Source), nil
 }
 
+func (b *builder) failsNow(system protocol.SystemID) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !b.empty || b.failed || system != fails {
+		return false
+	}
+	b.failed = true
+	return true
+}
+
+func (b *builder) write(system protocol.SystemID, line string, start bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if start {
+		b.logs[system] = ""
+		return
+	}
+	b.logs[system] += line + "\n"
+}
+
 // Unfinished implements systems.Builder.
-func (builder) Unfinished() []systems.Order { return nil }
+func (*builder) Unfinished() []systems.Order { return nil }
 
 // Log implements systems.Builder.
-func (builder) Log(_ protocol.SystemID, from int64) (protocol.SystemsLogResult, error) {
-	var text strings.Builder
-	for _, step := range buildSteps {
-		text.WriteString(step.message + "\n")
+func (b *builder) Log(system protocol.SystemID, from int64) (protocol.SystemsLogResult, error) {
+	b.mu.Lock()
+	all, found := b.logs[system]
+	b.mu.Unlock()
+	if !found && !b.empty {
+		for _, step := range buildSteps {
+			all += step.message + "\n"
+		}
 	}
-	all := text.String()
 	from = max(0, min(from, int64(len(all))))
 	return protocol.SystemsLogResult{From: from, Next: int64(len(all)), Text: all[from:]}, nil
 }
 
 // Delete implements systems.Builder.
-func (builder) Delete(system protocol.System) (protocol.System, error) {
+func (*builder) Delete(system protocol.System) (protocol.System, error) {
 	system.State, system.DiskMb, system.BuiltAt = protocol.SystemNotBuilt, 0, time.Time{}
 	return system, nil
 }

@@ -42,6 +42,9 @@ test("first account, sign out, sign in, invite and role limits", async ({
   await page.goto("/");
   await expect(heading(page, "Create the first account")).toBeVisible();
   await fillNewAccount(page, "alex");
+  // The first run can be skipped.
+  await expect(heading(page, "Set up your first system")).toBeVisible();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(heading(page, "New test")).toBeAttached();
   await expect(page).toHaveURL(/\/tests\/new$/);
 
@@ -124,7 +127,7 @@ test("settings save as they change, and the password can change", async ({
   const errors = watchErrors(page);
   await page.goto("/");
   await fillNewAccount(page, "alex");
-  await expect(heading(page, "New test")).toBeAttached();
+  await expect(heading(page, "Set up your first system")).toBeVisible();
 
   await page.goto("/settings/limits");
   const total = page.getByLabel("Machines in total");
