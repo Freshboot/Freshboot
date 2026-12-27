@@ -37,6 +37,9 @@ import { isOpen, machineText, machineTone } from "@/lib/machines";
 import { navigate, routeOf, usePath } from "@/lib/router";
 import { machineNames } from "@/machines/names";
 import { NEW_TEST_KEYS } from "@/new-test/keys";
+import { useLoad } from "@/data/use-load";
+import { send } from "@/lib/api";
+import { NoticeList, type Notice as News } from "@/types/follow";
 import { noticesOf } from "@/shell/notices";
 import { pages } from "@/shell/pages";
 
@@ -143,12 +146,36 @@ function UserMenu() {
   );
 }
 
+/** A line in the menu. News goes once it was looked at. */
+type Shown = ReturnType<typeof noticesOf>[number] & {
+  tone?: "info" | "warn";
+  seen?: () => void;
+};
+
+/** News that is good to hear. */
+const GOOD: News["kind"][] = ["new_build", "test_ready"];
+
 function Notices() {
   const { t } = useTranslation();
   const tests = live.use((state) => state.tests);
   const systems = live.use((state) => state.systems);
   const hosts = live.use((state) => state.hosts);
-  const notices = noticesOf(t, { tests, systems, hosts });
+  const news = useLoad("/notices", NoticeList, ["notices.changed"]);
+  const wrong = noticesOf(t, { tests, systems, hosts });
+  const notices: Shown[] = [
+    ...(news.data?.items ?? []).map(fromNews),
+    ...wrong,
+  ];
+  function fromNews({ id, kind, data, path }: News): Shown {
+    return {
+      id,
+      path,
+      text: t(`notices.news.${kind}`, data),
+      tone: GOOD.includes(kind) ? "info" : "warn",
+      /** Looked at, so it goes. */
+      seen: () => void send("DELETE", `/notices/${id}`).catch(() => {}),
+    };
+  }
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -171,11 +198,12 @@ function Notices() {
         {notices.map((notice) => (
           <BarMenuItem
             key={notice.id}
-            icon={<StatusDot tone="warn" />}
+            icon={<StatusDot tone={notice.tone ?? "warn"} />}
             label={notice.text}
             title={notice.text}
             onClick={() => {
               setOpen(false);
+              notice.seen?.();
               navigate(notice.path);
             }}
           />

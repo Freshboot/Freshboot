@@ -330,7 +330,7 @@ A host that is gone is not a state of a machine. The server shows its machines a
 
 ### Which host
 
-`Queue` looks at all waiting machines, oldest first, each time something ends, a host comes back or a limit changes. A host fits when it has the system ready, is turned on, and has room: 90% of its memory is for machines, and an admin can set the most machines. The host with the fewest machines wins. When a machine waits for a host, no younger one gets that host first. A machine that waits has its place and the reason.
+`Queue` looks at all waiting machines each time something ends, a host comes back or a limit changes, those of people first and the oldest first, then those of tests a follow opened. A host fits when it has the system ready, is turned on, and has room: 90% of its memory is for machines, and an admin can set the most machines. The host with the fewest machines wins. When a machine waits for a host, no younger one gets that host first. A machine that waits has its place and the reason.
 
 The limits are settings: machines for each person and in total, the longest time, and the time without use after which a machine closes. Input and actions count as use, looking does not. The host closes machines by itself when the time is up, so that works without the server too.
 
@@ -363,7 +363,7 @@ A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fe
 `POST /api/v1/builds` takes uploads or a link, so whatever a person drops or types goes to one place.
 
 - A file goes up first: `POST /api/v1/app-uploads`, then pieces of at most 8 MB with `PUT /api/v1/app-uploads/:id?offset=N`. What arrived stays, so a cut upload asks where it is and goes on. An upload nobody goes on with is deleted after a day.
-- A link to a GitHub repo or release reads the release with the GitHub API, keeps its version and notes, and downloads only the files some system gets. Choosing another file downloads it then. A person can save a token for private repos, sealed in the database and only sent to the API.
+- A link to a repo or release on GitHub, GitLab, Gitea or Forgejo reads the release with its API, keeps its version and notes, and downloads only the files some system gets. Choosing another file downloads it then. A person can save a token for private repos, sealed in the database and only sent to the API.
 - Any other link is asked first. The answer says if it is a page or a file, not the end of the name.
 - Downloads go on in the background while the build is `fetching`, and start again after a restart.
 
@@ -388,6 +388,21 @@ Files are in `/data/apps/blobs`, named by their SHA-256, so the same content is 
 ### Opening a build
 
 A test with a `build` gets its file on every machine (`apps/opening.ts`). Once a machine is ready it installs the file, then opens what the installer added, or the web address. Both are operations like any other, so they are in the timeline, and a wiped machine gets the app again. Each app has settings per system: quiet or by hand, installer options, what to open and how long to wait for a window.
+
+## Following releases
+
+`src/backend/follow` and `src/backend/apps/providers`.
+
+A provider knows one kind of server: it reads a link, lists releases, lists the files of one and says how to download them. github.com, gitlab.com, codeberg.org and gitea.com are known. Any other server is asked for its version route. It is all fetched with the safe fetch, so a server on a private address needs `links.allow`. The token of a follow is sealed, only sent to the server it was given for and never answered.
+
+- Each follow has its own time of the next check, with a random shift. The `ETag` or `Last-Modified` of the last answer is sent, so a quiet repo costs nothing. Rate limit headers are obeyed and waiting is not a failure. After a few failures it checks less often, after five the owner is told.
+- The first check takes the newest release and leaves the older ones. Later ones are taken as they are published, at most three at once. Where a server has no mark for pre releases, the tag name decides.
+- A release becomes a build when it has files, none is still uploading, and the list was the same on two checks at least two minutes apart. One nothing happened to for an hour is taken at once. Files added to a GitLab package without a change of the release are not seen once the build is made.
+- A release that changes later gets the new files in its build if no test used it. Else it becomes a second build.
+- A follow can open a test of each new build, with recording on and an end time, as the owner of the app and within their limits.
+- `notify.ts` writes a notice for the owner of the app and sends the webhooks of the app and the server through the safe fetch, with three tries. Webhook addresses are sealed, only their host is shown.
+
+`tests/follow` has recorded answers of each server. `FRESHBOOT_LIVE=1 npx vitest run src/backend/tests/follow/live.test.ts` asks the real ones.
 
 ## Streams
 

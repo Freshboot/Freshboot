@@ -155,6 +155,8 @@ function once(
   address: string,
   headers: Record<string, string>,
   signal: AbortSignal | undefined,
+  /** With one it is a POST. */
+  body?: string,
 ): Promise<http.IncomingMessage> {
   // Whatever Node asks, it gets the address that was checked.
   const pinned: LookupFunction = (_, options, done) => {
@@ -166,14 +168,20 @@ function once(
     Promise.withResolvers<http.IncomingMessage>();
   const request = (url.protocol === "https:" ? https : http).request(
     url,
-    { lookup: pinned, agent: false, headers, signal },
+    {
+      method: body === undefined ? "GET" : "POST",
+      lookup: pinned,
+      agent: false,
+      headers,
+      signal,
+    },
     resolve,
   );
   request.setTimeout(IDLE_MS, () =>
     request.destroy(new Error("nothing arrived for a long time")),
   );
   request.on("error", reject);
-  request.end();
+  request.end(body);
   return promise;
 }
 
@@ -222,4 +230,33 @@ export async function safeFetch(
     url = next;
   }
   throw new Problem("bad_request", "The link redirects too often");
+}
+
+/**
+ * POST for webhooks, checked like every fetch. Redirects are not followed.
+ * Gives the status.
+ */
+export async function safeSend(
+  url: URL,
+  content: { body: string; headers: Record<string, string> },
+  rules: FetchRules,
+): Promise<number> {
+  const address = await addressOf(url.hostname, rules);
+  const signal = AbortSignal.timeout(15_000);
+  try {
+    const answer = await once(
+      url,
+      address,
+      { "User-Agent": "Freshboot", ...content.headers },
+      signal,
+      content.body,
+    );
+    answer.destroy();
+    return answer.statusCode ?? 0;
+  } catch (error) {
+    throw new Problem(
+      "bad_request",
+      `${url.host} could not be reached: ${(error as Error).message}`,
+    );
+  }
 }

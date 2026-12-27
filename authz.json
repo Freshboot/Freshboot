@@ -334,6 +334,51 @@
     "GET /api/v1/storage": {
       "access": "viewer"
     },
+    "GET /api/v1/apps/:id/follow": {
+      "access": "viewer",
+      "note": "A private app only its owner and admins."
+    },
+    "PUT /api/v1/apps/:id/follow": {
+      "access": "member",
+      "note": "Your own app. An admin also those of others."
+    },
+    "DELETE /api/v1/apps/:id/follow": {
+      "access": "member",
+      "note": "Your own app. An admin also those of others."
+    },
+    "POST /api/v1/apps/:id/follow/check": {
+      "access": "member",
+      "note": "Your own app. An admin also those of others."
+    },
+    "GET /api/v1/apps/:id/webhook": {
+      "access": "member",
+      "note": "Your own app. An admin also those of others."
+    },
+    "PUT /api/v1/apps/:id/webhook": {
+      "access": "member",
+      "note": "Your own app. An admin also those of others."
+    },
+    "DELETE /api/v1/apps/:id/webhook": {
+      "access": "member",
+      "note": "Your own app. An admin also those of others."
+    },
+    "GET /api/v1/webhook": {
+      "access": "admin"
+    },
+    "PUT /api/v1/webhook": {
+      "access": "admin"
+    },
+    "DELETE /api/v1/webhook": {
+      "access": "admin"
+    },
+    "GET /api/v1/notices": {
+      "access": "viewer",
+      "note": "Only those of your own apps."
+    },
+    "DELETE /api/v1/notices/:id": {
+      "access": "viewer",
+      "note": "Only those of your own apps."
+    },
     "GET /api/v1/me/github-token": {
       "access": "member",
       "session": true

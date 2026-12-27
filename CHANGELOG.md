@@ -66,3 +66,6 @@
 - Works behind Caddy, nginx and Tailscale serve, and with rootless Docker and Podman
 - Machines never reach the address you open Freshboot with, also when it runs in a container
 - A data folder from a newer version is refused with a clear message, and nothing in it is changed
+- An app can follow a repo on GitHub, GitLab, Gitea or Forgejo, also on your own server, and new releases become builds by themselves
+- A follow can open a test of each new release with recording on, behind the tests of people
+- Notices in the app and webhooks as JSON or for Discord, Slack and ntfy, for new builds and their tests

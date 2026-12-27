@@ -284,6 +284,13 @@ export async function openApp(browser) {
             .waitFor();
         },
       }),
+      signedIn("app-follow", `/apps/${ids.app}`, {
+        async prepare(page) {
+          await page.goto(`${own.url}/apps/${ids.app}`);
+          await page.getByRole("button", { name: "Follow releases" }).click();
+          await page.getByRole("heading", { name: "Webhook" }).waitFor();
+        },
+      }),
       signedIn("results", "/results"),
       signedIn("systems", "/systems"),
       signedIn("new-test", "/tests/new"),

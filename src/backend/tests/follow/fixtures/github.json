@@ -1,0 +1,82 @@
+[
+  {
+    "html_url": "https://github.com/muesli/duf/releases/tag/v0.9.1",
+    "tag_name": "v0.9.1",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2025-09-08T20:51:28Z",
+    "body": "## Changelog",
+    "assets": [
+      {
+        "url": "https://api.github.com/repos/muesli/duf/releases/assets/291083967",
+        "name": "checksums.txt",
+        "state": "uploaded",
+        "size": 3673,
+        "digest": "sha256:18f063e0bc2649348067a69cad8e91a6f77a7edcd2e2d9e839b462a905524780",
+        "updated_at": "2025-09-08T20:51:26Z",
+        "browser_download_url": "https://github.com/muesli/duf/releases/download/v0.9.1/checksums.txt",
+        "id": 291083967
+      },
+      {
+        "url": "https://api.github.com/repos/muesli/duf/releases/assets/291083968",
+        "name": "checksums.txt.sig",
+        "state": "uploaded",
+        "size": 566,
+        "digest": "sha256:5167c9da3f4df0b7b711a0c50a884ad8788afa36f8a6820b6e06979d666c6e49",
+        "updated_at": "2025-09-08T20:51:26Z",
+        "browser_download_url": "https://github.com/muesli/duf/releases/download/v0.9.1/checksums.txt.sig",
+        "id": 291083968
+      },
+      {
+        "url": "https://api.github.com/repos/muesli/duf/releases/assets/291083820",
+        "name": "duf_0.9.1_darwin_arm64.tar.gz",
+        "state": "uploaded",
+        "size": 1212705,
+        "digest": "sha256:512ba0ff3585bb8c65841de557a4c4b8712332db005dc952fa98d373a05d01df",
+        "updated_at": "2025-09-08T20:51:24Z",
+        "browser_download_url": "https://github.com/muesli/duf/releases/download/v0.9.1/duf_0.9.1_darwin_arm64.tar.gz",
+        "id": 291083820
+      }
+    ]
+  },
+  {
+    "html_url": "https://github.com/muesli/duf/releases/tag/v0.9.0",
+    "tag_name": "v0.9.0",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2025-09-07T21:51:35Z",
+    "body": "## Changelog\r",
+    "assets": [
+      {
+        "url": "https://api.github.com/repos/muesli/duf/releases/assets/290703178",
+        "name": "checksums.txt",
+        "state": "uploaded",
+        "size": 3547,
+        "digest": "sha256:210945c26760e431a341ac6dac9d653f7d5604b95baf502c2dc07d68d0596211",
+        "updated_at": "2025-09-07T21:51:33Z",
+        "browser_download_url": "https://github.com/muesli/duf/releases/download/v0.9.0/checksums.txt",
+        "id": 290703178
+      },
+      {
+        "url": "https://api.github.com/repos/muesli/duf/releases/assets/290703179",
+        "name": "checksums.txt.sig",
+        "state": "uploaded",
+        "size": 566,
+        "digest": "sha256:89eb3b5d6bcb5b7e954cc0f6e7e3291dd56a403bd220bdf3a7068a8121a3c3de",
+        "updated_at": "2025-09-07T21:51:33Z",
+        "browser_download_url": "https://github.com/muesli/duf/releases/download/v0.9.0/checksums.txt.sig",
+        "id": 290703179
+      },
+      {
+        "url": "https://api.github.com/repos/muesli/duf/releases/assets/290703160",
+        "name": "duf_0.9.0_linux_386.apk",
+        "state": "uploaded",
+        "size": 1251236,
+        "digest": "sha256:b4fd1d58741e237c849543c9ed5ebe3547fc41be950bbc7a91d7323da9806685",
+        "updated_at": "2025-09-07T21:51:32Z",
+        "browser_download_url": "https://github.com/muesli/duf/releases/download/v0.9.0/duf_0.9.0_linux_386.apk",
+        "id": 290703160
+      }
+    ]
+  }
+]

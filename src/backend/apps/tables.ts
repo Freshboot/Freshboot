@@ -58,9 +58,11 @@ export const buildFiles = sqliteTable("build_files", {
   sha256: text(),
   url: text(),
   fetchUrl: text("fetch_url"),
+  /** Of a release file, changes when its content does. */
   state: text().$type<BuildFileState>().notNull(),
   error: text({ mode: "json" }).$type<ErrorBody>(),
   info: text({ mode: "json" }).$type<FileInfo>().notNull(),
+  version: text(),
 });
 export type BuildFileRow = typeof buildFiles.$inferSelect;
 

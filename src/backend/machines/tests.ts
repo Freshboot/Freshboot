@@ -187,7 +187,11 @@ export class Tests {
     };
   }
 
-  create(input: NewTest, owner: UserCaller): Test {
+  create(
+    input: NewTest,
+    owner: UserCaller,
+    { auto = false }: { auto?: boolean } = {},
+  ): Test {
     const { settings } = this.parts;
     const { build, systems, record, timeZone, locale } = input;
     const longest = settings.get("machines.maxMinutes") * 60;
@@ -203,7 +207,7 @@ export class Tests {
     } catch {
       throw new Problem("bad_request", `There is no time zone ${timeZone}`);
     }
-    return this.start(input, owner, {
+    return this.start({ ...input, auto }, owner, {
       ...(build !== undefined && { build }),
       systems,
       network: {
@@ -221,14 +225,18 @@ export class Tests {
   runAgain(row: TestRow, owner: UserCaller): Test {
     const longest = this.parts.settings.get("machines.maxMinutes") * 60;
     const { lifetimeSeconds, ...setup } = row.setup;
-    return this.start(row, owner, {
+    return this.start({ ...row, auto: false }, owner, {
       ...setup,
       lifetimeSeconds: Math.min(lifetimeSeconds, longest),
     });
   }
 
   private start(
-    { name, private: isPrivate }: Pick<TestRow, "name" | "private">,
+    {
+      name,
+      private: isPrivate,
+      auto,
+    }: Pick<TestRow, "name" | "private" | "auto">,
     owner: UserCaller,
     setup: TestSetup,
   ): Test {
@@ -248,6 +256,7 @@ export class Tests {
           setup,
           createdAt: new Date().toISOString(),
           appId: build?.app.id ?? null,
+          auto,
         })
         .returning()
         .get();

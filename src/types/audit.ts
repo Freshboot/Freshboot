@@ -37,6 +37,9 @@ export const auditActions = [
   "build.changed",
   "build.deleted",
   "github_token.changed",
+  "follow.changed",
+  "follow.removed",
+  "webhook.changed",
 ] as const;
 export const AuditAction = z.enum(auditActions);
 export type AuditAction = z.infer<typeof AuditAction>;

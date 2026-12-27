@@ -19,6 +19,8 @@ export const tests = sqliteTable("tests", {
   endedAt: text("ended_at"),
   /** The app of the build it tests. */
   appId: text("app_id"),
+  /** Opened by itself for a new release, people go first. */
+  auto: integer({ mode: "boolean" }).notNull().default(false),
 });
 export type TestRow = typeof tests.$inferSelect;
 

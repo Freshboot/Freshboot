@@ -5,10 +5,11 @@ import { AppSettings } from "@/apps/AppSettings";
 import { buildLabel, useCanChange } from "@/apps/actions";
 import { AppIcon } from "@/apps/app-icon";
 import { BuildDetail } from "@/apps/BuildDetail";
+import { FollowPanel } from "@/apps/FollowPanel";
 import { AddButton } from "@/components/button";
 import { DropZone } from "@/components/drop-zone";
 import { EmptyState } from "@/components/empty-state";
-import { AppsIcon, GearIcon, PackageIcon } from "@/components/icons";
+import { AppsIcon, GearIcon, PackageIcon, SyncIcon } from "@/components/icons";
 import { ListDetailLayout } from "@/components/layouts/layouts";
 import { List, ListRow } from "@/components/list";
 import { useLoad } from "@/data/use-load";
@@ -20,6 +21,7 @@ import { pageOf } from "@/types/api";
 import { App, Build } from "@/types/apps";
 
 const SETTINGS = "settings";
+const FOLLOW = "follow";
 
 export function AppPage({ id }: { id: string }) {
   const { t } = useTranslation();
@@ -52,8 +54,8 @@ export function AppPage({ id }: { id: string }) {
   const newest = all[0]?.id ?? null;
   // A build that was deleted shows the newest one again.
   const shown =
-    chosen === SETTINGS
-      ? SETTINGS
+    chosen === SETTINGS || chosen === FOLLOW
+      ? chosen
       : (all.find((build) => build.id === chosen)?.id ?? newest);
   const build = all.find((each) => each.id === shown);
 
@@ -73,6 +75,15 @@ export function AppPage({ id }: { id: string }) {
           onSelect={() => setChosen(each.id)}
         />
       ))}
+      {change && (
+        <ListRow
+          icon={<SyncIcon />}
+          title={t("follow.title")}
+          detail={one.follow?.repo}
+          selected={!isMobile && shown === FOLLOW}
+          onSelect={() => setChosen(FOLLOW)}
+        />
+      )}
       {change && (
         <ListRow
           icon={<GearIcon />}
@@ -109,7 +120,15 @@ export function AppPage({ id }: { id: string }) {
           list={list}
           detail={
             <div className="flex flex-col gap-3 p-3">
-              {shown === SETTINGS ? (
+              {shown === FOLLOW ? (
+                <FollowPanel
+                  app={one}
+                  link={
+                    all.find(({ source }) => source.repo !== null)?.source
+                      .url ?? ""
+                  }
+                />
+              ) : shown === SETTINGS ? (
                 <AppSettings app={one} />
               ) : build ? (
                 <BuildDetail

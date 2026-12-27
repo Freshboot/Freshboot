@@ -18,6 +18,8 @@ import { openDatabase, type Db } from "./db/database.ts";
 import { EventBus } from "./events/bus.ts";
 import { HostFiles } from "./files/host-files.ts";
 import { Uploads } from "./files/uploads.ts";
+import { Follows } from "./follow/follows.ts";
+import { Notifier } from "./follow/notify.ts";
 import { HostRegistry } from "./hosts/registry.ts";
 import { HostStreams } from "./hosts/streams.ts";
 import { Systems } from "./hosts/systems.ts";
@@ -67,6 +69,8 @@ export interface Services {
   opening: Opening;
   appStore: AppStore;
   appUploads: AppUploads;
+  follows: Follows;
+  notify: Notifier;
   /** Of the built in host. */
   hostToken: string;
   /**
@@ -176,6 +180,27 @@ export function createServices(config: Config): Services {
     hostFiles,
   });
   const uploads = new Uploads(dirs.uploads);
+  const notify = new Notifier({
+    db,
+    apps,
+    vault,
+    settings,
+    network: rules,
+    events,
+  });
+  const follows = new Follows({
+    db,
+    vault,
+    apps,
+    builds,
+    tests,
+    records,
+    operations,
+    systems,
+    settings,
+    users,
+    notify,
+  });
 
   return {
     config,
@@ -209,8 +234,11 @@ export function createServices(config: Config): Services {
     builds,
     appStore,
     appUploads,
+    follows,
+    notify,
     hostToken,
     leaveHosts() {
+      follows.close();
       builds.close();
       opening.close();
       queue.close();
@@ -223,6 +251,8 @@ export function createServices(config: Config): Services {
       clearInterval(cleaning);
       rules.close();
       uploads.close();
+      follows.close();
+      notify.close();
       builds.close();
       appUploads.close();
       gate.close();

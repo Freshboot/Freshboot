@@ -5,6 +5,7 @@ import { authRoutes } from "../auth/routes/auth.ts";
 import { keyRoutes } from "../auth/routes/keys.ts";
 import { myRoutes } from "../auth/routes/me.ts";
 import { eventRoutes } from "../events/routes/events.ts";
+import { followRoutes } from "../follow/routes/follow.ts";
 import { fileRoutes } from "../files/routes/files.ts";
 import { hostRoutes } from "../hosts/routes/hosts.ts";
 import { systemRoutes } from "../hosts/routes/systems.ts";
@@ -43,6 +44,7 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
     ...actionRoutes(services),
     ...fileRoutes(services),
     ...appRoutes(services),
+    ...followRoutes(services),
     ...artifactRoutes(services),
   ];
   let description: ReturnType<typeof describeApi> | undefined;

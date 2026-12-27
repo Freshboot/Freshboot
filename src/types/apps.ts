@@ -106,10 +106,18 @@ export const Pick = z.object({
 export type Pick = z.infer<typeof Pick>;
 
 export const BuildSource = z.object({
-  kind: z.enum(["upload", "link", "github", "web"]),
+  kind: z.enum([
+    "upload",
+    "link",
+    "github",
+    "gitlab",
+    "gitea",
+    "forgejo",
+    "web",
+  ]),
   /** What was typed. Null for an upload. */
   url: z.string().nullable(),
-  /** For GitHub: owner/name. */
+  /** For a release: owner/name. */
   repo: z.string().nullable(),
   tag: z.string().nullable(),
 });
@@ -192,6 +200,8 @@ export const App = z.object({
     .nullable(),
   /** Settings of the systems that differ from the defaults. */
   install: z.record(SystemId, OpenSettings),
+  /** The repo new releases come from. Null when the app follows none. */
+  follow: z.object({ repo: z.string(), failing: z.boolean() }).nullable(),
   createdAt: Time,
 });
 export type App = z.infer<typeof App>;

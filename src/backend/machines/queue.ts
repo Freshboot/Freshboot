@@ -40,7 +40,10 @@ function fitsNow(load: Load, row: MachineRow): boolean {
   );
 }
 
-/** Gives waiting machines a host, the oldest first. */
+/**
+ * Gives waiting machines a host: those of people first and the oldest first,
+ * then those of tests that opened by themselves.
+ */
 export class Queue {
   private readonly parts: Parts;
   private readonly fullUntil = new Map<string, number>();
@@ -71,8 +74,17 @@ export class Queue {
   place(): void {
     const { records, machines, hosts, settings } = this.parts;
     const rows = records.open();
-    const waiting = rows.filter((row) => row.hostId === null);
-    if (waiting.length === 0) return;
+    const unplaced = rows.filter((row) => row.hostId === null);
+    if (unplaced.length === 0) return;
+    const auto = new Map(
+      unplaced.map(({ testId }) => [
+        testId,
+        Number(records.findTest(testId)?.auto ?? false),
+      ]),
+    );
+    const waiting = unplaced.sort(
+      (a, b) => auto.get(a.testId)! - auto.get(b.testId)!,
+    );
 
     const loads = new Map<string, Load>();
     for (const host of hosts.list()) {

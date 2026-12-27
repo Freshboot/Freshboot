@@ -100,6 +100,8 @@ export const serverEvents = {
   /** At most twice a second while it downloads. */
   "build.changed": Build,
   "build.deleted": z.object({ id: Id, app: Id }),
+  /** For the owner of the app they are about. */
+  "notices.changed": z.object({}),
 } as const;
 export type ServerEvent = keyof typeof serverEvents;
 export type ServerEventData<E extends ServerEvent> = z.infer<

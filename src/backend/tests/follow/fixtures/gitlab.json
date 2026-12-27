@@ -1,0 +1,64 @@
+[
+  {
+    "tag_name": "v1.141.0",
+    "released_at": "2026-12-22T12:18:36.859Z",
+    "upcoming_release": false,
+    "description": "## Changelog   ",
+    "assets": {
+      "links": [
+        {
+          "id": 15341551,
+          "name": "glab_1.141.0_linux_armv6.tar.gz",
+          "url": "https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/packages/generic/glab/1%2E141%2E0/glab_1%2E141%2E0_linux_armv6%2Etar%2Egz",
+          "direct_asset_url": "https://gitlab.com/gitlab-org/cli/-/releases/v1.141.0/downloads/glab_1.141.0_linux_armv6.tar.gz",
+          "link_type": "other"
+        },
+        {
+          "id": 15341550,
+          "name": "glab_1.141.0_linux_386.rpm",
+          "url": "https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/packages/generic/glab/1%2E141%2E0/glab_1%2E141%2E0_linux_386%2Erpm",
+          "direct_asset_url": "https://gitlab.com/gitlab-org/cli/-/releases/v1.141.0/downloads/glab_1.141.0_linux_386.rpm",
+          "link_type": "other"
+        },
+        {
+          "id": 15341549,
+          "name": "glab_1.141.0_windows_amd64.zip",
+          "url": "https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/packages/generic/glab/1%2E141%2E0/glab_1%2E141%2E0_windows_amd64%2Ezip",
+          "direct_asset_url": "https://gitlab.com/gitlab-org/cli/-/releases/v1.141.0/downloads/glab_1.141.0_windows_amd64.zip",
+          "link_type": "other"
+        }
+      ]
+    }
+  },
+  {
+    "tag_name": "v1.140.0",
+    "released_at": "2026-12-15T12:20:22.761Z",
+    "upcoming_release": false,
+    "description": "## Changelog   ",
+    "assets": {
+      "links": [
+        {
+          "id": 15113571,
+          "name": "glab_1.140.0_linux_s390x.apk",
+          "url": "https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/packages/generic/glab/1%2E140%2E0/glab_1%2E140%2E0_linux_s390x%2Eapk",
+          "direct_asset_url": "https://gitlab.com/gitlab-org/cli/-/releases/v1.140.0/downloads/glab_1.140.0_linux_s390x.apk",
+          "link_type": "other"
+        },
+        {
+          "id": 15113570,
+          "name": "glab_1.140.0_Windows_x86_64_installer.exe",
+          "url": "https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/packages/generic/glab/1%2E140%2E0/glab_1%2E140%2E0_Windows_x86_64_installer%2Eexe",
+          "direct_asset_url": "https://gitlab.com/gitlab-org/cli/-/releases/v1.140.0/downloads/glab_1.140.0_Windows_x86_64_installer.exe",
+          "link_type": "other"
+        },
+        {
+          "id": 15113569,
+          "name": "glab_1.140.0_linux_386.tar.gz",
+          "url": "https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/packages/generic/glab/1%2E140%2E0/glab_1%2E140%2E0_linux_386%2Etar%2Egz",
+          "direct_asset_url": "https://gitlab.com/gitlab-org/cli/-/releases/v1.140.0/downloads/glab_1.140.0_linux_386.tar.gz",
+          "link_type": "other"
+        }
+      ]
+    }
+  }
+]

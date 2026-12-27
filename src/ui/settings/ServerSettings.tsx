@@ -6,6 +6,7 @@ import { Select } from "@/components/select";
 import { useLoad } from "@/data/use-load";
 import { ask } from "@/lib/api";
 import { DraftField } from "@/settings/DraftField";
+import { WebhookCard } from "@/settings/WebhookCard";
 import { attempt } from "@/settings/save";
 import { NetworkAllow } from "@/types/network";
 import { Settings, type SettingsChange } from "@/types/settings";
@@ -230,6 +231,7 @@ export function ServerSettings() {
           hint={t("settings.server.maxDaysHint")}
         />
       </SectionCard>
+      <WebhookCard path="/webhook" />
     </>
   );
 }

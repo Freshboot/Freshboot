@@ -2,6 +2,7 @@
  * Making builds from what a person typed or dropped, and downloading their
  * files.
  */
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import { and, eq } from "drizzle-orm";
 import type { FileInfo, NewBuild } from "../../types/apps.ts";
@@ -31,8 +32,18 @@ import {
   save,
   type Looked,
 } from "./download.ts";
-import { findRelease, parseGithubLink, type GithubLink } from "./github.ts";
+import {
+  findLink,
+  looksLikeRelease,
+  providers,
+  type Asset,
+  type FoundLink,
+  type Release,
+  type Repo,
+  type Where,
+} from "./providers/index.ts";
 import { readFile, type Icon, type ReadResult } from "./read/index.ts";
+import { follows } from "../follow/tables.ts";
 import { sha256Of, type AppStore } from "./store.ts";
 import {
   apps as appTable,
@@ -46,7 +57,6 @@ import {
 import type { AppUploads } from "./uploads.ts";
 
 const MAX_ASSETS = 200;
-const MAX_NOTES = 20_000;
 /** Downloads can show more files to fetch, but not for ever. */
 const MAX_ROUNDS = 3;
 const PROGRESS_MS = 500;
@@ -77,7 +87,8 @@ interface NewApp {
   key: string | null;
   name: string;
   private: boolean;
-  owner: string;
+  /** Null when the account is gone. */
+  owner: string | null;
 }
 
 interface NewFile {
@@ -86,6 +97,7 @@ interface NewFile {
   sha256?: string;
   url?: string;
   fetchUrl?: string;
+  version?: string;
   state: BuildFileRow["state"];
   info: FileInfo;
 }
@@ -118,7 +130,49 @@ const bodyOf = (error: unknown): ErrorBody => {
   return { code: "internal", message: "Something went wrong on the server" };
 };
 
+/** A release that becomes a build or changes one. */
+export interface ReleaseSource {
+  repo: Repo;
+  release: Release;
+  assets: Asset[];
+  /** The token the files are asked with. */
+  token: string | null;
+}
+
+/** The files of a release that can be installed. */
+export const installable = (assets: Asset[], only: string | null = null) =>
+  assets
+    .filter((asset) =>
+      only === null ? !isBeside(asset.name) : asset.name === only,
+    )
+    .slice(0, MAX_ASSETS);
+
+const releaseKey = ({ kind, base, path }: Repo) => {
+  const { host, pathname } = new URL(base);
+  const server =
+    kind === "github" && host === "github.com"
+      ? "github"
+      : `${kind}:${host}${pathname.replace(/\/$/, "")}`;
+  return `${server}:${path}`.toLowerCase();
+};
+
+const releaseFiles = (assets: Asset[], token: string | null): NewFile[] =>
+  assets.map((asset) => {
+    const name = safeName(asset.name) ?? "download";
+    return {
+      name,
+      size: asset.size,
+      url: asset.url,
+      fetchUrl: token ? asset.apiUrl : asset.url,
+      version: asset.version,
+      state: "remote" as const,
+      info: infoFromName(name),
+    };
+  });
+
 export class Builds {
+  /** A build has nothing left to fetch. */
+  readonly news = new EventEmitter<{ finished: [buildId: string] }>();
   private readonly parts: Parts;
   private readonly jobs = new Map<string, Job>();
   private closed = false;
@@ -157,6 +211,16 @@ export class Builds {
       .run();
   }
 
+  /** What asking a server with releases needs. */
+  where(token: string | null): Where {
+    return { ...this.fetchRules(), githubApi: this.parts.githubApi, token };
+  }
+
+  /** The token of a person counts for github.com alone. */
+  private tokenFor(repo: Repo, userId: string | null): string | null {
+    return repo.api === this.parts.githubApi ? this.tokenOf(userId) : null;
+  }
+
   /** Adds a build from uploads, a link, a release or a web address. */
   async add(input: NewBuild, caller: UserCaller): Promise<BuildRow> {
     const { apps } = this.parts;
@@ -167,8 +231,11 @@ export class Builds {
     if (input.uploads) return this.addUploads(input.uploads, to);
     const url = readLink(input.link ?? "");
     if (input.as === "web") return this.addWeb(url, to);
-    const github = parseGithubLink(url);
-    if (github) return this.addRelease(url, github, to);
+    if (looksLikeRelease(url)) {
+      // A server we can't ask is one link like any other.
+      const found = await findLink(url, this.where(null)).catch(() => null);
+      if (found) return this.addRelease(url, found, to);
+    }
     const looked = await lookAt(url, this.fetchRules());
     if (looked.kind === "web") return this.addWeb(url, to);
     return this.addLink(url, looked, to);
@@ -190,7 +257,10 @@ export class Builds {
               .select()
               .from(appTable)
               .where(
-                and(eq(appTable.key, app.key), eq(appTable.ownerId, app.owner)),
+                and(
+                  eq(appTable.key, app.key),
+                  eq(appTable.ownerId, app.owner ?? ""),
+                ),
               )
               .get());
       const madeApp = !row;
@@ -264,7 +334,7 @@ export class Builds {
 
   private async addUploads(
     ids: string[],
-    to: Omit<NewApp, "key" | "name">,
+    to: Omit<NewApp, "key" | "name"> & { owner: string },
   ): Promise<BuildRow> {
     const { uploads, store } = this.parts;
     const read = [];
@@ -359,76 +429,124 @@ export class Builds {
 
   private async addRelease(
     url: URL,
-    link: GithubLink,
+    link: FoundLink,
     to: Omit<NewApp, "key" | "name">,
   ): Promise<BuildRow> {
-    const { apps } = this.parts;
-    const token = this.tokenOf(to.owner);
-    const release = await findRelease(link, {
-      ...this.fetchRules(),
-      api: this.parts.githubApi,
-      token,
-    });
-    const assets = release.assets
-      .filter((asset) =>
-        link.asset === null ? !isBeside(asset.name) : asset.name === link.asset,
-      )
-      .slice(0, MAX_ASSETS);
-    const repo = `${link.owner}/${link.repo}`;
+    const { repo, tag, asset } = link;
+    const token = this.tokenFor(repo, to.owner);
+    const provider = providers[repo.kind];
+    const ask = this.where(token);
+    const release = await provider.find(repo, tag, ask);
+    const assets = installable(
+      await provider.assets(repo, release, ask),
+      asset,
+    );
     if (assets.length === 0) {
       throw new Problem(
         "not_found",
-        link.asset === null
-          ? `The release ${release.tag_name} of ${repo} has no files to install`
-          : `The release ${release.tag_name} of ${repo} has no file ${link.asset}`,
+        asset === null
+          ? `The release ${release.tag} of ${repo.path} has no files to install`
+          : `The release ${release.tag} of ${repo.path} has no file ${asset}`,
       );
     }
-    const version = release.tag_name.replace(/^v(?=\d)/, "");
+    return this.fromRelease(
+      { repo, release, assets, token },
+      to,
+      url.href,
+      asset !== null,
+    );
+  }
+
+  /** Makes a build of a release, for the given app or the one of the repo. */
+  fromRelease(
+    { repo, release, assets, token }: ReleaseSource,
+    to: Omit<NewApp, "key" | "name">,
+    url: string,
+    all = false,
+  ): BuildRow {
     const { build, madeApp } = this.insert(
       {
         ...to,
-        key: `github:${repo.toLowerCase()}`,
-        name: link.repo,
+        key: releaseKey(repo),
+        name: repo.path.split("/").at(-1) ?? repo.path,
       },
       {
-        version,
-        notes: (release.body ?? "").slice(0, MAX_NOTES),
+        version: release.tag.replace(/^v(?=\d)/, ""),
+        notes: release.notes,
         state: "fetching",
-        source: {
-          kind: "github",
-          url: url.href,
-          repo,
-          tag: release.tag_name,
-        },
+        source: { kind: repo.kind, url, repo: repo.path, tag: release.tag },
         url: null,
       },
-      assets.map((asset) => {
-        const name = safeName(asset.name) ?? "download";
-        return {
-          name,
-          size: asset.size,
-          url: asset.browser_download_url,
-          fetchUrl: token ? asset.url : asset.browser_download_url,
-          state: "remote" as const,
-          info: infoFromName(name),
-        };
-      }),
+      releaseFiles(assets, token),
     );
-    const app = apps.find(build.appId);
-    if (app) {
-      // Only what some system needs is downloaded.
-      const wanted =
-        link.asset === null
-          ? new Set(apps.picks(app, build).map((pick) => pick.file))
-          : null;
-      for (const file of apps.files(build.id)) {
-        if (wanted === null || wanted.has(file.id)) {
-          this.writeFile(file.id, { state: "fetching" });
-        }
-      }
-    }
+    this.wantNeeded(build, all);
     this.start(build.id, madeApp);
     return this.announce(build);
+  }
+
+  /** Marks the files of a release that some system needs for download. */
+  private wantNeeded(build: BuildRow, all: boolean): void {
+    const { apps } = this.parts;
+    const app = apps.find(build.appId);
+    if (!app) return;
+    const wanted = all
+      ? null
+      : new Set(apps.picks(app, build).map((pick) => pick.file));
+    for (const file of apps.files(build.id)) {
+      const needed = wanted === null || wanted.has(file.id);
+      if (file.state === "remote" && needed) {
+        this.writeFile(file.id, { state: "fetching" });
+      }
+    }
+  }
+
+  /**
+   * Gives a build the files its release has now. Files that stayed the same are
+   * not downloaded again. Only for a build no test used.
+   */
+  async replace(
+    build: BuildRow,
+    { release, assets, token }: ReleaseSource,
+  ): Promise<void> {
+    const { apps, db, store } = this.parts;
+    this.cancel(build.id);
+    await this.settled(build.id);
+    const old = apps.files(build.id);
+    const next = releaseFiles(assets, token);
+    const same = (file: BuildFileRow, one: NewFile) =>
+      file.url === one.url && file.version === one.version;
+    const gone = old.filter((file) => !next.some((one) => same(file, one)));
+    atomic(db, () => {
+      for (const file of gone) {
+        db.delete(buildFiles).where(eq(buildFiles.id, file.id)).run();
+      }
+      next.forEach((file, position) => {
+        const kept = old.find((one) => same(one, file));
+        if (kept) this.writeFile(kept.id, { position });
+        else {
+          db.insert(buildFiles)
+            .values({ ...file, id: newId("bf"), buildId: build.id, position })
+            .run();
+        }
+      });
+      this.writeBuild(build.id, {
+        notes: release.notes,
+        state: "fetching",
+        error: null,
+      });
+    });
+    store.release(gone.map(({ sha256 }) => sha256));
+    const now = apps.findBuild(build.id);
+    if (!now) return;
+    this.wantNeeded(now, false);
+    // What was cancelled above has to start again.
+    for (const file of apps.files(build.id)) {
+      if (file.state === "failed") {
+        this.writeFile(file.id, { state: "fetching", error: null });
+      }
+    }
+    this.start(build.id, false);
+    this.announce(now);
   }
 
   /** Gets one file of a build that was not downloaded. */
@@ -555,7 +673,7 @@ export class Builds {
       // What was read may move a pick to a file that is not here yet.
       const build = apps.findBuild(buildId);
       const app = build && apps.find(build.appId);
-      if (!build || !app || build.source.kind !== "github") break;
+      if (!build || !app || build.source.tag === null) break;
       const wanted = new Set(apps.picks(app, build).map((pick) => pick.file));
       const more = apps
         .files(buildId)
@@ -629,8 +747,6 @@ export class Builds {
     if (!build || url === null) {
       throw new Problem("bad_request", "Nobody knows where this file is");
     }
-    const fromApi = url.startsWith(`${this.parts.githubApi}/`);
-    const token = fromApi ? this.tokenOf(build.byId) : null;
     const signal = AbortSignal.any([
       job.abort.signal,
       AbortSignal.timeout(2 * 60 * 60_000),
@@ -638,16 +754,43 @@ export class Builds {
     const answer = await safeFetch(new URL(url), {
       ...this.fetchRules(),
       signal,
-      headers: {
-        ...(fromApi && { Accept: "application/octet-stream" }),
-        ...(token && { Authorization: `Bearer ${token}` }),
-      },
+      headers: this.authFor(build, new URL(url)),
     });
     if (answer.status !== 200) {
       answer.body.destroy();
       throw new Problem("bad_request", `The download answers ${answer.status}`);
     }
     return { answer, signal };
+  }
+
+  /**
+   * The headers a download of a release file needs. A token only goes to the
+   * API of the server it is for.
+   */
+  private authFor(build: BuildRow, url: URL): Record<string, string> {
+    const { db, vault, githubApi } = this.parts;
+    const { kind } = build.source;
+    if (kind === "upload" || kind === "link" || kind === "web") return {};
+    const follow = db
+      .select()
+      .from(follows)
+      .where(eq(follows.appId, build.appId))
+      .get();
+    const provider = providers[kind];
+    const isAt = (api: string) =>
+      url.origin === new URL(api).origin &&
+      url.pathname.startsWith(new URL(api).pathname);
+    if (follow?.token && follow.kind === kind) {
+      const own = kind === "github" ? follow.api : follow.base;
+      if (isAt(own)) {
+        const token = vault.open(`follow-token:${build.appId}`, follow.token);
+        return provider.downloadHeaders(token);
+      }
+    }
+    if (kind === "github" && isAt(githubApi)) {
+      return provider.downloadHeaders(this.tokenOf(build.byId));
+    }
+    return {};
   }
 
   /** Says how a build ended and names a new app after what was read. */
@@ -683,6 +826,7 @@ export class Builds {
     this.prune(app.id);
     apps.publishBuild(buildId);
     apps.publish(app.id);
+    this.news.emit("finished", buildId);
   }
 
   /** Goes on with what a restart cut off. */

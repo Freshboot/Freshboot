@@ -50,7 +50,16 @@
     "hostLost": "Lost the connection to {{name}}",
     "buildFailed": "{{system}} failed to build on {{host}}",
     "machineFailed": "{{system}} failed in {{test}}",
-    "closingSoon": "{{system}} in {{test}} closes soon"
+    "closingSoon": "{{system}} in {{test}} closes soon",
+    "news": {
+      "new_build": "{{app}}: new build {{version}}",
+      "test_ready": "{{app}} {{version}}: {{test}} is ready",
+      "test_failed": "{{app}} {{version}}: {{test}} failed. {{reason}}",
+      "test_not_started": "{{app}} {{version}}: no test opened. {{reason}}",
+      "download_failed": "{{app}} {{version}}: the download failed. {{reason}}",
+      "release_changed": "{{app}} {{version}} changed after a test used it. It is build {{number}} now",
+      "follow_failing": "{{app}}: checking for releases fails. {{reason}}"
+    }
   },
   "jobs": {
     "title": "Jobs",
@@ -216,7 +225,7 @@
       "drop": "Drop files here",
       "choose": "Choose files",
       "link": "Link",
-      "linkHint": "A GitHub repo or release, a direct download or a web address",
+      "linkHint": "A repo or release on GitHub, GitLab, Gitea or Forgejo, a direct download or a web address",
       "asWeb": "Open it in the browser of a machine, download nothing",
       "uploading": "Uploading",
       "reading": "Adding the build",
@@ -296,8 +305,8 @@
     "found": {
       "upload": "From a file",
       "link": "From a link",
-      "github": "From GitHub {{name}}",
-      "web": "Opens {{name}} in the browser"
+      "web": "Opens {{name}} in the browser",
+      "release": "From a release of {{name}}"
     },
     "uploading": "Sending, {{percent}}%",
     "reading": "Looking at it",
@@ -947,5 +956,56 @@
     "installed": "Installed",
     "open": "Open {{name}}",
     "page": "Open {{url}}"
+  },
+  "follow": {
+    "title": "Follow releases",
+    "hint": "Paste a repo link. Its newest release becomes a build, and so does every new one",
+    "link": "Repo link",
+    "linkHint": "GitHub, GitLab, Gitea or Forgejo, also your own server",
+    "start": "Follow",
+    "stop": "Stop following",
+    "stopped": "Stopped following",
+    "test": "Open a test",
+    "testHint": "Each new build is opened with recording on. People go first in the queue",
+    "systems": "Systems",
+    "length": "Minutes it stays open",
+    "prereleases": "Pre releases",
+    "tagPattern": "Only tags like",
+    "tagPatternHint": "* stands for anything. Empty takes every tag",
+    "token": "Access token",
+    "tokenHint": "Only for a private repo. It is never shown again",
+    "tokenSaved": "A token is saved. Fill in to change it",
+    "forgetToken": "Remove the token",
+    "minutes": "Check every (minutes)",
+    "status": "Status",
+    "repo": "Repo",
+    "latest": "Latest build from",
+    "none": "None yet",
+    "checkedAt": "Last check",
+    "never": "Not yet",
+    "nextAt": "Next check",
+    "waiting": "Waiting for the files of {{tags}}",
+    "checkNow": "Check now",
+    "checked": "Checked",
+    "mark": "Follows {{repo}}",
+    "markFailing": "Checking {{repo}} fails"
+  },
+  "webhook": {
+    "title": "Webhook",
+    "hint": "Sends a message for a new build, a test that is ready and a test that failed",
+    "url": "Address",
+    "saved": "Sends to {{host}}. Fill in to change it",
+    "format": "Format",
+    "formats": {
+      "json": "JSON",
+      "discord": "Discord",
+      "slack": "Slack",
+      "ntfy": "ntfy"
+    },
+    "sent": "Last sent {{at}}",
+    "failed": "Sending failed {{at}}: {{reason}}",
+    "save": "Save webhook",
+    "remove": "Remove webhook",
+    "removed": "Webhook removed"
   }
 }

@@ -223,7 +223,7 @@ export function BuildDetail({
   const from =
     source.kind === "upload"
       ? t("apps.source.upload")
-      : source.kind === "github"
+      : source.repo !== null
         ? [source.repo, source.tag].filter(Boolean).join(" @ ")
         : source.url;
   const size = build.files.reduce((sum, file) => sum + (file.size ?? 0), 0);

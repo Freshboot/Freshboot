@@ -28,8 +28,8 @@ function ChosenRow({ build, onClear }: { build: Build; onClear: () => void }) {
   const from =
     build.url !== null
       ? t("newTest.found.web", { name: build.url })
-      : source.kind === "github"
-        ? t("newTest.found.github", { name: source.repo })
+      : source.repo !== null
+        ? t("newTest.found.release", { name: source.repo })
         : t(
             source.kind === "link"
               ? "newTest.found.link"

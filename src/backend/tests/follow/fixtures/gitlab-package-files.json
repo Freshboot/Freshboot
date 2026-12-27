@@ -1,0 +1,26 @@
+[
+  {
+    "id": 423144801,
+    "package_id": 81688747,
+    "file_name": "glab_1.141.0_linux_ppc64le.deb",
+    "size": 20156684,
+    "file_sha256": "216c06b1ce65a3ee3b2b551c0c03f5bcb5720e15f2c49f43b6ac2b1adca2923b",
+    "created_at": "2026-12-22T12:18:37.986Z"
+  },
+  {
+    "id": 423144805,
+    "package_id": 81688747,
+    "file_name": "glab_1.141.0_linux_ppc64le.apk",
+    "size": 21091492,
+    "file_sha256": "f07fb63e5d59eb55160c17cc6b462ee5db0a8cea4f9e48ad93a780c5b1f78501",
+    "created_at": "2026-12-22T12:18:38.189Z"
+  },
+  {
+    "id": 423144806,
+    "package_id": 81688747,
+    "file_name": "glab_1.141.0_linux_s390x.rpm",
+    "size": 21324465,
+    "file_sha256": "cfd49b577db223252bbfb7247f48fba877291efbd4dcec7c6583daea4b4036a3",
+    "created_at": "2026-12-22T12:18:38.224Z"
+  }
+]

@@ -17,6 +17,7 @@ import type { Db } from "../db/database.ts";
 import type { EventBus } from "../events/bus.ts";
 import type { Systems } from "../hosts/systems.ts";
 import { Problem } from "../http/errors.ts";
+import { follows } from "../follow/tables.ts";
 import { tests } from "../machines/tables.ts";
 import type { Records } from "../machines/records.ts";
 import { knownSystems, match } from "./match.ts";
@@ -206,8 +207,24 @@ export class Apps {
           }
         : null,
       install: app.install,
+      follow: this.follow(app.id),
       createdAt: app.createdAt,
     };
+  }
+
+  private follow(appId: string): App["follow"] {
+    const row = this.parts.db
+      .select({
+        repo: follows.path,
+        error: follows.error,
+        failures: follows.failures,
+      })
+      .from(follows)
+      .where(eq(follows.appId, appId))
+      .get();
+    return row
+      ? { repo: row.repo, failing: row.error !== null && row.failures > 0 }
+      : null;
   }
 
   private testState(id: string) {

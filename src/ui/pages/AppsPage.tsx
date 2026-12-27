@@ -6,7 +6,14 @@ import { AppIcon } from "@/apps/app-icon";
 import { AddButton } from "@/components/button";
 import { DropZone } from "@/components/drop-zone";
 import { EmptyState } from "@/components/empty-state";
-import { AppsIcon, BeakerIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import {
+  AlertIcon,
+  AppsIcon,
+  BeakerIcon,
+  PlusIcon,
+  SyncIcon,
+  TrashIcon,
+} from "@/components/icons";
 import { TableLayout } from "@/components/layouts/layouts";
 import { Meter } from "@/components/meter";
 import type { RowAction } from "@/components/row-actions";
@@ -45,6 +52,23 @@ function Covers({ app, systems }: { app: App; systems: SystemOffer[] | null }) {
         <SystemIcon key={system.id} system={system} />
       ))}
       <span className="sr-only">{names}</span>
+    </span>
+  );
+}
+
+/** Marks an app that follows a repo. */
+function Followed({ follow }: { follow: NonNullable<App["follow"]> }) {
+  const { t } = useTranslation();
+  const label = follow.failing
+    ? t("follow.markFailing", { repo: follow.repo })
+    : t("follow.mark", { repo: follow.repo });
+  return (
+    <span
+      className={follow.failing ? "flex text-warn" : "flex text-fg-dim"}
+      title={label}
+    >
+      {follow.failing ? <AlertIcon /> : <SyncIcon />}
+      <span className="sr-only">{label}</span>
     </span>
   );
 }
@@ -200,6 +224,7 @@ export function AppsPage() {
                       <span className="flex min-w-0 items-center gap-2">
                         <AppIcon app={app} />
                         <span className="truncate">{app.name}</span>
+                        {app.follow && <Followed follow={app.follow} />}
                       </span>
                     ),
                     sortValue: (app) => app.name,
