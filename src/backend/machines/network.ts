@@ -1,10 +1,11 @@
 import { lookup } from "node:dns/promises";
+import fs from "node:fs";
 import { networkInterfaces } from "node:os";
 import { isIP } from "node:net";
 import type { NetworkPolicy } from "../../types/network.ts";
 import type { SettingsChange } from "../../types/settings.ts";
 import type { Machine } from "../../types/tests.ts";
-import { AddressList } from "../http/addresses.ts";
+import { AddressList, plainAddress } from "../http/addresses.ts";
 import { Problem } from "../http/errors.ts";
 import { log } from "../log.ts";
 import type { Settings } from "../settings/settings.ts";
@@ -37,6 +38,13 @@ const never = [
   list: new AddressList([range]),
 }));
 
+/** Says if an address or range is in one that nobody can allow. */
+function isNever(entry: string): boolean {
+  const [address = "", bits] = entry.split("/");
+  const length = Number(bits ?? (isIP(address) === 4 ? 32 : 128));
+  return never.some((range) => length >= range.bits && range.list.has(address));
+}
+
 function assertAddress(entry: string): void {
   const [, bits] = entry.split("/");
   try {
@@ -54,11 +62,7 @@ export function assertNetworkSettings(change: SettingsChange): void {
   for (const entry of change["links.allow"] ?? []) assertAddress(entry);
   for (const { address: entry } of change["network.allow"] ?? []) {
     assertAddress(entry);
-    const [address = "", bits] = entry.split("/");
-    const length = Number(bits ?? (isIP(address) === 4 ? 32 : 128));
-    if (
-      never.some((range) => length >= range.bits && range.list.has(address))
-    ) {
+    if (isNever(entry)) {
       throw new Problem("bad_request", `${entry} can't be allowed`);
     }
   }
@@ -71,6 +75,43 @@ function ownAddresses(): string[] {
     .filter(({ internal, scopeid }) => !internal && !scopeid)
     .map(({ address }) => address);
 }
+
+/** The gateways in the table of routes that Linux shows. */
+export function readGateways(routes: string): string[] {
+  return routes
+    .split("\n")
+    .map((line) => line.trim().split(/\s+/))
+    .filter(([, target, gateway]) => target === "00000000" && gateway)
+    .map(([, , gateway = ""]) =>
+      [...Buffer.from(gateway, "hex")].reverse().join("."),
+    )
+    .filter((address) => isIP(address) && address !== "0.0.0.0");
+}
+
+/**
+ * In a container the gateway is the computer under it. Everywhere else it is
+ * the router, which is none of our business.
+ */
+function computerAddresses(): string[] {
+  const inContainer = ["/.dockerenv", "/run/.containerenv"].some((file) =>
+    fs.existsSync(file),
+  );
+  if (!inContainer) return [];
+  try {
+    return readGateways(fs.readFileSync("/proc/net/route", "utf8"));
+  } catch {
+    return [];
+  }
+}
+
+/** The address in "203.0.113.5:8400" or "[2a00::1]:8400", null for a name. */
+function addressIn(host: string | undefined): string | null {
+  if (host === undefined || !URL.canParse(`http://${host}`)) return null;
+  const name = new URL(`http://${host}`).hostname.replace(/^\[|\]$/g, "");
+  return isIP(name) ? plainAddress(name) : null;
+}
+
+const MAX_BLOCK = 200;
 
 const REFRESH_MS = 60_000;
 const LOOKUP_MS = 3000;
@@ -92,7 +133,24 @@ export class NetworkRules {
 
   /** The addresses of this server, as far as it knows them. */
   own(): string[] {
-    return [...ownAddresses(), ...this.publicAddresses];
+    return [...ownAddresses(), ...computerAddresses(), ...this.publicAddresses];
+  }
+
+  /**
+   * Blocks the address an admin opened this server by. In a container that is
+   * the only way to learn the address of the computer under it. Gives the new
+   * setting when there is one.
+   */
+  openedBy(host: string | undefined): SettingsChange | null {
+    const address = addressIn(host);
+    if (address === null || isNever(address)) return null;
+    const block = this.settings.get("network.block");
+    const known = [...this.own(), ...block].includes(address);
+    if (known || block.length >= MAX_BLOCK) return null;
+    const change = { "network.block": [...block, address] };
+    this.settings.change(change);
+    void this.refresh();
+    return change;
   }
 
   /** Calls it when machines that are open need new rules. */
@@ -102,11 +160,7 @@ export class NetworkRules {
 
   /** The part that is the same for every machine. */
   private shared(): Pick<NetworkPolicy, "allow" | "block"> {
-    const block = [
-      ...ownAddresses(),
-      ...this.publicAddresses,
-      ...this.settings.get("network.block"),
-    ];
+    const block = [...this.own(), ...this.settings.get("network.block")];
     return {
       allow: this.settings.get("network.allow"),
       block: [...new Set(block)].sort(),

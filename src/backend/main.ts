@@ -10,6 +10,11 @@ async function serve(config: Config) {
     address: `http://${config.bind}:${server.port}`,
   });
   if (config.dev) log.warn("development mode, everyone is an admin");
+  else if (server.services.users.isEmpty()) {
+    log.warn(
+      "There is no account yet. Whoever opens the page first becomes the admin, so do it now",
+    );
+  }
 
   let stopping = false;
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
@@ -23,15 +28,13 @@ async function serve(config: Config) {
   }
 }
 
-const config = readConfig(process.env);
 const args = process.argv.slice(2);
-if (args.length === 0) {
-  await serve(config);
-} else {
-  try {
-    console.log(runCommand(args, config));
-  } catch (error) {
-    console.error((error as Error).message);
-    process.exitCode = 1;
-  }
+try {
+  const config = readConfig(process.env);
+  if (args.length === 0) await serve(config);
+  else console.log(runCommand(args, config));
+} catch (error) {
+  // These are about the data folder or the settings, so the text is enough.
+  console.error((error as Error).message);
+  process.exitCode = 1;
 }

@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import type { NetworkPolicy } from "../../../types/network.ts";
+import { readGateways } from "../../machines/network.ts";
 import { person, playHost } from "../lib/machines.ts";
-import { testServer } from "../lib/server.ts";
+import { PASSWORD, testServer } from "../lib/server.ts";
 
 it("blocks the addresses of the server and tells open machines", async () => {
   const server = await testServer();
@@ -75,4 +76,37 @@ it.each([
   });
   expect(answer.status).toBe(400);
   expect((await me.must("GET /settings"))["network.allow"]).toEqual([]);
+});
+
+it("blocks the address an admin opened it by", async () => {
+  const server = await testServer({
+    dev: false,
+    trustProxy: ["127.0.0.1"],
+  });
+  await server.account("admin");
+  await server.account("member");
+  const signIn = (username: string, host: string) =>
+    server.ask("POST /auth/sign-in", {
+      body: { username, password: PASSWORD },
+      headers: { "X-Forwarded-Host": host },
+    });
+  const { settings } = server.services;
+  for (const host of ["localhost:8400", "127.0.0.1:8400", "example.com"]) {
+    expect((await signIn("admin", host)).status).toBe(200);
+  }
+  expect((await signIn("member", "8.8.8.8")).status).toBe(200);
+  expect(settings.get("network.block")).toEqual([]);
+
+  for (const host of ["192.0.2.7:8400", "192.0.2.7", "[2a00::1]:8400"]) {
+    expect((await signIn("admin", host)).status).toBe(200);
+  }
+  expect(settings.get("network.block")).toEqual(["192.0.2.7", "2a00::1"]);
+});
+
+it("reads the gateway of a container", () => {
+  const routes = `Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT
+eth0 00000000 010011AC 0003 0 0 0 00000000 0 0 0
+eth0 000011AC 00000000 0001 0 0 0 0000FFFF 0 0 0
+`;
+  expect(readGateways(routes)).toEqual(["172.17.0.1"]);
 });

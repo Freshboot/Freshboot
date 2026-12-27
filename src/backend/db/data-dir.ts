@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
-/** The server's folders under /data. ARCHITECTURE.md says what is in each. */
+/**
+ * The server's folders under /data. ARCHITECTURE.md says what is in each. In the
+ * container the server can't make them itself, so a new one also has to be in
+ * serverFolders in go/cmd/freshboot-start/rights.go.
+ */
 export interface DataDirs {
   db: string;
   apps: string;

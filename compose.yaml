@@ -1,0 +1,30 @@
+# Freshboot on one server. Start it with "docker compose up -d", open
+# http://your-server:8400 and make the first account right away: until there is
+# one, whoever opens the page first becomes the admin.
+services:
+  freshboot:
+    image: ghcr.io/freshboot/freshboot:latest
+    container_name: freshboot
+    restart: unless-stopped
+    ports:
+      - "8400:8400"
+    volumes:
+      - freshboot-data:/data
+    # Machines need KVM. Without this line, or on a server that has no KVM, the
+    # web app still starts and says what is missing.
+    devices:
+      - /dev/kvm
+    # Machines close and recordings are saved before the end.
+    stop_grace_period: 15s
+    environment:
+      # all, server (only the web app) or host (only machines).
+      FRESHBOOT_MODE: all
+      # Behind a reverse proxy: the address it connects from. A proxy on this
+      # computer comes from the gateway of the Docker network. Never put in a
+      # range that other people can connect from.
+      # FRESHBOOT_TRUST_PROXY: 172.18.0.1
+      # The most memory for all machines together, in MB.
+      # FRESHBOOT_MEMORY_MB: 16384
+
+volumes:
+  freshboot-data:

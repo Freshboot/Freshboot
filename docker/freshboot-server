@@ -1,0 +1,7 @@
+#!/bin/sh
+# The server, or one of its commands like "freshboot-server list-users". Root
+# becomes the user of the server first, serverUser in go/cmd/freshboot-start.
+if [ "$(id -u)" = 0 ]; then
+  exec setpriv --reuid=8400 --regid=8400 --clear-groups --bounding-set=-all --inh-caps=-all --no-new-privs "$0" "$@"
+fi
+exec node /opt/freshboot/app/server/backend/main.js "$@"

@@ -16,7 +16,7 @@ import type { Services } from "../../services.ts";
 import { toUser } from "../../users/users.ts";
 import { sessionIdOf } from "../caller.ts";
 import { clearSessionCookie, setSessionCookie } from "../cookie.ts";
-import type { Caller } from "../permissions.ts";
+import { can, type Caller } from "../permissions.ts";
 import { DAY_MS } from "../sessions.ts";
 
 interface Context {
@@ -27,7 +27,8 @@ interface Context {
 }
 
 export function authRoutes(services: Services): Route[] {
-  const { audit, desk, links, sessions, settings, users } = services;
+  const { audit, desk, events, links, rules, sessions, settings, users } =
+    services;
 
   /**
    * The only place that starts a session. Everything that proves who somebody
@@ -44,22 +45,27 @@ export function authRoutes(services: Services): Route[] {
       session.token,
       settings.get("sessions.maxDays") * DAY_MS,
     );
-    audit.write(
-      {
-        caller: {
-          kind: "user",
-          id: user.id,
-          name: user.username,
-          role: user.role,
-          via: { type: "session", id: session.id },
-        },
-        client,
+    const context: Parameters<typeof audit.write>[0] = {
+      caller: {
+        kind: "user",
+        id: user.id,
+        name: user.username,
+        role: user.role,
+        via: { type: "session", id: session.id },
       },
-      {
-        action: "session.started",
-        target: { type: "session", id: session.id, name: user.username },
-      },
-    );
+      client,
+    };
+    audit.write(context, {
+      action: "session.started",
+      target: { type: "session", id: session.id, name: user.username },
+    });
+    const learned = user.role === "admin" && rules.openedBy(client.host);
+    if (learned) {
+      audit.write(context, { action: "settings.changed", details: learned });
+      events.publish("settings.changed", settings.all(), (to) =>
+        can(to, "admin"),
+      );
+    }
     return { status: "signed_in" as const, user: users.signedIn(user.id) };
   }
 

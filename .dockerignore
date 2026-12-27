@@ -1,0 +1,17 @@
+*
+!authz.json
+!docker/freshboot-server
+!go
+!index.html
+!LICENSE
+!.npmrc
+!package.json
+!package-lock.json
+!public
+!scripts
+!src
+!THIRD_PARTY.md
+!tsconfig*.json
+!vite.config.ts
+go/bin
+**/node_modules
