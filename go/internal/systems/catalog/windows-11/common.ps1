@@ -42,9 +42,16 @@ function Update-Edge {
     & "$folder\MicrosoftEdgeUpdate.exe" /ua /installsource scheduler
     $end = (Get-Date).AddMinutes(15)
     $idle = 0
-    while ($idle -lt 5 -and (Get-Date) -lt $end) {
-        Start-Sleep 2
-        if (Get-Process | Where-Object { $_.Path -like "$folder\*" }) { $idle = 0 } else { $idle++ }
+    $before = ''
+    while ($idle -lt 10 -and (Get-Date) -lt $end) {
+        Start-Sleep 3
+        # They can stay for long after the work, so they also count as done when
+        # they do nothing and no file grows.
+        $busy = Get-Process | Where-Object { $_.Path -like "$folder\*" } | ForEach-Object { "$($_.Id) $([int]$_.CPU)" }
+        $size = (Get-ChildItem $folder -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+        $now = "$busy $size"
+        if ($now -eq $before) { $idle++ } else { $idle = 0 }
+        $before = $now
     }
     Remove-Item "$folder\Download\*", "$folder\Install\*" -Recurse -Force -ErrorAction SilentlyContinue
     $edge = Get-Item "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
