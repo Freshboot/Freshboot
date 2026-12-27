@@ -229,3 +229,78 @@ test("a person marks, notes, searches and compares results", async ({
   await expect(page).toHaveURL(/\/results\/[\w-]+\/[\w-]+$/);
   await expect(page.getByText("The window stayed white")).toBeVisible();
 });
+
+test("draws on a copy of a screenshot and keeps the original", async ({
+  stack,
+  page,
+}) => {
+  const { api, id, machine, files } = await open(stack, "Drawn");
+  await api.act(machine, "screenshot");
+  await expect
+    .poll(async () => (await files()).filter((f) => f.kind === "screenshot"))
+    .toHaveLength(1);
+  const [shot] = (await files()).filter((f) => f.kind === "screenshot");
+  const bytes = async (file: string) => {
+    const response = await fetch(`${stack.url}/api/v1/artifacts/${file}`);
+    return Buffer.from(await response.arrayBuffer());
+  };
+  const before = await bytes(shot!.id);
+  // The rules of the page must allow the whole way from picture to upload.
+  const refused: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") refused.push(message.text());
+  });
+
+  await page.goto(`/tests/${id}`);
+  await page.getByRole("tab", { name: "Screenshots" }).click();
+  await page.getByRole("img", { name: "Debian 13, Taken by hand" }).click();
+  await page.getByRole("button", { name: "Draw on a copy" }).click();
+  const canvas = page.getByRole("application");
+  await expect
+    .poll(async () => (await canvas.boundingBox())?.height)
+    .not.toBe(0);
+  const save = page.getByRole("button", { name: "Save copy" });
+  await expect(save).toBeDisabled();
+  // A box by dragging, a blur by two clicks and an arrow with the keyboard.
+  await canvas.hover({ position: { x: 40, y: 40 } });
+  await page.mouse.down();
+  await canvas.hover({ position: { x: 200, y: 140 } });
+  await page.mouse.up();
+  await page.getByRole("tab", { name: "Blur" }).click();
+  await canvas.click({ position: { x: 40, y: 20 } });
+  await canvas.click({ position: { x: 260, y: 120 } });
+  await page.getByRole("tab", { name: "Arrow" }).click();
+  await canvas.focus();
+  for (const key of ["Enter", "ArrowRight", "ArrowDown", "Enter"]) {
+    await page.keyboard.press(key);
+  }
+  await save.click();
+  await expect(page.getByText("Copy saved")).toBeVisible();
+
+  const copies = (await files()).filter((file) => file.copyOf === shot!.id);
+  expect(copies).toHaveLength(1);
+  const copy = await bytes(copies[0]!.id);
+  expect(copy.toString("latin1", 1, 4)).toBe("PNG");
+  expect((await bytes(shot!.id)).equals(before)).toBe(true);
+  // Saving alone changes the bytes, so the pictures are compared by pixel.
+  const changed = await page.evaluate(
+    async (ids) => {
+      const [one, two] = await Promise.all(
+        ids.map(async (file) => {
+          const response = await fetch(`/api/v1/artifacts/${file}`);
+          const picture = await createImageBitmap(await response.blob());
+          const { width, height } = picture;
+          const context = new OffscreenCanvas(width, height).getContext("2d")!;
+          context.drawImage(picture, 0, 0);
+          return context.getImageData(0, 0, width, height).data;
+        }),
+      );
+      return one!.filter((value, at) => Math.abs(value - two![at]!) > 40)
+        .length;
+    },
+    [shot!.id, copies[0]!.id],
+  );
+  expect(changed).toBeGreaterThan(1000);
+  await expect(page.getByText("Edited")).toBeVisible();
+  expect(refused).toEqual([]);
+});
