@@ -618,7 +618,11 @@ func (l *Link) SetScreenSize(ctx context.Context, size protocol.Display) error {
 
 // Logs is described at Client.
 func (l *Link) Logs(ctx context.Context, since time.Time, each func(protocol.LogEntry) bool) error {
-	return items(ctx, l, MethodLogs, LogsParams{Since: since.UnixMilli()}, func(entry protocol.LogEntry) bool {
+	var from int64 // Zero is everything. A time before 1970 is refused over there.
+	if !since.IsZero() {
+		from = since.UnixMilli()
+	}
+	return items(ctx, l, MethodLogs, LogsParams{Since: from}, func(entry protocol.LogEntry) bool {
 		entry.Level = Clean(entry.Level, 16)
 		entry.Source = Clean(entry.Source, 256)
 		entry.Text = Clean(entry.Text, MaxLogText)

@@ -38,12 +38,20 @@ func logs(c *call) (any, error) {
 		_ = journal.Wait()
 	}()
 	lines := bufio.NewReaderSize(output, 64<<10)
+	found := false
 	for {
 		line, err := lines.ReadBytes('\n')
 		if err != nil {
+			// An empty log and one that could not be read are not the same.
+			if !found && c.ctx.Err() == nil {
+				if err := journal.Wait(); err != nil {
+					return nil, fmt.Errorf("journalctl: %w", err)
+				}
+			}
 			return nil, c.ctx.Err()
 		}
 		if entry, ok := journalEntry(line); ok {
+			found = true
 			if err := c.item(entry); err != nil {
 				return nil, err
 			}

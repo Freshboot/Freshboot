@@ -606,6 +606,22 @@ func TestLogs(t *testing.T) {
 	t.Error("the entry is not in the logs")
 }
 
+// The log that is kept when a machine closes asks for everything.
+func TestLogsFromTheBeginning(t *testing.T) {
+	needsLogs(t)
+	t.Parallel()
+	m := connected(t)
+	writeLog(t, "anything at all")
+	lines := 0
+	err := m.Logs(within(t, 30*time.Second), time.Time{}, func(protocol.LogEntry) bool {
+		lines++
+		return lines < 10
+	})
+	if err != nil || lines == 0 {
+		t.Errorf("%d lines, %v", lines, err)
+	}
+}
+
 func TestClipboard(t *testing.T) {
 	needsDesktop(t)
 	m := connected(t)
