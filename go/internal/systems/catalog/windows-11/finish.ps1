@@ -18,5 +18,8 @@ Clear-RecycleBin -Force -ErrorAction SilentlyContinue
 foreach ($folder in $env:TEMP, "$env:windir\Temp", "$env:windir\SoftwareDistribution\Download") {
     Get-ChildItem $folder -Force -Exclude 'freshboot-setup' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 }
+# The errors of the setup are not those of an app, and the first ones have a
+# time that is hours ahead.
+foreach ($log in 'Application', 'System', 'Setup') { Invoke-Program wevtutil.exe cl $log }
 Show-Version
 Say 100 'Done'
