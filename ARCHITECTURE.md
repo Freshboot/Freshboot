@@ -475,7 +475,7 @@ Everything is under `/api/v1`. The UI has no other way in, so whatever the UI ca
 
 - A request that changes something and every socket must come from our own page. `Sec-Fetch-Site` and `Origin` say so, compared with `Host` or the public address in the settings. Programs send neither.
 - `X-Forwarded-For`, `-Proto` and `-Host` only count from the addresses in `FRESHBOOT_TRUST_PROXY`. With HTTPS the cookie is `Secure` and has the `__Host-` prefix.
-- The content security policy in `http/headers.ts` allows only our own files and no code in the page itself. Styles may be inline, because the menus, dialogs and toasts add theirs to the page.
+- The content security policy in `http/headers.ts` allows only our own files. There is no code or style in the page itself. Libraries that add style tags are drawn as constructed style sheets by `src/ui/lib/strict-csp.ts`, which `main.tsx` imports first.
 - There is a loose limit on all requests, and a strict one on sign in.
 
 ### Audit log

@@ -1,3 +1,5 @@
+// First: it lets libraries add styles under the content security policy.
+import "@/lib/strict-csp";
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
