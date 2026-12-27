@@ -38,7 +38,8 @@ firefox_starts_clean /usr/lib64/firefox/defaults/pref/first-run.js
 say 92 "Removing what only servers need"
 dnf --assumeyes remove cloud-init cloud-utils-growpart console-login-helper-messages dhcpcd \
   'qemu-user-static*' netcat fedora-release-cloud
-rm -rf /etc/cloud /etc/NetworkManager/system-connections/*
+rm -rf /etc/cloud /etc/NetworkManager/system-connections/* \
+  /etc/ssh/sshd_config.d/50-cloud-init.conf
 # As the installer of the edition leaves them, for what the cloud image had on.
 systemctl preset-all
 systemctl --global preset-all
