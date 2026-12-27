@@ -1,23 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
-import { AlertIcon, AppsIcon, BeakerIcon } from "@/components/icons";
+import { AlertIcon, BeakerIcon } from "@/components/icons";
 import { useCan } from "@/data/session";
 import { navigate } from "@/lib/router";
 import { Page } from "@/shell/Page";
-
-export function AppsPage() {
-  const { t } = useTranslation();
-  return (
-    <Page crumbs={[{ label: t("nav.apps"), icon: <AppsIcon /> }]}>
-      <EmptyState
-        icon={AppsIcon}
-        title={t("apps.empty")}
-        hint={t("apps.emptyHint")}
-      />
-    </Page>
-  );
-}
 
 export function NewTestPage() {
   const { t } = useTranslation();

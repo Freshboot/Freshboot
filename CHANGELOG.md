@@ -45,3 +45,12 @@
 - Settings for your profile, password, sessions and API keys, and for admins people, limits, network defaults and the audit log
 - Accent color, density, font and your own theme
 - The web app can be installed from the browser
+- Add apps by dropping files, or from a direct link, a GitHub repo or release, or a web address
+- Uploads go on where they were cut
+- Name, version, icon and processor are read from Windows, Linux and Android packages
+- Each system gets the file that fits it, with the reason, and your own pick is remembered for later builds
+- Open a test from any build: every machine installs it and opens the app
+- Install settings for each app and system: quiet or by hand, installer options, what to open and how long to wait
+- Keep only the newest builds of an app, limit the room for apps and keep an app private
+- GitHub token for private repos and higher limits, stored sealed
+- Links to private addresses are refused unless an admin allows them

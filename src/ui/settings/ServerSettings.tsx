@@ -39,6 +39,8 @@ type NumberKey =
   | "machines.total"
   | "machines.maxMinutes"
   | "machines.idleMinutes"
+  | "apps.maxFileMb"
+  | "apps.maxStorageGb"
   | "sessions.idleDays"
   | "sessions.maxDays";
 
@@ -96,6 +98,17 @@ export function LimitsSettings() {
         name="machines.idleMinutes"
         label={t("settings.limits.idleMinutes")}
         hint={t("settings.limits.idleMinutesHint")}
+      />
+      <NumberRow
+        {...row}
+        name="apps.maxFileMb"
+        label={t("settings.limits.maxFileMb")}
+      />
+      <NumberRow
+        {...row}
+        name="apps.maxStorageGb"
+        label={t("settings.limits.maxStorageGb")}
+        hint={t("settings.limits.maxStorageHint")}
       />
     </SectionCard>
   );
@@ -167,6 +180,16 @@ export function NetworkSettings() {
           lines
           value={settings["network.block"].join("\n")}
           onSave={(text) => save({ "network.block": lines(text) })}
+        />
+      </FormRow>
+      <FormRow
+        label={t("settings.network.links")}
+        hint={t("settings.network.linksHint")}
+      >
+        <DraftField
+          lines
+          value={settings["links.allow"].join("\n")}
+          onSave={(text) => save({ "links.allow": lines(text) })}
         />
       </FormRow>
     </SectionCard>

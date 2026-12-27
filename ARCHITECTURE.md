@@ -353,6 +353,41 @@ A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fe
 
 `NetworkRules` makes the policy of each machine from the settings and what was chosen for the test. The list of blocked addresses always has the public address of the server, looked up again every minute, and blocked wins over allowed. A change goes to all open machines at once. What an admin allows is checked when it is saved: only real addresses and ranges, and none that always stay closed, like this computer itself.
 
+## Apps and builds
+
+`src/backend/apps`. An app has builds, a build has files, and each system gets one of them. A web address is a build with no file.
+
+### Adding
+
+`POST /api/v1/builds` takes uploads or a link, so whatever a person drops or types goes to one place.
+
+- A file goes up first: `POST /api/v1/app-uploads`, then pieces of at most 8 MB with `PUT /api/v1/app-uploads/:id?offset=N`. What arrived stays, so a cut upload asks where it is and goes on. An upload nobody goes on with is deleted after a day.
+- A link to a GitHub repo or release reads the release with the GitHub API, keeps its version and notes, and downloads only the files some system gets. Choosing another file downloads it then. A person can save a token for private repos, sealed in the database and only sent to the API.
+- Any other link is asked first. The answer says if it is a page or a file, not the end of the name.
+- Downloads go on in the background while the build is `fetching`, and start again after a restart.
+
+A build joins the app with the same repo, address or file name stem of the same person, or makes a new app. `keepBuilds` deletes the oldest.
+
+### Fetching links
+
+A server that fetches what a person typed is a way into its own network. `http/safe-fetch.ts` is the only way it does it: every address of a name is checked, the connection goes to the very address that was checked, and each redirect is checked again. Private addresses and the server itself are refused unless an admin allows them in `links.allow`. Some, like link local, stay closed always. Headers with a token are not sent to another server. Time and size have limits.
+
+### Reading files
+
+`apps/read` finds the type by content and reads name, version, icon, processor and minimum system where the format has them. The files come from strangers: every read is bounded, nothing is run or unpacked to disk, and it happens in a worker thread with a memory and time limit. A file that can't be read is kept and said to be unknown. `tests/apps/read/fuzz.test.ts` damages real packages; `FRESHBOOT_FUZZ_RUNS` makes it look longer.
+
+### Which file
+
+`apps/match.ts` scores the files for each system by operating system, package type and processor, and says why it took one. Checksums, signatures, update files and source archives never count. A person can pick another file. That is also remembered as a name pattern for later builds of the app. The table test uses the file lists of real releases.
+
+### Keeping files
+
+Files are in `/data/apps/blobs`, named by their SHA-256, so the same content is kept once. All apps together have `apps.maxStorageGb`, one file `apps.maxFileMb`, and 1 GB of the disk stays free.
+
+### Opening a build
+
+A test with a `build` gets its file on every machine (`apps/opening.ts`). Once a machine is ready it installs the file, then opens what the installer added, or the web address. Both are operations like any other, so they are in the timeline, and a wiped machine gets the app again. Each app has settings per system: quiet or by hand, installer options, what to open and how long to wait for a window.
+
 ## Streams
 
 Big data does not go over the control socket. The server sends `stream.open` with a random token. The host dials `/host/v1/stream/<token>` with its host token within 15 seconds. The stream token works once and only for that host.
@@ -586,7 +621,7 @@ Everything is below `/data`, or `FRESHBOOT_DATA`.
 | Folder            | Whose  | What                                                                                                                                   |
 | ----------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `/data/db`        | server | The database                                                                                                                           |
-| `/data/apps`      | server | Files of apps                                                                                                                          |
+| `/data/apps`      | server | Files of apps in `blobs/`, files on their way in `parts/`                                                                              |
 | `/data/results`   | server | Screenshots, recordings and logs of tests                                                                                              |
 | `/data/uploads`   | server | Files people sent for a machine. Kept for 6 hours, emptied when the server starts                                                      |
 | `/data/keys`      | server | Secrets, only readable by the user of the server. `host-token` is for the host in the same container, `vault-key` opens sealed secrets |
@@ -599,22 +634,23 @@ Names of folders and files are made from our own ids. A name from a person or a 
 
 ## Settings of the programs
 
-| Variable                      | Default                 | For                                                  |
-| ----------------------------- | ----------------------- | ---------------------------------------------------- |
-| `FRESHBOOT_PORT`              | `8400`                  | Port of the server                                   |
-| `FRESHBOOT_BIND`              | `0.0.0.0`               | Address the server listens on                        |
-| `FRESHBOOT_DATA`              | `/data`                 | The folder above                                     |
-| `FRESHBOOT_TRUST_PROXY`       | none                    | Addresses and ranges of proxies, with commas between |
-| `FRESHBOOT_DEV`               | off                     | Development only: everyone is an admin               |
-| `FRESHBOOT_SERVER`            | `http://127.0.0.1:8400` | Where the host finds the server                      |
-| `FRESHBOOT_HOST_TOKEN_FILE`   | `/data/keys/host-token` | File with the token of the host                      |
-| `FRESHBOOT_FFMPEG`            | `ffmpeg`                | The ffmpeg for video and recordings                  |
-| `FRESHBOOT_VIDEO_ENCODER`     | `software`              | Or `vaapi` or `nvenc`                                |
-| `FRESHBOOT_QEMU`              | `/opt/qemu`             | Folder of our QEMU                                   |
-| `FRESHBOOT_HELPERS`           | beside the host program | Folder with the helpers for inside machines          |
-| `FRESHBOOT_MEMORY_MB`         | what is free            | The most memory for all machines                     |
-| `FRESHBOOT_SPARES`            | one for each Android    | Unused machines to keep open: `android-17-phone=2`   |
-| `FRESHBOOT_SERVER_LOST_AFTER` | `10m`                   | How long machines stay open without a server         |
+| Variable                      | Default                  | For                                                      |
+| ----------------------------- | ------------------------ | -------------------------------------------------------- |
+| `FRESHBOOT_PORT`              | `8400`                   | Port of the server                                       |
+| `FRESHBOOT_BIND`              | `0.0.0.0`                | Address the server listens on                            |
+| `FRESHBOOT_DATA`              | `/data`                  | The folder above                                         |
+| `FRESHBOOT_TRUST_PROXY`       | none                     | Addresses and ranges of proxies, with commas between     |
+| `FRESHBOOT_DEV`               | off                      | Development only: everyone is an admin                   |
+| `FRESHBOOT_GITHUB_API`        | `https://api.github.com` | Where GitHub releases are read. Another one is for tests |
+| `FRESHBOOT_SERVER`            | `http://127.0.0.1:8400`  | Where the host finds the server                          |
+| `FRESHBOOT_HOST_TOKEN_FILE`   | `/data/keys/host-token`  | File with the token of the host                          |
+| `FRESHBOOT_FFMPEG`            | `ffmpeg`                 | The ffmpeg for video and recordings                      |
+| `FRESHBOOT_VIDEO_ENCODER`     | `software`               | Or `vaapi` or `nvenc`                                    |
+| `FRESHBOOT_QEMU`              | `/opt/qemu`              | Folder of our QEMU                                       |
+| `FRESHBOOT_HELPERS`           | beside the host program  | Folder with the helpers for inside machines              |
+| `FRESHBOOT_MEMORY_MB`         | what is free             | The most memory for all machines                         |
+| `FRESHBOOT_SPARES`            | one for each Android     | Unused machines to keep open: `android-17-phone=2`       |
+| `FRESHBOOT_SERVER_LOST_AFTER` | `10m`                    | How long machines stay open without a server             |
 
 `freshboot-host check` says if this server can run machines: KVM, processor, memory, disk and QEMU, each with a plain answer. The same checks are in the hello. The host needs root, and other users have to be able to enter the data folder.
 

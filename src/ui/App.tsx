@@ -12,7 +12,9 @@ import { ErrorBoundary } from "@/ErrorBoundary";
 import { ErrorPage } from "@/ErrorPage";
 import "@/find/default-sources";
 import { navigate, routeOf, usePath, type Route } from "@/lib/router";
-import { AppsPage, MissingPage, NewTestPage } from "@/pages/OtherPages";
+import { AppPage } from "@/pages/AppPage";
+import { AppsPage } from "@/pages/AppsPage";
+import { MissingPage, NewTestPage } from "@/pages/OtherPages";
 import { SystemsPage } from "@/pages/SystemsPage";
 import { ResultsPage, TestsPage } from "@/pages/TestListPages";
 import { MachinePage, TestPage } from "@/pages/TestPages";
@@ -35,6 +37,8 @@ function pageFor(route: Route) {
       return <MachinePage id={route.test} machine={route.machine} />;
     case "apps":
       return <AppsPage />;
+    case "app":
+      return <AppPage key={route.app} id={route.app} />;
     case "results":
       return <ResultsPage />;
     case "systems":

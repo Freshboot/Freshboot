@@ -25,6 +25,7 @@ export function navigate(to: string, { replace = false } = {}) {
 
 export type Route =
   | { page: "tests" | "new-test" | "apps" | "results" | "systems" | "missing" }
+  | { page: "app"; app: string }
   | { page: "test"; test: string }
   | { page: "machine"; test: string; machine: string }
   | { page: "settings"; section: string | null };
@@ -51,6 +52,7 @@ export function routeOf(path: string): Route {
   if (first === "settings") {
     return { page: "settings", section: second ?? null };
   }
+  if (first === "apps" && second) return { page: "app", app: second };
   if (!second && (first === "apps" || first === "results")) {
     return { page: first };
   }

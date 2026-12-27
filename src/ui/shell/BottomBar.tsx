@@ -5,7 +5,9 @@ import { Meter } from "@/components/meter";
 import { StatusBar, StatusBarItem } from "@/components/pane";
 import { Popover, PopoverTrigger } from "@/components/popover";
 import { StatusDot } from "@/components/status";
+import { uploadJobs } from "@/data/add-build";
 import { live } from "@/data/live";
+import { formatSize } from "@/lib/format";
 import { isOpen } from "@/lib/machines";
 
 /** The memory in use across connected hosts, or null when none said. */
@@ -28,16 +30,35 @@ interface Job {
   percent: number | null;
 }
 
-/** System builds and what machines are busy with. */
+/** Uploads, downloads, system builds and what machines are busy with. */
 function useJobs(): Job[] {
   const { t } = useTranslation();
   const systems = live.use((state) => state.systems);
   const tests = live.use((state) => state.tests);
   const jobs = live.use((state) => state.jobs);
+  const fetching = live.use((state) => state.fetching);
+  const uploads = uploadJobs.use((state) => state.jobs);
   const machines = (tests ?? []).flatMap((test) =>
     test.machines.map((machine) => ({ test, machine })),
   );
   return [
+    ...uploads.map((upload) => ({
+      id: upload.id,
+      title: t("jobs.uploading", { name: upload.name }),
+      detail: `${upload.percent}%`,
+      percent: upload.percent,
+    })),
+    ...fetching.map(({ id, app, progress }) => {
+      const percent = progress?.total
+        ? Math.round((100 * progress.done) / progress.total)
+        : null;
+      return {
+        id,
+        title: t("jobs.downloading", { name: app.name }),
+        detail: progress ? formatSize(progress.done) : "",
+        percent,
+      };
+    }),
     ...(systems ?? []).flatMap((system) =>
       system.hosts.flatMap((host) =>
         host.build

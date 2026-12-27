@@ -12,6 +12,7 @@ it("knows every page by its address", () => {
     machine: "m_2",
   });
   expect(routeOf("/apps")).toEqual({ page: "apps" });
+  expect(routeOf("/apps/a_1")).toEqual({ page: "app", app: "a_1" });
   expect(routeOf("/results")).toEqual({ page: "results" });
   expect(routeOf("/systems")).toEqual({ page: "systems" });
   expect(routeOf("/settings")).toEqual({ page: "settings", section: null });
@@ -25,7 +26,8 @@ it("does not take what is not an id into a request", () => {
   for (const path of [
     "/tests/..%2f",
     "/tests/t_1/a?b",
-    "/apps/x",
+    "/apps/..%2f",
+    "/apps/a_1/b",
     "/nothing",
     "/tests/a/b/c",
   ]) {

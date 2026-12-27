@@ -61,7 +61,29 @@ async function call(context, url, method, route, data) {
   return response.status() === 204 ? undefined : response.json();
 }
 
-/** Something to show: an open test, a closed one, an invite and a key. */
+const fixtures = path.join(root, "src/backend/tests/apps/fixtures/files");
+
+/** A build of the small packages the tests of the server use. */
+async function addBuild(context, url, names) {
+  const api = (method, route, data) => call(context, url, method, route, data);
+  const uploads = [];
+  for (const name of names) {
+    const data = fs.readFileSync(path.join(fixtures, name));
+    const { id } = await api("POST", "/app-uploads", {
+      name,
+      size: data.length,
+    });
+    const piece = await context.request.put(
+      `${url}/api/v1/app-uploads/${id}?offset=0`,
+      { data, headers: { "Content-Type": "application/octet-stream" } },
+    );
+    if (!piece.ok()) throw new Error(`upload answered ${piece.status()}`);
+    uploads.push(id);
+  }
+  return api("POST", "/builds", { uploads });
+}
+
+/** Something to show: apps, an open test, a closed one, an invite and a key. */
 async function seed(context, url) {
   const api = (method, route, data) => call(context, url, method, route, data);
   const { items } = await api("GET", "/systems");
@@ -74,8 +96,16 @@ async function seed(context, url) {
   await api("POST", `/tests/${closed.id}/close`);
   await api("POST", "/invites", { role: "member" });
   await api("POST", "/keys", { name: "build server", role: "member" });
+  const build = await addBuild(context, url, [
+    "hello.deb",
+    "hello.rpm",
+    "hello-setup.exe",
+    "hello.apk",
+    "hello.AppImage",
+  ]);
+  await api("POST", "/builds", { link: "https://app.example", as: "web" });
   const test = await api("GET", `/tests/${open.id}`);
-  return { test: test.id, machine: test.machines[0].id };
+  return { test: test.id, machine: test.machines[0].id, app: build.app.id };
 }
 
 /**
@@ -145,6 +175,32 @@ export async function openApp(browser) {
       signedIn("test", test),
       signedIn("machine", `${test}/${ids.machine}`),
       signedIn("apps", "/apps"),
+      signedIn("app-add", "/apps", {
+        async prepare(page) {
+          await page.goto(`${own.url}/apps`);
+          await page.getByRole("button", { name: "Add app" }).click();
+          await page.getByRole("dialog").waitFor();
+        },
+      }),
+      signedIn("app", `/apps/${ids.app}`),
+      signedIn("app-build", `/apps/${ids.app}`, {
+        phoneOnly: true,
+        async prepare(page) {
+          await page.goto(`${own.url}/apps/${ids.app}`);
+          await page.getByRole("button", { name: /^1\.2\.3/ }).click();
+        },
+      }),
+      signedIn("app-settings", `/apps/${ids.app}`, {
+        async prepare(page) {
+          await page.goto(`${own.url}/apps/${ids.app}`);
+          await page
+            .getByRole("button", { name: "Install and app settings" })
+            .click();
+          await page
+            .getByRole("heading", { name: "Install settings" })
+            .waitFor();
+        },
+      }),
       signedIn("results", "/results"),
       signedIn("systems", "/systems"),
       signedIn("new-test", "/tests/new"),

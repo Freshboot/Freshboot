@@ -36,17 +36,24 @@ export function onUnauthorized(run: () => void) {
 }
 
 async function request(
-  method: "GET" | "POST" | "PATCH" | "DELETE",
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<Response> {
+  const raw = body instanceof Blob;
   const response = await fetch(`/api/v1${path}`, {
     method,
     signal,
     headers:
-      body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+      body === undefined
+        ? undefined
+        : {
+            "Content-Type": raw
+              ? "application/octet-stream"
+              : "application/json",
+          },
+    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
   });
   if (response.ok) return response;
   const problem = ApiError.safeParse(await response.json().catch(() => null));
@@ -71,16 +78,16 @@ export async function get<T extends z.ZodType>(
 
 /** A change whose answer nobody needs. */
 export async function send(
-  method: "POST" | "PATCH" | "DELETE",
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
 ): Promise<void> {
   await request(method, path, body);
 }
 
-/** A change that answers with something, checked like `get`. */
+/** A change that answers with something, checked like `get`. A Blob goes as it is. */
 export async function ask<T extends z.ZodType>(
-  method: "POST" | "PATCH",
+  method: "POST" | "PUT" | "PATCH",
   path: string,
   body: unknown,
   type: T,

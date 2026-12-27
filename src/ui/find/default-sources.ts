@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import {
+  AppsIcon,
   BeakerIcon,
   GearIcon,
   PaintbrushIcon,
@@ -42,6 +43,21 @@ registerFindSource({
       keywords: test.machines.map(({ system }) => system.name).join(" "),
       icon: createElement(BeakerIcon),
       run: () => navigate(`/tests/${test.id}`),
+    })),
+});
+
+registerFindSource({
+  id: "apps",
+  order: 30,
+  onlyWhenAsked: true,
+  title: (t) => t("nav.apps"),
+  items: () =>
+    (live.get().apps ?? []).map((app) => ({
+      id: `app:${app.id}`,
+      title: app.name,
+      hint: app.newest?.version ?? undefined,
+      icon: createElement(AppsIcon),
+      run: () => navigate(`/apps/${app.id}`),
     })),
 });
 

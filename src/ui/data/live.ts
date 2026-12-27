@@ -8,6 +8,7 @@ import {
   type ServerEvent,
   type ServerEventData,
 } from "@/types/api";
+import { App, type Build } from "@/types/apps";
 import {
   SystemOffer,
   Test,
@@ -17,13 +18,16 @@ import {
 
 /**
  * What the whole app shows and keeps current from one event stream: tests,
- * systems, hosts (admins only) and the jobs seen running.
+ * apps, systems, hosts (admins only) and the jobs seen running.
  */
 interface Live {
   /** Whether the server can be reached. */
   online: boolean;
   error: string | null;
   tests: Test[] | null;
+  apps: App[] | null;
+  /** Builds the server is downloading right now. */
+  fetching: Build[];
   systems: SystemOffer[] | null;
   hosts: Host[] | null;
   /** Running operations seen since the app opened. */
@@ -34,6 +38,8 @@ const EMPTY: Live = {
   online: true,
   error: null,
   tests: null,
+  apps: null,
+  fetching: [],
   systems: null,
   hosts: null,
   jobs: [],
@@ -61,8 +67,8 @@ const byId = <T extends { id: string }>(all: T[], one: T) => [
 ];
 const without = <T extends { id: string }>(all: T[], id: string) =>
   all.filter((item) => item.id !== id);
-const newestFirst = (tests: Test[]) =>
-  tests.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+const newestFirst = <T extends { createdAt: string }>(all: T[]) =>
+  all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 const sorted = <T extends { id: string }>(all: T[]) =>
   all.sort((a, b) => a.id.localeCompare(b.id));
 
@@ -79,6 +85,15 @@ const apply: {
   [E in ServerEvent]?: (data: ServerEventData<E>) => void;
 } = {
   "test.changed": (test) => {
+    // An app shows how its last test is doing.
+    live.set(({ apps }) => ({
+      apps:
+        apps?.map((app) =>
+          app.lastTest?.id === test.id
+            ? { ...app, lastTest: { ...app.lastTest, state: test.state } }
+            : app,
+        ) ?? null,
+    }));
     const known = live.get().tests?.find(({ id }) => id === test.id);
     if (known) {
       live.set(({ tests }) => ({
@@ -116,6 +131,26 @@ const apply: {
           ? byId(jobs, operation)
           : without(jobs, operation.id),
     })),
+  // News go to many people, so each asks for what they may see of it.
+  "app.changed": ({ id }) =>
+    void get(`/apps/${id}`, App).then(
+      (app) =>
+        live.set(({ apps }) => ({
+          apps: apps && newestFirst(byId(apps, app)),
+        })),
+      () => {},
+    ),
+  "app.deleted": ({ id }) =>
+    live.set(({ apps }) => ({ apps: apps && without(apps, id) })),
+  "build.changed": (build) =>
+    live.set(({ fetching }) => ({
+      fetching:
+        build.state === "fetching"
+          ? byId(fetching, build)
+          : without(fetching, build.id),
+    })),
+  "build.deleted": ({ id }) =>
+    live.set(({ fetching }) => ({ fetching: without(fetching, id) })),
   "system.changed": (system) =>
     live.set(({ systems }) => ({
       systems: systems && sorted(byId(systems, system)),
@@ -147,9 +182,10 @@ export function startLive(admin: boolean): () => void {
     waiting ??= [];
     try {
       const tests = pageOf(Test);
-      const [open, latest, systems, hosts] = await Promise.all([
+      const [open, latest, apps, systems, hosts] = await Promise.all([
         get("/tests?open=true&limit=200", tests, signal),
         get("/tests?limit=200", tests, signal),
+        get("/apps?limit=200", pageOf(App), signal),
         get("/systems?limit=200", pageOf(SystemOffer), signal),
         admin ? get("/hosts?limit=200", pageOf(Host), signal) : null,
       ]);
@@ -159,6 +195,8 @@ export function startLive(admin: boolean): () => void {
       live.set({
         error: null,
         tests: newestFirst([...all.values()]),
+        apps: apps.items,
+        fetching: [],
         systems: systems.items,
         hosts: hosts?.items ?? null,
         jobs: [],

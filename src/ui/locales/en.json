@@ -64,7 +64,9 @@
       "put_file": "Copying a file",
       "screenshot": "Taking a screenshot",
       "logs": "Collecting logs"
-    }
+    },
+    "uploading": "Uploading {{name}}",
+    "downloading": "Downloading {{name}}"
   },
   "machine": {
     "hostLost": "Host lost",
@@ -109,7 +111,112 @@
   },
   "apps": {
     "empty": "No apps yet",
-    "emptyHint": "Adding apps here is not built yet"
+    "emptyHint": "Drop a file here, or add a link to one",
+    "emptyViewer": "Apps other people add show here",
+    "app": "App",
+    "open": "Open",
+    "newest": "Newest build",
+    "systems": "Systems",
+    "lastTest": "Last test",
+    "noTest": "Not tested",
+    "noBuild": "No builds",
+    "coversNone": "None",
+    "size": "Size",
+    "search": "Search apps",
+    "storage": "{{used}} of {{limit}} used",
+    "private": "Only I and admins can see it",
+    "builds": "Builds",
+    "addBuild": "Add build",
+    "buildNumber": "Build {{number}}",
+    "buildTitle": "Build {{name}}",
+    "state": {
+      "fetching": "Downloading",
+      "ready": "Ready",
+      "failed": "Failed"
+    },
+    "added": "Added",
+    "by": "By",
+    "from": "From",
+    "unknown": "Unknown",
+    "notes": "Release notes",
+    "source": {
+      "upload": "Upload"
+    },
+    "delete": "Delete app",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "All its builds and files go. Tests that used it stay",
+    "deleted": "App deleted",
+    "deleteBuild": "Delete build",
+    "deleteBuildTitle": "Delete build {{name}}?",
+    "deleteBuildHint": "Its files go. Tests that used it stay",
+    "buildDeleted": "Build deleted",
+    "add": {
+      "title": "Add app",
+      "buildTitle": "Add a build of {{name}}",
+      "hint": "Files of one build, or a link",
+      "drop": "Drop files here",
+      "choose": "Choose files",
+      "link": "Link",
+      "linkHint": "A GitHub repo or release, a direct download or a web address",
+      "asWeb": "Open it in the browser of a machine, download nothing",
+      "uploading": "Uploading",
+      "reading": "Adding the build",
+      "done": "Added a build of {{name}}"
+    },
+    "picks": {
+      "title": "What each system gets",
+      "web": "Every system opens {{url}} in its browser",
+      "automatic": "Choose for me",
+      "none": "No file fits"
+    },
+    "files": {
+      "title": "Files",
+      "name": "Name",
+      "kind": "Type",
+      "arch": "Processor",
+      "hash": "SHA-256",
+      "copyHash": "Copy SHA-256",
+      "state": {
+        "remote": "Not downloaded",
+        "fetching": "Downloading",
+        "ready": "Ready",
+        "failed": "Failed"
+      }
+    },
+    "installer": {
+      "nsis": "NSIS",
+      "inno": "Inno Setup",
+      "wix": "WiX",
+      "squirrel": "Squirrel",
+      "installshield": "InstallShield"
+    },
+    "install": {
+      "title": "Install settings",
+      "hint": "How a system installs this app and what opens after",
+      "system": "System",
+      "changed": "{{name}} (changed)",
+      "mode": "Install",
+      "quiet": "By itself",
+      "manual": "By hand",
+      "modeHint": {
+        "quiet": "The installer runs without questions, then the app opens",
+        "manual": "The installer opens and you click through it"
+      },
+      "arguments": "Installer options",
+      "argumentsHint": "One per line, like /S",
+      "open": "What to open",
+      "openHint": "A path in the machine. Empty opens what the installer added",
+      "wait": "Seconds to wait",
+      "waitHint": "How long to look for a window of the app",
+      "reset": "Use the defaults"
+    },
+    "settings": {
+      "row": "Install and app settings",
+      "title": "App",
+      "name": "Name",
+      "keep": "Builds to keep",
+      "keepHint": "Older ones are deleted. Empty keeps all"
+    }
   },
   "newTest": {
     "notYet": "Making a test here is not built yet",
@@ -283,7 +390,10 @@
       "maxMinutes": "Longest life in minutes",
       "maxMinutesHint": "A machine closes after this unless somebody extends it",
       "idleMinutes": "Idle limit in minutes",
-      "idleMinutesHint": "A machine nobody uses for this long is closed"
+      "idleMinutesHint": "A machine nobody uses for this long is closed",
+      "maxFileMb": "Largest app file in MB",
+      "maxStorageGb": "Room for apps in GB",
+      "maxStorageHint": "New builds are refused when it is full"
     },
     "network": {
       "title": "Network defaults",
@@ -295,7 +405,9 @@
       "allowHint": "One per line, like 10.0.0.5 or 10.0.0.0/24 80,443",
       "block": "Blocked addresses",
       "blockHint": "One per line, on top of private addresses",
-      "badLine": "Each line is an address, then ports like 80,443"
+      "badLine": "Each line is an address, then ports like 80,443",
+      "links": "Private addresses links may use",
+      "linksHint": "One per line, like 10.0.0.5. Lets people add apps from links there, like an own Gitea"
     },
     "server": {
       "address": "Address",
@@ -306,6 +418,14 @@
       "idleDaysHint": "A session nobody uses this long ends",
       "maxDays": "Longest days",
       "maxDaysHint": "A session ends after this in any case"
+    },
+    "github": {
+      "title": "GitHub token",
+      "token": "Token",
+      "hint": "For private repos and higher limits. It is stored sealed and not shown again",
+      "saved": "A token is saved",
+      "remove": "Remove token",
+      "removed": "Token removed"
     }
   },
   "people": {
