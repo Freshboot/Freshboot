@@ -337,7 +337,7 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Ctrl" }).click();
     await page.keyboard.insertText("c");
     await expect
-      .poll(() => sent.slice(-4))
+      .poll(() => sent.filter((line) => /^(down|up)/.test(line)).slice(-4))
       .toEqual(["down ControlLeft", "down KeyC", "up KeyC", "up ControlLeft"]);
     await expect(typing).toBeFocused();
     expect(sent.join()).not.toContain("size");
