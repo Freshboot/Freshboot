@@ -1,3 +1,6 @@
+import { ProgressBar } from "@/components/spinner";
+
+/** How far a job is. Null moves, since nobody knows. */
 export function JobProgress({
   percent,
   label,
@@ -5,12 +8,5 @@ export function JobProgress({
   percent: number | null;
   label: string;
 }) {
-  return (
-    <progress
-      aria-label={label}
-      className="h-1 w-full accent-brand"
-      max={100}
-      value={percent ?? undefined}
-    />
-  );
+  return <ProgressBar value={percent ?? undefined} label={label} />;
 }
