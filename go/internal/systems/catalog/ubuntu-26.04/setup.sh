@@ -13,7 +13,7 @@ apt_get 2 6 dist-upgrade
 say 6 "Installing the desktop"
 locale-gen en_US.UTF-8
 update-locale LANG=en_US.UTF-8
-desktop="ubuntu-desktop-minimal ubuntu-minimal ubuntu-standard linux-generic-hwe-26.04"
+desktop="ubuntu-desktop-minimal ubuntu-minimal ubuntu-standard linux-generic-hwe-26.04 language-pack-en language-pack-gnome-en"
 # shellcheck disable=SC2086 # They are many words.
 apt_get 6 60 install $desktop
 
@@ -56,6 +56,7 @@ hide_autostart update-notifier
 firefox_starts_clean /etc/firefox/defaults/pref/first-run.js
 
 say 90 "Removing what only servers need"
+apt-get --assume-yes purge linux-image-virtual vim vim-runtime curl gnome-terminal gnome-terminal-data
 # shellcheck disable=SC2086
 only_these $desktop grub-efi-amd64 grub-efi-amd64-signed shim-signed initramfs-tools cloud-init snapd
 rm -f /etc/netplan/*
@@ -70,5 +71,9 @@ touch /etc/cloud/cloud-init.disabled
 say 96 "Setting up the start"
 swap_file /swap.img
 no_background
+# The installer only keeps memory for crash reports of the kernel on computers
+# with 6 GB or more.
+: > /etc/default/grub.d/kdump-tools.cfg
+systemctl disable --now kdump-tools.service
 grub "quiet splash"
 /usr/libexec/freshboot-helper install

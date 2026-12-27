@@ -64,9 +64,32 @@ msgstr "Content-Type: text/plain; charset=UTF-8\n"
 msgid "%s (on %s)"
 msgstr "%s"
 P
+# The clock in the panel only looks at the time once a minute, so a copy would
+# show the time of the save at first. Another time zone makes it look.
+clock=$(sed -n 's/.*name="\(plugin-[0-9]*\)" type="string" value="clock".*/\1/p' /etc/xdg/xfce4/panel/default.xml)
+mkdir -p /etc/systemd/user
+cat > /etc/systemd/user/panel-clock.service <<S
+[Unit]
+Description=Show the new time in the panel
+[Service]
+Type=oneshot
+ExecStart=xfconf-query -c xfce4-panel -p /plugins/$clock/timezone -n -t string -s UTC
+ExecStart=xfconf-query -c xfce4-panel -p /plugins/$clock/timezone -r
+S
+cat > /etc/systemd/user/panel-clock.timer <<'S'
+[Unit]
+Description=Show the new time in the panel
+[Timer]
+OnClockChange=yes
+OnTimezoneChange=yes
+[Install]
+WantedBy=timers.target
+S
+systemctl --global enable panel-clock.timer
 firefox_starts_clean /etc/firefox/defaults/pref/first-run.js
 
 say 92 "Removing what only servers need"
+apt-get --assume-yes purge vim vim-runtime
 # shellcheck disable=SC2086
 only_these $desktop $standard tasksel locales console-setup keyboard-configuration sudo \
   linux-image-amd64 grub-efi-amd64 grub-efi-amd64-signed shim-signed initramfs-tools

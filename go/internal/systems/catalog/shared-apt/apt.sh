@@ -28,7 +28,8 @@ stop_apt_jobs() {
   systemctl stop apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service unattended-upgrades.service || true
 }
 
-# only_these <packages>: removes what neither these nor the basic system need
+# only_these <packages>: removes what neither these nor the basic system need.
+# Before it, purge what they could also have another package for.
 only_these() {
   # shellcheck disable=SC2046 # They are many words.
   apt-mark auto $(apt-mark showmanual) > /dev/null
@@ -40,6 +41,14 @@ only_these() {
   # Settings of what was removed before.
   # shellcheck disable=SC2046
   apt-get --assume-yes purge $(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' | awk '$1 == "rc" { print $2 }')
+}
+
+# only_this_kernel: removes the other ones, once the system runs the one it keeps
+only_this_kernel() {
+  version=$(uname -r)
+  # shellcheck disable=SC2046
+  apt-get --assume-yes purge $(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' |
+    awk -v keep="${version%-*}" '$1 == "ii" && $2 ~ /^linux-.*-[0-9]+\.[0-9]+\.[0-9]+/ && !index($2, keep) { print $2 }')
 }
 
 # grub <options for the kernel>: starts at once and shows it on the screen

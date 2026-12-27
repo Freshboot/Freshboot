@@ -9,6 +9,8 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"image"
+	"image/draw"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -88,13 +90,19 @@ func (b *builtSystem) next() protocol.ID {
 	return machine
 }
 
-// picture takes a screenshot and keeps it for a person to look at.
-func (b *builtSystem) picture(machine protocol.ID, name string) (width, height int) {
+func (b *builtSystem) screenshot(machine protocol.ID) []byte {
 	b.Helper()
 	shot := must[protocol.ArtifactResult](b.server, "machine.screenshot", protocol.MachineParams{Machine: machine}).Artifact
 	var start int64
 	content := b.fetch(protocol.StreamTarget{Kind: protocol.StreamArtifact, Artifact: shot.ID, Offset: &start})
 	must[protocol.None](b.server, "artifact.delete", protocol.ArtifactParams{Artifact: shot.ID})
+	return content
+}
+
+// picture takes a screenshot and keeps it for a person to look at.
+func (b *builtSystem) picture(machine protocol.ID, name string) (width, height int) {
+	b.Helper()
+	content := b.screenshot(machine)
 	if folder := os.Getenv("FRESHBOOT_TEST_PICTURES"); folder != "" {
 		if err := os.WriteFile(filepath.Join(folder, string(b.definition.ID)+"-"+name+".png"), content, 0o644); err != nil { //nolint:gosec // For everyone to look at.
 			b.Error(err)
@@ -250,20 +258,48 @@ func (b *builtSystem) hasOpenKeyring(machine protocol.ID) {
 	}
 }
 
-// fast opens many in a row, like the test of the same name with the small system.
+// fast opens many in a row, like the test of the same name with the small
+// system. It clicks at once and waits for what that does to the screen.
 func (b *builtSystem) fast(t *testing.T) {
 	b.T = t
-	var all []int64
+	var opened, answered []int64
 	for range setting("OPENS", 20) {
+		began := time.Now()
 		machine := b.next()
-		all = append(all, b.until(machine, 1, protocol.Ready).Timing.TotalMs)
+		opened = append(opened, b.until(machine, 1, protocol.Ready).Timing.TotalMs)
+		before := b.middle(machine)
+		must[protocol.None](b.server, "machine.input", protocol.InputParams{Machine: machine, Events: []protocol.InputEvent{
+			{Type: "click", X: new(640), Y: new(400), Button: "right", Count: 1},
+		}})
+		for bytes.Equal(before, b.middle(machine)) {
+			if time.Since(began) > patience {
+				b.Fatal("a click does nothing")
+			}
+		}
+		answered = append(answered, time.Since(began).Milliseconds())
 		b.close(machine)
 		b.until(machine, 1, protocol.Closed)
 	}
-	slices.Sort(all)
-	p95 := all[len(all)*95/100]
-	t.Logf("half %d ms | p95 %d ms | slowest %d ms", all[len(all)/2], p95, all[len(all)-1])
-	if most := int64(setting("P95", 1000)); p95 > most {
+	for _, all := range []struct {
+		name string
+		ms   []int64
+	}{{"open", opened}, {"a menu after a click", answered}} {
+		slices.Sort(all.ms)
+		t.Logf("%s: half %d ms | p95 %d ms | slowest %d ms", all.name, all.ms[len(all.ms)/2], all.ms[len(all.ms)*95/100], all.ms[len(all.ms)-1])
+	}
+	if p95, most := opened[len(opened)*95/100], int64(setting("P95", 1000)); p95 > most {
 		t.Errorf("p95 is %d ms and may be %d ms", p95, most)
 	}
+}
+
+// middle gives the pixels where the menu of a click in the middle opens.
+func (b *builtSystem) middle(machine protocol.ID) []byte {
+	b.Helper()
+	shown, err := png.Decode(bytes.NewReader(b.screenshot(machine)))
+	if err != nil {
+		b.Fatal(err)
+	}
+	part := image.NewRGBA(image.Rect(660, 420, 760, 520))
+	draw.Draw(part, part.Rect, shown, part.Rect.Min, draw.Src)
+	return part.Pix
 }
