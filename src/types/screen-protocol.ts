@@ -25,6 +25,8 @@ export const FrameType = {
   viewer: 0x20,
   /** For the server, a host never gets it. */
   wantControl: 0x21,
+  /** Also for the server. */
+  answer: 0x22,
 } as const;
 
 /** Largest message a viewer may send, in bytes. */
@@ -47,7 +49,7 @@ export function mayPass(type: number | undefined, inControl: boolean): boolean {
   );
 }
 
-/** Said by the host, and by the server for "access". */
+/** Said by the host, and by the server for "access" and "people". */
 export const ScreenControl = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("mode"),
@@ -63,6 +65,26 @@ export const ScreenControl = z.discriminatedUnion("type", [
     by: z.string().max(200).optional(),
     /** This viewer may take control. */
     mayControl: z.boolean().optional(),
+    /** But not from somebody else, only ask them for it. */
+    mustAsk: z.boolean().optional(),
+  }),
+  /** Everyone who looks at the machine, whenever that changes. */
+  z.object({
+    type: z.literal("people"),
+    people: z
+      .array(
+        z.object({
+          id: Count,
+          name: z.string().max(200),
+          /** Without an account, so the name can be anything. */
+          guest: z.boolean(),
+          you: z.boolean(),
+          control: z.boolean(),
+          /** Waits for whoever is in control to say yes. */
+          asks: z.boolean(),
+        }),
+      )
+      .max(100),
   }),
   z.object({ type: z.literal("pong"), id: Count }),
   /** The last message of a stream that ends on purpose. */
@@ -312,7 +334,9 @@ export type ViewerFrame =
   | { type: "setSize"; width: number; height: number; scalePercent: number }
   | { type: "viewer"; control: ViewerControl }
   /** Takes control, also from somebody else, or gives it back. */
-  | { type: "wantControl"; take: boolean };
+  | { type: "wantControl"; take: boolean }
+  /** Gives control to somebody from the list of people, or says no. */
+  | { type: "answer"; person: number; give: boolean };
 
 const touchPhases: TouchPhase[] = ["down", "move", "up", "cancel"];
 const deviceButtons: DeviceButton[] = [
@@ -391,6 +415,13 @@ export function writeFrame(frame: ViewerFrame): Uint8Array<ArrayBuffer> {
       );
     case "wantControl":
       return Uint8Array.of(FrameType.wantControl, Number(frame.take));
+    case "answer":
+      return Uint8Array.of(
+        FrameType.answer,
+        Number(frame.give),
+        ...u16(frame.person >> 16),
+        ...u16(frame.person & 0xffff),
+      );
   }
 }
 

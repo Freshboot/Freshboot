@@ -6,6 +6,7 @@ import {
   type ServerEvent,
   type ServerEventData,
 } from "@/types/api";
+import { Shared } from "@/types/share";
 
 /** A request the server turned down, with its code and message. */
 export class RequestFailed extends Error {
@@ -58,7 +59,8 @@ async function request(
     code: "internal",
     message: `${response.status} ${response.statusText}`,
   };
-  if (response.status === 401) unauthorized();
+  // A shared link that ended says nothing about who is signed in.
+  if (response.status === 401 && !path.startsWith("/shared/")) unauthorized();
   const after = Number(response.headers.get("Retry-After"));
   throw new RequestFailed(code, message, response.status, after || null);
 }
@@ -107,6 +109,19 @@ interface EventHandlers {
 
 /** How long to wait after the browser itself gives up on the stream. */
 const AGAIN_MS = 3000;
+
+/** Follows a shared link. The browser connects again by itself. */
+export function followShared(
+  share: string,
+  { onNews, onBreak }: { onNews: (news: Shared) => void; onBreak: () => void },
+): () => void {
+  const source = new EventSource(`/api/v1/shared/${share}/events`);
+  source.addEventListener("shared", ({ data }: MessageEvent<string>) =>
+    onNews(Shared.parse(JSON.parse(data))),
+  );
+  source.onerror = onBreak;
+  return () => source.close();
+}
 
 /** Follows the news of the server until the returned function is called. */
 export function followEvents(handlers: EventHandlers): () => void {

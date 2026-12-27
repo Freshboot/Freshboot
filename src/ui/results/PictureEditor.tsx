@@ -9,6 +9,7 @@ import { ViewTabs } from "@/components/view-tabs";
 import { ask } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { artifactUrl } from "@/machines/use-machine-actions";
+import type { ShownFile } from "./files";
 import { KeptFile } from "@/types/tests";
 import { drawShape, type Point, type Shape, type Tool } from "./shapes";
 
@@ -20,7 +21,7 @@ export function PictureEditor({
   name,
   onClose,
 }: {
-  file: KeptFile;
+  file: ShownFile;
   name: string;
   onClose: () => void;
 }) {

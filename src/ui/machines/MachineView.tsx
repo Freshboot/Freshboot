@@ -20,6 +20,7 @@ import { Pane } from "@/components/pane";
 import { RowMenuButton } from "@/components/row-actions";
 import { StatusDot } from "@/components/status";
 import { SystemIcon } from "@/components/system-icon";
+import { useCan } from "@/data/session";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   hasScreen,
@@ -31,6 +32,7 @@ import {
 import { navigate } from "@/lib/router";
 import { MachineScreen } from "@/machine-screen/MachineScreen";
 import { Page } from "@/shell/Page";
+import { ShareButton } from "@/share/ShareButton";
 import { ClosedMachine } from "@/results/ClosedMachine";
 import { MarkButton } from "@/results/Mark";
 import type { Machine, Test } from "@/types/tests";
@@ -161,6 +163,7 @@ export function MachineView({
     canChange,
     onFiles: files.send,
   });
+  const member = useCan("member");
   const detailsOpen = details.use((state) => state.open);
   useSwitchKeys(test.machines, machine.id);
 
@@ -196,6 +199,9 @@ export function MachineView({
             name={name}
             canChange={canChange}
           />
+          {member && (
+            <ShareButton test={test} machine={machine} canChange={canChange} />
+          )}
           <Switcher test={test} machine={machine} />
           <IconButton
             label={t("machine.details")}

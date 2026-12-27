@@ -53,6 +53,15 @@ export const Settings = z.object({
   "results.keepDays": z.int().min(1).max(3650),
   /** Room for screenshots, recordings and logs together. */
   "results.maxStorageGb": z.int().min(1).max(102_400),
+  /** People without an account can open links that others share. */
+  "sharing.guests": z.boolean(),
+  /**
+   * People can make links that open new machines for anyone, also without an
+   * account.
+   */
+  "sharing.freshForAnyone": z.boolean(),
+  /** No shared link works longer than this. */
+  "sharing.maxDays": z.int().min(1).max(3650),
 });
 export type Settings = z.output<typeof Settings>;
 
@@ -74,6 +83,9 @@ export const defaultSettings: Settings = {
   "results.record": true,
   "results.keepDays": 30,
   "results.maxStorageGb": 50,
+  "sharing.guests": true,
+  "sharing.freshForAnyone": false,
+  "sharing.maxDays": 30,
 };
 
 export const SettingsChange = z.strictObject(Settings.partial().shape);

@@ -4,6 +4,7 @@ import { User } from "../../types/accounts.ts";
 import { ApiError, Host } from "../../types/api.ts";
 import { AuditEntry } from "../../types/audit.ts";
 import { MachineState } from "../../types/machines.ts";
+import { Share, SharedFile, SharedMachine } from "../../types/share.ts";
 import { System } from "../../types/systems.ts";
 import {
   KeptFile,
@@ -28,6 +29,9 @@ for (const [id, type] of Object.entries({
   Machine,
   MachineState,
   Operation,
+  Share,
+  SharedFile,
+  SharedMachine,
   System,
   SystemOffer,
   Test,
@@ -69,6 +73,7 @@ function describer() {
 const access = {
   public: "Anyone can call this.",
   host: "Only for connected hosts.",
+  guest: "Only for a browser that opened this shared link.",
   viewer: "Needs an account.",
   member: "Needs the role member or admin.",
   admin: "Needs the role admin.",
@@ -122,7 +127,9 @@ export function describeApi(routes: Route[], rules: Rules) {
       security:
         rule.access === "public"
           ? []
-          : [...(rule.session ? [] : [{ token: [] }]), { session: [] }],
+          : rule.access === "guest"
+            ? [{ guest: [] }]
+            : [...(rule.session ? [] : [{ token: [] }]), { session: [] }],
       parameters: [
         ...parameters(route.params, "path"),
         ...parameters(route.query, "query"),
@@ -176,6 +183,13 @@ export function describeApi(routes: Route[], rules: Rules) {
           name: "freshboot_session",
           description:
             "The cookie a browser gets when somebody signs in. With HTTPS its name starts with __Host-.",
+        },
+        guest: {
+          type: "apiKey",
+          in: "cookie",
+          name: "freshboot_guest_<id of the link>",
+          description:
+            "The cookie a browser gets when it opens a shared link. It counts for that link only. With HTTPS its name starts with __Host-.",
         },
       },
       responses: {

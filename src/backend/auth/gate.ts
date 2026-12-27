@@ -10,7 +10,8 @@ import { Problem } from "../http/errors.ts";
 import type { Settings } from "../settings/settings.ts";
 import type { UserRow } from "../users/tables.ts";
 import type { Users } from "../users/users.ts";
-import { readSessionCookie } from "./cookie.ts";
+import type { Shares } from "../share/shares.ts";
+import { readGuestCookie, readSessionCookie } from "./cookie.ts";
 import { KEY_PREFIX, type ApiKeys } from "./keys.ts";
 import type { Caller } from "./permissions.ts";
 import type { Sessions } from "./sessions.ts";
@@ -21,6 +22,11 @@ export interface Gate {
   /** Throws when another website made the browser send this. */
   assertOwnPage(request: IncomingMessage): void;
   identify(request: IncomingMessage): Caller;
+  /**
+   * The guest of one shared link, or nobody. Only routes for guests ask this,
+   * so the cookie of a link opens nothing else.
+   */
+  identifyGuest(request: IncomingMessage, share: string): Caller;
   /**
    * Calls `ended` once when a caller loses the access it had, for things that
    * stay open. Gives a function that stops watching.
@@ -39,6 +45,8 @@ interface Parts {
   users: Users;
   sessions: Sessions;
   keys: ApiKeys;
+  /** Made later than the gate, since links depend on tests. */
+  shares: () => Pick<Shares, "useGuest" | "guestCounts">;
   /** The account of everyone who is not signed in, in development mode. */
   devUserId: string | null;
 }
@@ -114,6 +122,12 @@ export class MainGate implements Gate {
     return dev ? asCaller(dev, { type: "dev" }) : { kind: "nobody" };
   }
 
+  identifyGuest(request: IncomingMessage, share: string): Caller {
+    const cookie = readGuestCookie(request, this.client(request), share);
+    const guest = cookie && this.parts.shares().useGuest(share, cookie);
+    return guest || { kind: "nobody" };
+  }
+
   watch(caller: Caller, ended: () => void): () => void {
     const entry = { caller, ended };
     this.watched.add(entry);
@@ -131,6 +145,7 @@ export class MainGate implements Gate {
   private stillCounts(caller: Caller): boolean {
     const { hosts, sessions, keys } = this.parts;
     if (caller.kind === "host") return hosts.find(caller.hostId) !== undefined;
+    if (caller.kind === "guest") return this.parts.shares().guestCounts(caller);
     if (caller.kind !== "user") return true;
     const { via } = caller;
     if (via.type === "dev") return true;

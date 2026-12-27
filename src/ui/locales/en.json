@@ -475,7 +475,8 @@
       "limits": "Limits",
       "network": "Network defaults",
       "server": "Address and sign in",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "links": "Shared links"
     },
     "profile": {
       "emailHint": "Only admins see it. Freshboot sends no mail"
@@ -581,6 +582,15 @@
       "keepHint": "Older tests are removed with their files. Pinned ones stay",
       "maxStorageGb": "Room for results in GB",
       "storageHint": "The oldest tests are removed when it is full. Pinned ones stay"
+    },
+    "sharing": {
+      "title": "Sharing",
+      "guests": "People without an account",
+      "guestsHint": "They can open links that show a machine or a result. Off also stops links that are open now",
+      "fresh": "New machines for anyone",
+      "freshHint": "Links can open new machines for people without an account. Whoever makes one sets its limits",
+      "maxDays": "Longest link in days",
+      "maxDaysHint": "Also counts for links that are there already"
     }
   },
   "people": {
@@ -901,6 +911,22 @@
       "draw": "Drawing",
       "bandwidth": "Bandwidth",
       "sound": "Sound buffer"
+    },
+    "asks": "{{name}} asks for control",
+    "give": "Give control",
+    "refuse": "No",
+    "asked": "You asked {{name}} for control",
+    "ask": "Ask for control",
+    "giveBack": "Give back control",
+    "people": {
+      "title": "People here",
+      "here_one": "{{count}} person here",
+      "here_other": "{{count}} people here",
+      "you": "{{name}} (you)",
+      "guest": "Guest",
+      "controls": "In control",
+      "asks": "Asks for control",
+      "watches": "Watching"
     }
   },
   "details": {
@@ -1165,5 +1191,95 @@
     "closed": "Closed",
     "comment": "Comment",
     "unknown": "Unknown"
+  },
+  "share": {
+    "share": "Share",
+    "titleTest": "Share this test",
+    "titleMachine": "Share this machine",
+    "titleBuild": "Share this build",
+    "hint": "Makes a link for people you choose. It never allows more than you may do",
+    "hintBuild": "Whoever opens the link gets new clean machines with this build",
+    "made": "Your link",
+    "madeHint": "Copy it now. It is not shown again",
+    "copiedHint": "Copied. The link is not shown again",
+    "qr": "The link as a QR code",
+    "copyLink": "Copy link",
+    "what": "Share",
+    "kind": {
+      "live": "Live",
+      "result": "Result"
+    },
+    "may": "People can",
+    "allows": {
+      "watch": "Watch",
+      "control": "Watch and control",
+      "result": "See the result",
+      "fresh": "Open new machines"
+    },
+    "controlHint": "They see and use everything on the machine. Your clipboard stays yours",
+    "after": "Result after it closes",
+    "afterHint": "Off ends the link once it is closed",
+    "shows": "What it shows",
+    "part": {
+      "screenshots": "Screenshots",
+      "video": "Video",
+      "logs": "Logs",
+      "changes": "Changes"
+    },
+    "logsHint": "Logs can hold private data. Look at them first",
+    "noChanges": "No changes were kept",
+    "anyone": "Without an account",
+    "anyoneHint": "Anyone with the link can open machines here",
+    "lasts": "Works for",
+    "for": {
+      "1": "1 hour",
+      "24": "1 day",
+      "168": "7 days",
+      "720": "30 days",
+      "8760": "1 year"
+    },
+    "passwordHint": "Send it another way than the link",
+    "limit": {
+      "minutes": "Minutes open at most",
+      "atOnce": "Machines at once",
+      "atOnceHint": "They also count as your machines",
+      "starts": "Opened in total",
+      "startsPerAddress": "Opened per address"
+    },
+    "forAnyone": "Anyone with the link can open it.",
+    "forAccounts": "Only people with an account here can open it.",
+    "links": "Links to this",
+    "none": "No shared links",
+    "stopped": "Stopped",
+    "ends": "ends {{time}}",
+    "used": "last used {{time}}",
+    "unused": "never used",
+    "end": "End link",
+    "endNamed": "End link | {{name}}",
+    "endTitle": "End this link?",
+    "endHint": "Everyone who has it open is cut off at once",
+    "endHintFresh": "Everyone who has it open is cut off at once, and the machines it opened close",
+    "ended": "Link ended",
+    "over": "This link has ended",
+    "opening": "Opening the link",
+    "open": "Open",
+    "passwordTitle": "This link needs a password",
+    "signIn": "This link is for people with an account here",
+    "by": "Shared by {{name}}",
+    "you": {
+      "watch": "You can watch",
+      "control": "You can watch and control",
+      "result": "You can look at the result",
+      "fresh": "You can open new machines"
+    },
+    "name": "Your name",
+    "nameNow": "Your name is {{name}}",
+    "nameHint": "Others who look at this see it",
+    "freshHint": "Opens new clean machines with this app, only for you",
+    "freshOver": "Your machines are closed. You can open new ones",
+    "openMachines_one": "Open {{count}} machine",
+    "openMachines_other": "Open {{count}} machines",
+    "closeTitle": "Close your machines?",
+    "closeHint": "Everything on them is gone"
   }
 }

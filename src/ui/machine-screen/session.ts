@@ -1,5 +1,7 @@
 import { createListeners } from "@/lib/listeners";
 import { get, RequestFailed } from "@/lib/api";
+import type { MachineLook } from "@/lib/machines";
+import { Shared } from "@/types/share";
 import { Machine } from "@/types/tests";
 import {
   readFrame,
@@ -15,6 +17,10 @@ import type { Point } from "./pointer";
 import { canPlaySound, Sound } from "./sound";
 import { canShowVideo } from "./video";
 
+export type Watcher = Extract<
+  ScreenControl,
+  { type: "people" }
+>["people"][number];
 type SizeFrame = Extract<ScreenFrame, { type: "size" }>;
 type CursorFrame = Extract<ScreenFrame, { type: "cursor" }>;
 
@@ -42,6 +48,10 @@ export interface ScreenState {
   mayControl: boolean;
   /** Who else is in control. */
   by: string | null;
+  /** Control has to be asked for while somebody else has it. */
+  mustAsk: boolean;
+  /** Everyone who looks at the machine. */
+  people: Watcher[];
   /** That person took over from this browser. */
   taken: boolean;
   sound: "off" | "on" | "unavailable";
@@ -66,6 +76,8 @@ export interface ScreenStats {
 export interface ScreenOptions {
   /** The id of the machine. */
   machine: string;
+  /** The shared link it is watched with, by somebody who may do no more. */
+  share?: string;
   /** For the wall: a small picture a few times a second, only to look at. */
   small?: { width: number; fps: number };
   /** Take control at the start when nobody else has it. */
@@ -98,6 +110,8 @@ const START: ScreenState = {
   control: false,
   mayControl: false,
   by: null,
+  mustAsk: false,
+  people: [],
   taken: false,
   sound: "off",
   clipboard: null,
@@ -206,6 +220,11 @@ export class ScreenSession {
     this.say({ type: "wantControl", take: false });
   }
 
+  /** Gives control to somebody who asked for it, or says no. */
+  answer(person: number, give: boolean) {
+    this.say({ type: "answer", person, give });
+  }
+
   /** Sends input of the person. Dropped unless this browser is in control. */
   input(frame: ViewerFrame) {
     if (!this.state.control) return;
@@ -285,8 +304,10 @@ export class ScreenSession {
   }
 
   private connect() {
-    const { machine } = this.options;
-    const url = new URL(`/ws/v1/machines/${machine}/screen`, location.href);
+    const { machine, share } = this.options;
+    const from = share === undefined ? "" : `shared/${share}/`;
+    const path = `/ws/v1/${from}machines/${machine}/screen`;
+    const url = new URL(path, location.href);
     url.protocol = url.protocol.replace("http", "ws");
     const socket = new WebSocket(url);
     socket.binaryType = "arraybuffer";
@@ -369,6 +390,7 @@ export class ScreenSession {
         return;
       case "access": {
         const { control, by = null, mayControl = false } = said;
+        const { mustAsk = false } = said;
         const had = this.state.control;
         const taken = by !== null && (had || this.state.taken);
         if (had && !control) {
@@ -376,11 +398,14 @@ export class ScreenSession {
           this.keyboard.forget();
           this.releases.emit();
         }
-        this.set({ control, by, mayControl, taken });
+        this.set({ control, by, mayControl, mustAsk, taken });
         if (this.wantsControl && !control && !by && mayControl) {
           this.takeControl();
         }
+        return;
       }
+      case "people":
+        return this.set({ people: said.people });
     }
   }
 
@@ -469,7 +494,7 @@ export class ScreenSession {
     this.painter.reset();
     // It may have been in control. Whoever has it now is news.
     if (this.state.control) this.wantsControl = true;
-    this.set({ control: false, by: null, taken: false });
+    this.set({ control: false, by: null, taken: false, people: [] });
     this.wait(reason ?? { code: "connection_lost", message: "" });
   }
 
@@ -487,12 +512,21 @@ export class ScreenSession {
     this.retry = setTimeout(() => void this.reconnect(), wait);
   }
 
+  private async findMachine(): Promise<MachineLook> {
+    const { machine: id, share } = this.options;
+    if (share === undefined) return get(`/machines/${id}`, Machine);
+    const { test } = await get(`/shared/${share}`, Shared);
+    const found = test?.machines.find((machine) => machine.id === id);
+    if (found) return found;
+    throw new RequestFailed("not_found", "", 404, null);
+  }
+
   /** The socket can't say why it did not open, so the machine is asked. */
   private async reconnect() {
     this.set({ retryAt: null });
-    let machine: Machine;
+    let machine: MachineLook;
     try {
-      machine = await get(`/machines/${this.options.machine}`, Machine);
+      machine = await this.findMachine();
     } catch (error) {
       if (this.state.phase !== "lost") return;
       const known = error instanceof RequestFailed;
@@ -530,6 +564,7 @@ export class ScreenSession {
       control: false,
       by: null,
       taken: false,
+      people: [],
       retryAt: null,
     });
   }

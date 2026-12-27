@@ -38,6 +38,8 @@
   --color-primary-fg: var(--fb-primary-fg);
   --color-accent: var(--fb-accent);
   --color-accent-fg: var(--fb-accent-fg);
+  --color-qr: var(--fb-qr);
+  --color-qr-fg: var(--fb-qr-fg);
   --color-link: var(--fb-link);
   --color-ok: var(--fb-ok);
   --color-warn: var(--fb-warn);

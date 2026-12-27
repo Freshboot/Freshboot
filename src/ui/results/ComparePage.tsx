@@ -9,8 +9,8 @@ import { dateTime } from "@/lib/time";
 import { artifactUrl } from "@/machines/use-machine-actions";
 import { Waiting } from "@/pages/Waiting";
 import { Page } from "@/shell/Page";
-import { Test, type KeptFile, type Machine } from "@/types/tests";
-import { momentName, useFiles } from "./files";
+import { Test, type Machine } from "@/types/tests";
+import { momentName, useFiles, type ShownFile } from "./files";
 import { MarkBadge } from "./Mark";
 import { appOf } from "./app-of";
 import { rowsOf } from "./rows";
@@ -77,7 +77,7 @@ function Pictures({
   files,
   name,
 }: {
-  files: KeptFile[] | undefined;
+  files: ShownFile[] | undefined;
   name: string;
 }) {
   const { t } = useTranslation();

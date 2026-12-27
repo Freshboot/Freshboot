@@ -267,6 +267,7 @@ export function actionRoutes(services: Services): Route[] {
       handle: async ({ params, body, caller }) => {
         const { host } = use(params.id, caller);
         screens.assertFree(params.id, userOf(caller).id);
+        screens.gaveText(params.id, userOf(caller).id);
         await host.request("machine.input", { machine: params.id, ...body });
       },
     }),
@@ -293,6 +294,7 @@ export function actionRoutes(services: Services): Route[] {
       handle: ({ params, body: { text }, caller }) => {
         const { host } = use(params.id, caller);
         screens.assertFree(params.id, userOf(caller).id);
+        screens.gaveText(params.id, userOf(caller).id);
         return host.request("machine.clipboard", { machine: params.id, text });
       },
     }),

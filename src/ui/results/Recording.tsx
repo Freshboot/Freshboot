@@ -8,11 +8,12 @@ import { DownloadIcon } from "@/components/icons";
 import { Select } from "@/components/select";
 import { formatDuration, formatTime } from "@/lib/format";
 import { errorText } from "@/lib/errors";
-import { artifactUrl, download } from "@/machines/use-machine-actions";
-import { useTimeline } from "@/machines/use-timeline";
+import { download } from "@/machines/use-machine-actions";
 import { Waiting } from "@/pages/Waiting";
 import { ApiError } from "@/types/api";
-import type { KeptFile, Machine, TimelineEntry } from "@/types/tests";
+import type { Machine, TimelineEntry } from "@/types/tests";
+import { useFileUrl } from "./file-url";
+import type { ShownFile } from "./files";
 import { picked, pick } from "./moment";
 
 const SPEEDS = ["0.5", "1", "1.5", "2", "4", "8"];
@@ -29,8 +30,10 @@ const MARKERS = [
 ] as const;
 
 /** Where a time of the timeline is in a recording, in seconds. */
-const secondsInto = (recording: KeptFile, at: string) =>
+const secondsInto = (recording: ShownFile, at: string) =>
   Math.max(0, (Date.parse(at) - Date.parse(recording.at)) / 1000);
+
+type Recorded = Pick<Machine, "id" | "system">;
 
 interface Marker {
   at: string;
@@ -40,7 +43,7 @@ interface Marker {
 
 function markersOf(
   t: TFunction,
-  recording: KeptFile,
+  recording: ShownFile,
   entries: TimelineEntry[],
   run: number,
 ): Marker[] {
@@ -63,10 +66,11 @@ function Clip({
   recording,
   video,
 }: {
-  recording: KeptFile;
+  recording: ShownFile;
   video: React.RefObject<HTMLVideoElement | null>;
 }) {
   const { t } = useTranslation();
+  const url = useFileUrl()(recording.id);
   const [from, setFrom] = useState<number | null>(null);
   const [to, setTo] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,21 +79,19 @@ function Clip({
   const cut = async () => {
     setBusy(true);
     try {
-      const response = await fetch(
-        `${artifactUrl(recording.id)}/clip?from=${from}&to=${to}`,
-      );
+      const response = await fetch(`${url}/clip?from=${from}&to=${to}`);
       if (!response.ok) {
         const said = ApiError.safeParse(
           await response.json().catch(() => null),
         );
         throw new Error(said.data?.error.message ?? response.statusText);
       }
-      const url = URL.createObjectURL(await response.blob());
+      const blob = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
-      link.href = url;
+      link.href = blob;
       link.download = "clip.mp4";
       link.click();
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(blob);
     } catch (problem) {
       toast.error(errorText(t, problem));
     }
@@ -118,15 +120,19 @@ function Clip({
 function Video({
   machine,
   recording,
+  entries,
+  canCut,
 }: {
-  machine: Machine;
-  recording: KeptFile;
+  machine: Recorded;
+  recording: ShownFile;
+  entries: TimelineEntry[];
+  canCut: boolean;
 }) {
   const { t } = useTranslation();
+  const url = useFileUrl()(recording.id);
   const video = useRef<HTMLVideoElement>(null);
   const [speed, setSpeed] = useState("1");
-  const { entries } = useTimeline(machine.test, machine.id);
-  const markers = markersOf(t, recording, entries ?? [], recording.run);
+  const markers = markersOf(t, recording, entries, recording.run);
   const seek = (seconds: number) => {
     const element = video.current;
     if (!element) return;
@@ -170,7 +176,7 @@ function Video({
         playsInline
         preload="metadata"
         aria-label={t("video.label", { name: machine.system.name })}
-        src={artifactUrl(recording.id)}
+        src={url}
         className="min-h-list w-full min-w-0 flex-1 object-contain"
         onLoadedMetadata={(event) => {
           event.currentTarget.playbackRate = Number(speed);
@@ -184,12 +190,12 @@ function Video({
           onValueChange={setSpeed}
           options={SPEEDS.map((value) => ({ value, label: `${value}x` }))}
         />
-        <Clip recording={recording} video={video} />
+        {canCut && <Clip recording={recording} video={video} />}
         <IconButton
           className="ms-auto"
           label={t("video.download")}
           disabled={stillComing}
-          onClick={() => download(artifactUrl(recording.id))}
+          onClick={() => download(url)}
         >
           <DownloadIcon />
         </IconButton>
@@ -221,9 +227,15 @@ function Video({
 export function Recording({
   machine,
   recordings,
+  entries = [],
+  canCut = true,
 }: {
-  machine: Machine;
-  recordings: KeptFile[] | null;
+  machine: Recorded;
+  recordings: ShownFile[] | null;
+  /** What happened, for the places to jump to. */
+  entries?: TimelineEntry[];
+  /** Offers to download a part of it. */
+  canCut?: boolean;
 }) {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -247,7 +259,13 @@ export function Recording({
           }))}
         />
       )}
-      <Video key={recording.id} machine={machine} recording={recording} />
+      <Video
+        key={recording.id}
+        machine={machine}
+        recording={recording}
+        entries={entries}
+        canCut={canCut}
+      />
     </div>
   );
 }

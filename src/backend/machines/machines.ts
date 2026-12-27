@@ -448,7 +448,8 @@ export class Machines {
   }
 
   /** Closes a machine. One on a lost host is closed when the host is back. */
-  close(row: MachineRow, byId: string): MachineRow {
+  /** `byId` is null for somebody without an account. */
+  close(row: MachineRow, byId: string | null): MachineRow {
     if (row.endedAt !== null) return row;
     if (!row.closeAsked) {
       const at = now();

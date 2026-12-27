@@ -17,6 +17,8 @@ import { screenSockets } from "../machines/sockets.ts";
 import { artifactRoutes } from "../results/routes/artifacts.ts";
 import { resultRoutes } from "../results/routes/results.ts";
 import type { Services } from "../services.ts";
+import { guestRoutes } from "../share/routes/guests.ts";
+import { shareRoutes } from "../share/routes/shares.ts";
 import { settingsRoutes } from "../settings/routes/settings.ts";
 import { inviteRoutes } from "../users/routes/invites.ts";
 import { userRoutes } from "../users/routes/users.ts";
@@ -48,6 +50,8 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
     ...followRoutes(services),
     ...artifactRoutes(services),
     ...resultRoutes(services),
+    ...shareRoutes(services),
+    ...guestRoutes(services),
   ];
   let description: ReturnType<typeof describeApi> | undefined;
   routes.push(

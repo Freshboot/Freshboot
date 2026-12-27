@@ -34,6 +34,7 @@ import { Screens } from "./machines/screens.ts";
 import { Tests } from "./machines/tests.ts";
 import { Artifacts } from "./results/artifacts.ts";
 import { Cleanup } from "./results/cleanup.ts";
+import { Shares } from "./share/shares.ts";
 import { Settings } from "./settings/settings.ts";
 import { Users } from "./users/users.ts";
 
@@ -65,6 +66,7 @@ export interface Services {
   cleanup: Cleanup;
   operations: Operations;
   screens: Screens;
+  shares: Shares;
   hostFiles: HostFiles;
   uploads: Uploads;
   apps: Apps;
@@ -118,15 +120,9 @@ export function createServices(config: Config): Services {
     users,
     sessions,
     keys,
+    shares: () => shares,
     devUserId: config.dev ? openDevUser(users) : null,
   });
-
-  const clean = () => {
-    sessions.clean();
-    links.clean();
-  };
-  clean();
-  const cleaning = setInterval(clean, CLEAN_MS).unref();
 
   const streams = new HostStreams();
   const systems = new Systems(hosts, events);
@@ -182,7 +178,26 @@ export function createServices(config: Config): Services {
     events,
     artifacts,
   });
-  const screens = new Screens({ records, machines, streams });
+  const shares = new Shares({
+    db,
+    settings,
+    users,
+    sessions,
+    apps,
+    systems,
+    records,
+    tests,
+    artifacts,
+    ended: lookAgain,
+  });
+  const clean = () => {
+    sessions.clean();
+    links.clean();
+    shares.clean();
+  };
+  clean();
+  const cleaning = setInterval(clean, CLEAN_MS).unref();
+  const screens = new Screens({ records, machines, streams, shares });
   const hostFiles = new HostFiles();
   const opening = new Opening({
     hosts,
@@ -242,6 +257,7 @@ export function createServices(config: Config): Services {
     operations,
     opening,
     screens,
+    shares,
     hostFiles,
     uploads,
     apps,

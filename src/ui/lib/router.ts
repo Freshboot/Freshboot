@@ -23,6 +23,11 @@ export function useQuery(name: string): string | null {
   );
 }
 
+/** What comes after the "#" of the address. */
+export function useHash(): string {
+  return useSyncExternalStore(subscribe, () => window.location.hash.slice(1));
+}
+
 /** Goes to a page. `replace` leaves no way back to the one before. */
 export function navigate(to: string, { replace = false } = {}) {
   if (to === window.location.pathname + window.location.search) return;

@@ -89,7 +89,11 @@ export class AuditLog {
         username: user?.name ?? null,
         via:
           user?.via.type ??
-          (caller.kind === "command" ? "command" : "signed_out"),
+          (caller.kind === "command"
+            ? "command"
+            : caller.kind === "guest"
+              ? "link"
+              : "signed_out"),
         action,
         targetType: target?.type ?? null,
         targetId: target?.id ?? null,

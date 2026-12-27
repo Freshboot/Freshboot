@@ -9,44 +9,13 @@ import { RowContextMenu, RowMenuButton } from "@/components/row-actions";
 import { SystemIcon } from "@/components/system-icon";
 import { hasScreen, machineReason, machineText } from "@/lib/machines";
 import { MachineThumbnail } from "@/machine-screen/MachineThumbnail";
+import { hasKept } from "@/results/files";
 import { MarkBadge } from "@/results/Mark";
 import type { KeptFile, Machine } from "@/types/tests";
 import { showDetails } from "./details";
 import { ClosingSoon, MachineStateLine } from "./MachineState";
-import { artifactUrl, useMachineActions } from "./use-machine-actions";
-
-const hasKept = (files: KeptFile[]) =>
-  files.some(({ kind }) => kind === "screenshot" || kind === "recording");
-
-/** What a closed machine shows in place of its screen. */
-function Kept({ name, files }: { name: string; files: KeptFile[] }) {
-  const { t } = useTranslation();
-  const shot = files.findLast(({ kind }) => kind === "screenshot");
-  const video = files.findLast(({ kind }) => kind === "recording");
-  if (shot) {
-    return (
-      <img
-        src={artifactUrl(shot.id)}
-        alt={t("closed.lastPicture", { name })}
-        loading="lazy"
-        className="h-full w-full object-contain"
-      />
-    );
-  }
-  if (video) {
-    return (
-      <video
-        src={artifactUrl(video.id)}
-        preload="metadata"
-        muted
-        aria-hidden
-        tabIndex={-1}
-        className="pointer-events-none h-full w-full object-contain"
-      />
-    );
-  }
-  return <span className="p-3 text-fg-dim">{t("closed.noPicture")}</span>;
-}
+import { KeptPicture } from "./KeptPicture";
+import { useMachineActions } from "./use-machine-actions";
 
 /** One machine on the wall: its live picture, its state and what to do. */
 export function MachineCard({
@@ -153,7 +122,7 @@ export function MachineCard({
                   width={sharpness}
                 />
               ) : closed ? (
-                <Kept name={name} files={files} />
+                <KeptPicture name={name} files={files} />
               ) : (
                 <span className="p-3 text-fg-dim">
                   {machineText(t, machine)}

@@ -90,9 +90,12 @@ export function serveSockets(
         const found = match(pathname);
         if (!found) continue;
         gate.assertOwnPage(req);
-        const caller = gate.identify(req);
+        const params: Record<string, string> = { ...found.groups };
+        const caller =
+          rule.access === "guest"
+            ? gate.identifyGuest(req, params.share ?? "")
+            : gate.identify(req);
         assertAccess(rule, caller);
-        const params = { ...found.groups };
         route.check?.({ params, caller });
         socket.off("error", drop);
         wss.handleUpgrade(req, socket, head, (ws) => {

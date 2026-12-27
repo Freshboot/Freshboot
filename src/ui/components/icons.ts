@@ -53,6 +53,7 @@ export {
   ScreenFullIcon,
   ScreenNormalIcon,
   SearchIcon,
+  ShareAndroidIcon,
   ServerIcon,
   ShieldIcon,
   SidebarCollapseIcon,

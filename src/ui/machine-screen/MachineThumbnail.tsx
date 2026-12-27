@@ -16,8 +16,11 @@ export function MachineThumbnail({
   machine,
   name,
   width = WIDTH,
+  share,
 }: {
   machine: string;
+  /** The shared link it is watched with. */
+  share?: string;
   name: string;
   /** How wide the picture is, in pixels of the machine's host. */
   width?: number;
@@ -26,6 +29,7 @@ export function MachineThumbnail({
   const boxRef = useRef<HTMLDivElement>(null);
   const { session, state } = useSession({
     machine,
+    share,
     small: { width, fps: FPS },
   });
 

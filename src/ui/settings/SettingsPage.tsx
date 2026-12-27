@@ -8,6 +8,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { navigate } from "@/lib/router";
 import { AuditSettings } from "@/settings/AuditSettings";
 import { KeysSettings } from "@/settings/KeysSettings";
+import { LinksSettings } from "@/settings/LinksSettings";
 import { LookSettings } from "@/settings/LookSettings";
 import { PasswordSettings } from "@/settings/PasswordSettings";
 import { PeopleSettings } from "@/settings/PeopleSettings";
@@ -31,6 +32,7 @@ const CONTENT: Record<SectionId, () => React.ReactNode> = {
   password: PasswordSettings,
   sessions: SessionsSettings,
   keys: KeysSettings,
+  links: LinksSettings,
   look: LookSettings,
   people: PeopleSettings,
   limits: LimitsSettings,

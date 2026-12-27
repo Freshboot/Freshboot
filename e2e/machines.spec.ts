@@ -26,8 +26,12 @@ test("an app is installed, used and gone after a wipe", async ({ stack }) => {
   await expect.poll(pictures).toBeGreaterThan(0);
   screen.send({ type: "wantControl", take: true });
   await expect
-    .poll(() => frames.findLast(({ type }) => type === "control"))
-    .toMatchObject({ control: { type: "access", control: true } });
+    .poll(() =>
+      frames.findLast(
+        (frame) => frame.type === "control" && frame.control.type === "access",
+      ),
+    )
+    .toMatchObject({ control: { control: true } });
   const before = pictures();
   screen.send({ type: "pointer", x: 300, y: 300, buttons: 1 });
   await expect.poll(pictures).toBeGreaterThan(before);

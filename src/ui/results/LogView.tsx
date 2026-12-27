@@ -10,9 +10,10 @@ import { SearchBox } from "@/components/search-box";
 import { Select } from "@/components/select";
 import { formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { artifactUrl, download } from "@/machines/use-machine-actions";
+import { download } from "@/machines/use-machine-actions";
 import { Waiting } from "@/pages/Waiting";
 import { visible } from "@/types/text";
+import { useFileUrl } from "./file-url";
 import { readLog, type LogLine } from "./log-lines";
 import { picked } from "./moment";
 
@@ -31,16 +32,16 @@ const COLOR: Record<LogLine["level"], string | undefined> = {
 };
 
 interface Loaded {
-  id: string;
+  url: string;
   lines: LogLine[];
   done: boolean;
   cut: boolean;
 }
 
 /** Reads a log as it comes, and yields between pieces so the page stays alive. */
-function useLog(id: string) {
+function useLog(url: string) {
   const [loaded, setLoaded] = useState<Loaded>();
-  const [error, setError] = useState<{ id: string; message: string }>();
+  const [error, setError] = useState<{ url: string; message: string }>();
   useEffect(() => {
     const load = new AbortController();
     const lines: LogLine[] = [];
@@ -48,10 +49,10 @@ function useLog(id: string) {
     let shownAt = 0;
     const show = (done: boolean, cut = false) => {
       shownAt = Date.now();
-      setLoaded({ id, lines: lines.slice(), done, cut });
+      setLoaded({ url, lines: lines.slice(), done, cut });
     };
     const read = async () => {
-      const response = await fetch(artifactUrl(id), { signal: load.signal });
+      const response = await fetch(url, { signal: load.signal });
       if (!response.ok || !response.body) throw new Error(response.statusText);
       const reader = response.body
         .pipeThrough(new TextDecoderStream())
@@ -72,13 +73,13 @@ function useLog(id: string) {
       }
     };
     read().catch((problem: Error) => {
-      if (!load.signal.aborted) setError({ id, message: problem.message });
+      if (!load.signal.aborted) setError({ url, message: problem.message });
     });
     return () => load.abort();
-  }, [id]);
+  }, [url]);
   return {
-    log: loaded?.id === id ? loaded : undefined,
-    error: error?.id === id ? error.message : null,
+    log: loaded?.url === url ? loaded : undefined,
+    error: error?.url === url ? error.message : null,
   };
 }
 
@@ -96,7 +97,8 @@ export function LogView({
   name: string;
 }) {
   const { t } = useTranslation();
-  const { log, error } = useLog(id);
+  const url = useFileUrl()(id);
+  const { log, error } = useLog(url);
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("all");
   const [source, setSource] = useState("all");
@@ -172,10 +174,7 @@ export function LogView({
             ]}
           />
         )}
-        <IconButton
-          label={t("logs.download")}
-          onClick={() => download(artifactUrl(id))}
-        >
+        <IconButton label={t("logs.download")} onClick={() => download(url)}>
           <DownloadIcon />
         </IconButton>
       </div>

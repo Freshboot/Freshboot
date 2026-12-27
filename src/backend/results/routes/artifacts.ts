@@ -1,9 +1,25 @@
+import type { Response } from "express";
 import { z } from "zod";
 import { Id } from "../../../types/common.ts";
+import type { KeptFile } from "../../../types/tests.ts";
 import { can } from "../../auth/permissions.ts";
 import { Problem } from "../../http/errors.ts";
 import { defineRoute, type Route } from "../../http/route.ts";
 import type { Services } from "../../services.ts";
+
+export function sendArtifact(
+  res: Response,
+  { kept, path }: { kept: KeptFile; path: string },
+): void {
+  // Its name is from the machine, so it does not decide the type.
+  res.attachment(kept.name);
+  // And opened by itself it could run nothing.
+  res.set("Content-Security-Policy", "default-src 'none'; sandbox");
+  res.sendFile(path, {
+    dotfiles: "allow",
+    headers: { "Content-Type": kept.type },
+  });
+}
 
 export function artifactRoutes({ artifacts, records }: Services): Route[] {
   return [
@@ -20,15 +36,7 @@ export function artifactRoutes({ artifacts, records }: Services): Route[] {
         if (!test || !can(caller, "see", test)) {
           throw new Problem("not_found", "There is no such file");
         }
-        const { kept, path } = found;
-        // Its name is from the machine, so it does not decide the type.
-        res.attachment(kept.name);
-        // And opened by itself it could run nothing.
-        res.set("Content-Security-Policy", "default-src 'none'; sandbox");
-        res.sendFile(path, {
-          dotfiles: "allow",
-          headers: { "Content-Type": kept.type },
-        });
+        sendArtifact(res, found);
       },
     }),
   ];

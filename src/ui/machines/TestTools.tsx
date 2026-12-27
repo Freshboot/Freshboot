@@ -34,6 +34,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { ask, send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { navigate } from "@/lib/router";
+import { ShareButton } from "@/share/ShareButton";
 import { Test } from "@/types/tests";
 
 function AddSystem({ test }: { test: Test }) {
@@ -187,6 +188,7 @@ export function TestTools({
   if (!member) return null;
   return (
     <>
+      <ShareButton test={test} canChange={canChange} />
       {canChange && isOpen && <AddSystem test={test} />}
       {!isOpen && (
         <Button busy={doing === "again"} onClick={() => void again()}>

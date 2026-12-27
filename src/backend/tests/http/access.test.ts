@@ -2,13 +2,17 @@ import { expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { readRules } from "../../http/authz.ts";
 import { roles } from "../../../types/accounts.ts";
+import { playHost, person } from "../lib/machines.ts";
+import { openLink } from "../lib/shares.ts";
 import { testServer } from "../lib/server.ts";
 
 type Answer = "ok" | "sign in" | "not allowed";
 
 /** Only what the access check itself says, not what a route finds wrong. */
 function answerOf(status: number, body: string): Answer {
-  if (status === 401 && body.includes("Sign in first")) return "sign in";
+  if (status === 401 && /Sign in first|This link has ended/.test(body)) {
+    return "sign in";
+  }
   if (
     status === 403 &&
     /You are not allowed to do this|An API key can't do this/.test(body)
@@ -21,7 +25,10 @@ function answerOf(status: number, body: string): Answer {
 /** What authz.json promises, worked out here once more on its own. */
 function promised(access: string, session: boolean, who: string): Answer {
   if (access === "public") return "ok";
-  if (who === "nobody") return "sign in";
+  // The cookie of a link counts for nothing but that link, so everywhere else
+  // a guest is nobody, and on the routes for guests everyone else is.
+  if (access === "guest") return who === "guest" ? "ok" : "sign in";
+  if (who === "nobody" || who === "guest") return "sign in";
   if (access === "host") return who === "host" ? "ok" : "not allowed";
   if (who === "host") return "not allowed";
   const [kind = "", role = ""] = who.split(" ");
@@ -39,11 +46,22 @@ it("covers every route", () => {
 it.each(rules)("%s", async (route, rule) => {
   const server = await testServer({ dev: false });
   const [method = "", pattern = ""] = route.split(" ");
-  const path = pattern.replace(/:\w+/g, "none");
+  const host = playHost();
+  await host.connect(server);
+  const ada = person(server, (await server.account("member", "ada")).headers);
+  const test = await ada.open();
+  const { link, share } = await ada.must("POST /shares", {
+    kind: "live",
+    test: test.id,
+    control: true,
+  });
+  const guest = await openLink(server, link);
+  const path = pattern.replace(":share", share.id).replace(/:\w+/g, "none");
 
   const callers: Record<string, Record<string, string>> = {
     nobody: {},
     host: { Authorization: `Bearer ${server.services.hostToken}` },
+    guest: guest.headers,
   };
   for (const role of roles) {
     const { headers, key } = await server.account(role);

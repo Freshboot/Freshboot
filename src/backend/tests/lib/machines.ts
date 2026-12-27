@@ -304,8 +304,11 @@ export async function openScreen(
   server: TestServer,
   machine: string,
   headers: Headers = {},
+  /** The shared link it comes from. */
+  share?: string,
 ) {
-  const url = `${server.ws}/ws/v1/machines/${machine}/screen`;
+  const from = share === undefined ? "" : `shared/${share}/`;
+  const url = `${server.ws}/ws/v1/${from}machines/${machine}/screen`;
   const socket = new WebSocket(url, { headers });
   const frames: Buffer[] = [];
   const said: ScreenControl[] = [];

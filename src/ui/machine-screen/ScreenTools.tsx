@@ -30,6 +30,7 @@ import { Textarea } from "@/components/textarea";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { copyToClipboard } from "@/lib/clipboard";
 import { LEAVE_KEYS } from "./keyboard";
+import { PeopleButton } from "./PeopleButton";
 import type { ScreenSession, ScreenState } from "./session";
 
 /** Keys the browser or this computer would keep for itself. */
@@ -88,6 +89,7 @@ export function ScreenTools(props: ToolsProps) {
       <ClipboardButton {...props} />
       <SoundButton {...props} />
       {!isPhone && <SizeMenu {...props} />}
+      <PeopleButton {...props} />
       {props.zoomed && (
         <IconButton label={t("screen.wholeView")} onClick={props.onUnzoom}>
           <ZoomOutIcon />

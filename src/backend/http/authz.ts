@@ -5,8 +5,8 @@ import { Problem } from "./errors.ts";
 
 const Rule = z.strictObject({
   /**
-   * "public" is everyone, "host" a connected host, and a role is everyone with
-   * at least that role.
+   * "public" is everyone, "host" a connected host, "guest" whoever opened the
+   * shared link in the path, and a role is everyone with at least that role.
    */
   access: z.enum(accesses),
   /**
@@ -49,6 +49,10 @@ export function ruleFor(
 /** Throws when this caller may not use a route with this rule. */
 export function assertAccess(rule: Rule, caller: Caller): void {
   if (!can(caller, rule.access)) {
+    // The same words whatever is wrong, so nobody learns what was there.
+    if (rule.access === "guest") {
+      throw new Problem("unauthorized", "This link has ended");
+    }
     throw caller.kind === "nobody"
       ? new Problem("unauthorized", "Sign in first")
       : new Problem("forbidden", "You are not allowed to do this");

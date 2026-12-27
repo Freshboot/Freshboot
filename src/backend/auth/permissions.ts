@@ -11,10 +11,23 @@ export type Caller =
       role: Role;
       /** What they showed. "dev" is development mode, where that is nothing. */
       via: { type: "session" | "key"; id: string } | { type: "dev" };
+    }
+  | {
+      /** Somebody who opened a shared link, also with an account. */
+      kind: "guest";
+      id: string;
+      /** The one link this counts for. */
+      share: string;
+      name: string;
+      /** They have an account, so the name is really theirs. */
+      known: boolean;
     };
 
-/** Who may use a route: everyone, a host, or a role and the ones above it. */
-export const accesses = ["public", "host", ...roles] as const;
+/**
+ * Who may use a route: everyone, a host, whoever opened the shared link in its
+ * path, or a role and the ones above it.
+ */
+export const accesses = ["public", "host", "guest", ...roles] as const;
 export type Access = (typeof accesses)[number];
 
 /** Something with an owner, like a test or an app. */
@@ -33,7 +46,8 @@ export interface Owned {
  * - share: members, for what they may see
  * - change: members, for what is their own
  *
- * An admin may do all of it.
+ * An admin may do all of it. A guest may do none of it, src/backend/share says
+ * what their link gives them.
  */
 export function can(caller: Caller, access: Access): boolean;
 export function can(
@@ -48,6 +62,7 @@ export function can(
 ): boolean {
   if (what === "public") return true;
   if (what === "host") return caller.kind === "host";
+  if (what === "guest") return caller.kind === "guest";
   if (caller.kind !== "user") return false;
   const atLeast = (role: Role) =>
     roles.indexOf(caller.role) >= roles.indexOf(role);

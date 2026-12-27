@@ -28,6 +28,7 @@ const RETRY_MS = 3000;
 
 // The theme editor and the tables behind settings load when first opened.
 const SettingsPage = lazy(() => import("@/settings/SettingsPage"));
+const GuestPage = lazy(() => import("@/share/GuestPage"));
 
 function pageFor(route: Route) {
   switch (route.page) {
@@ -103,6 +104,13 @@ export function App() {
 
   // These links work whether or not somebody is signed in here.
   if (path === "/invite" || path === "/reset") return <LinkPage key={path} />;
+  if (path === "/s" || path.startsWith("/s/")) {
+    return (
+      <Suspense>
+        <GuestPage />
+      </Suspense>
+    );
+  }
   switch (status) {
     case "loading":
       return (

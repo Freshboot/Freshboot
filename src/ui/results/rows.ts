@@ -1,6 +1,5 @@
 import type { TFunction } from "i18next";
-import type { KeptFile } from "@/types/tests";
-import { momentName } from "./files";
+import { momentName, type ShownFile } from "./files";
 
 /** The screenshots of one moment. */
 interface Row {
@@ -8,7 +7,7 @@ interface Row {
   label: string;
   at: string;
   /** For each machine, its pictures of this moment. */
-  pictures: Map<string, KeptFile[]>;
+  pictures: Map<string, ShownFile[]>;
 }
 
 /**
@@ -16,20 +15,20 @@ interface Row {
  * moment is a row, and the first screenshot a person took on each machine,
  * the second, and so on. Edited copies stay beside their original.
  */
-export function rowsOf(t: TFunction, files: KeptFile[]): Row[] {
+export function rowsOf(t: TFunction, files: ShownFile[]): Row[] {
   const rows = new Map<string, Row>();
   const keys = new Map<string, string>();
   const byHand = new Map<string, number>();
   const shots = files
     .filter((file) => file.kind === "screenshot")
     .sort((a, b) => a.at.localeCompare(b.at));
-  const put = (key: string, label: string, file: KeptFile) => {
+  const put = (key: string, label: string, file: ShownFile) => {
     keys.set(file.id, key);
     const row = rows.get(key) ?? {
       key,
       label,
       at: file.at,
-      pictures: new Map<string, KeptFile[]>(),
+      pictures: new Map<string, ShownFile[]>(),
     };
     rows.set(key, row);
     row.pictures.set(file.machine, [

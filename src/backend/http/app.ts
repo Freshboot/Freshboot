@@ -34,7 +34,10 @@ function read(type: z.ZodType | undefined, value: unknown, where: string) {
 function handler(route: Route, rules: Rules, gate: Gate) {
   const rule = ruleFor(rules, route);
   const handle: RequestHandler = async (req, res) => {
-    const caller = gate.identify(req);
+    const caller =
+      rule.access === "guest"
+        ? gate.identifyGuest(req, String(req.params.share))
+        : gate.identify(req);
     assertAccess(rule, caller);
     const result = await route.handle({
       params: read(route.params, req.params, "path"),
@@ -80,7 +83,7 @@ export function createApp({ routes, rules, gate, ui }: AppParts): Express {
   app.disable("x-powered-by");
   app.use(securityHeaders);
   app.use(looseLimit(gate));
-  app.use("/api/v1/auth", strictLimit(gate));
+  app.use(["/api/v1/auth", "/api/v1/share-sessions"], strictLimit(gate));
   app.use((req, _res, next) => {
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
       gate.assertOwnPage(req);

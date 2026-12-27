@@ -1,8 +1,13 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useIsMobile } from "@/hooks/use-mobile";
-import type { KeptFile, Machine } from "@/types/tests";
-import { MachineCard } from "./MachineCard";
+import type { Machine } from "@/types/tests";
 import { machineNames } from "./names";
 import { arrange, cardWidth, type WallSpace } from "./wall-layout";
 
@@ -18,17 +23,16 @@ const MIN_PICTURE = 160;
  * Every machine of a test side by side, as large as the page allows. A closed
  * one stays in its place with the last thing seen of it.
  */
-export function Wall({
+export function Wall<M extends Pick<Machine, "id" | "system">>({
   machines,
-  canChange,
-  onFiles,
-  files,
+  children,
 }: {
-  machines: Machine[];
-  canChange: boolean;
-  onFiles: (machine: Machine, files: File[]) => void;
-  /** What is kept of the test. */
-  files: KeptFile[];
+  machines: M[];
+  /** The card of one machine, with the name and the size it gets. */
+  children: (
+    machine: M,
+    place: { name: string; width?: number; height: number },
+  ) => ReactNode;
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
@@ -64,16 +68,9 @@ export function Wall({
     minPicture: MIN_PICTURE,
   };
   const card = (at: number, height: number, width?: number) => (
-    <MachineCard
-      key={machines[at]!.id}
-      machine={machines[at]!}
-      name={names[at]!}
-      canChange={canChange}
-      onFiles={onFiles}
-      files={files.filter((file) => file.machine === machines[at]!.id)}
-      width={width}
-      height={height}
-    />
+    <Fragment key={machines[at]!.id}>
+      {children(machines[at]!, { name: names[at]!, width, height })}
+    </Fragment>
   );
   const placed =
     space && !isMobile && machines.length ? arrange(shapes, space) : null;

@@ -21,6 +21,7 @@ export const openGate: Gate = {
   client: () => ({ address: "127.0.0.1", https: false, host: undefined }),
   assertOwnPage: () => {},
   identify: () => ({ kind: "nobody" }),
+  identifyGuest: () => ({ kind: "nobody" }),
   watch: () => () => {},
   lookAgain: () => {},
   close: () => {},

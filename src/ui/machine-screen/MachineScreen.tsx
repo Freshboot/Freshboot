@@ -52,6 +52,8 @@ export interface MachineScreenProps {
   name: string;
   /** A second line while it connects, like the host. */
   detail?: string;
+  /** The shared link it is watched with. */
+  share?: string;
   /** Take control at the start when nobody else has it. */
   control?: boolean;
   /** Files that were dropped or pasted. */
@@ -66,13 +68,18 @@ export function MachineScreen({
   machine,
   name,
   detail,
+  share,
   control = true,
   onFiles,
   onClose,
   actions,
 }: MachineScreenProps) {
   const { t } = useTranslation();
-  const { session, state } = useSession({ machine: machine.id, control });
+  const { session, state } = useSession({
+    machine: machine.id,
+    share,
+    control,
+  });
   const isPhone = machine.system.form !== "desktop";
   const rootRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);

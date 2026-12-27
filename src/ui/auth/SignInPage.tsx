@@ -10,7 +10,8 @@ import { ask } from "@/lib/api";
 import { codeOf, errorText } from "@/lib/errors";
 import { SignInResult } from "@/types/accounts";
 
-export function SignInPage() {
+/** `hint` says what somebody signs in for. */
+export function SignInPage({ hint }: { hint?: string }) {
   const { t } = useTranslation();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -41,7 +42,7 @@ export function SignInPage() {
   };
 
   return (
-    <AuthFrame title={t("auth.signInTitle")}>
+    <AuthFrame title={t("auth.signInTitle")} hint={hint}>
       <form className="flex flex-col gap-3" onSubmit={signIn}>
         <FormRow label={t("auth.username")}>
           <Input

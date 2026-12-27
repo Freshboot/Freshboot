@@ -24,6 +24,7 @@ import { copyToClipboard } from "@/lib/clipboard";
 import { formatSize } from "@/lib/format";
 import { navigate } from "@/lib/router";
 import { dateTime } from "@/lib/time";
+import { ShareButton } from "@/share/ShareButton";
 import { attempt } from "@/settings/save";
 import { Build, type BuildFile, type BuildFileState } from "@/types/apps";
 
@@ -263,6 +264,7 @@ export function BuildDetail({
                 {t("nav.newTest")}
               </Button>
             )}
+            {member && build.state === "ready" && <ShareButton build={build} />}
             {canChange && (
               <IconButton
                 label={t("apps.deleteBuild")}

@@ -46,7 +46,8 @@ type NumberKey =
   | "results.keepDays"
   | "results.maxStorageGb"
   | "sessions.idleDays"
-  | "sessions.maxDays";
+  | "sessions.maxDays"
+  | "sharing.maxDays";
 
 function NumberRow({
   name,
@@ -257,6 +258,36 @@ export function ServerSettings() {
           name="sessions.maxDays"
           label={t("settings.server.maxDays")}
           hint={t("settings.server.maxDaysHint")}
+        />
+      </SectionCard>
+      <SectionCard title={t("settings.sharing.title")}>
+        <FormRow
+          label={t("settings.sharing.guests")}
+          hint={t("settings.sharing.guestsHint")}
+        >
+          <Switch
+            checked={settings["sharing.guests"]}
+            onCheckedChange={(on) => void save({ "sharing.guests": on })}
+          />
+        </FormRow>
+        {settings["sharing.guests"] && (
+          <FormRow
+            label={t("settings.sharing.fresh")}
+            hint={t("settings.sharing.freshHint")}
+          >
+            <Switch
+              checked={settings["sharing.freshForAnyone"]}
+              onCheckedChange={(on) =>
+                void save({ "sharing.freshForAnyone": on })
+              }
+            />
+          </FormRow>
+        )}
+        <NumberRow
+          {...row}
+          name="sharing.maxDays"
+          label={t("settings.sharing.maxDays")}
+          hint={t("settings.sharing.maxDaysHint")}
         />
       </SectionCard>
       <WebhookCard path="/webhook" />

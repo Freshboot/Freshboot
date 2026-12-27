@@ -57,10 +57,18 @@ describe("access", () => {
     via: { type: "session", id: "s" },
   });
   const host: Caller = { kind: "host", hostId: "builtin" };
+  const guest: Caller = {
+    kind: "guest",
+    id: "g",
+    share: "sh",
+    name: "G",
+    known: false,
+  };
   const allowed = (access: Parameters<typeof assertAccess>[0]["access"]) =>
     [
       { kind: "nobody" } as const,
       host,
+      guest,
       user("viewer"),
       user("member"),
       user("admin"),
@@ -76,8 +84,9 @@ describe("access", () => {
       .map((caller) => ("role" in caller ? caller.role : caller.kind));
 
   it.each([
-    ["public", ["nobody", "host", "viewer", "member", "admin"]],
+    ["public", ["nobody", "host", "guest", "viewer", "member", "admin"]],
     ["host", ["host"]],
+    ["guest", ["guest"]],
     ["viewer", ["viewer", "member", "admin"]],
     ["member", ["member", "admin"]],
     ["admin", ["admin"]],

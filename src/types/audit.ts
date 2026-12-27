@@ -43,6 +43,9 @@ export const auditActions = [
   "follow.changed",
   "follow.removed",
   "webhook.changed",
+  "share.created",
+  "share.used",
+  "share.revoked",
 ] as const;
 export const AuditAction = z.enum(auditActions);
 export type AuditAction = z.infer<typeof AuditAction>;
@@ -54,7 +57,8 @@ export const AuditEntry = z.object({
   userId: Id.nullable(),
   /** The name at that time. */
   username: z.string().nullable(),
-  via: z.enum(["session", "key", "dev", "command", "signed_out"]),
+  /** "link" is somebody who opened a shared link. */
+  via: z.enum(["session", "key", "dev", "command", "link", "signed_out"]),
   /** An open string, a newer server may have written others. */
   action: z.string(),
   target: z

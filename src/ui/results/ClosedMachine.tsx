@@ -78,7 +78,11 @@ export function ClosedMachine({
       </div>
       <Pane edge="top" className="flex min-h-0 flex-1 flex-col">
         {shown === "video" && (
-          <Recording machine={machine} recordings={recordings} />
+          <Recording
+            machine={machine}
+            recordings={recordings}
+            entries={entries ?? []}
+          />
         )}
         {shown === "screenshots" && (
           <Screenshots

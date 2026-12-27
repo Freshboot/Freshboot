@@ -1,7 +1,7 @@
 import type { Machine } from "@/types/tests";
 
 /** The names of a test's machines. Twice the same system gets a number. */
-export function machineNames(machines: Machine[]): string[] {
+export function machineNames(machines: Pick<Machine, "system">[]): string[] {
   const seen = new Map<string, number>();
   const total = new Map<string, number>();
   const add = (map: Map<string, number>, name: string) => {

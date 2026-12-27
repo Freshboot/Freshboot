@@ -100,6 +100,8 @@ export const TOKENS: readonly TokenDef[] = [
     "Dim text: hints, counts, secondary columns",
   ),
   color("selected", "#2a3d64", "#d4e2ff", "Selected row and item background"),
+  color("qr", "#ffffff", "#ffffff", "Around and between the dots of a QR code"),
+  color("qr-fg", "#000000", "#000000", "Dots of a QR code"),
   color("selected-fg", "#ffffff", "#000000", "Text on a selected row"),
   color(
     "hover",

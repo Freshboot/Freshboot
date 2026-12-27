@@ -216,6 +216,44 @@ async function seed(context, url) {
   };
 }
 
+/** Links to share: each opens in a browser where nobody is signed in. */
+async function seedLinks(context, url) {
+  const api = (method, route, data) => call(context, url, method, route, data);
+  const { items } = await api("GET", "/systems");
+  const [windows, debian, android] = ["windows", "linux", "android"].map(
+    (family) => items.find((system) => system.family === family).id,
+  );
+  await api("PATCH", "/settings", { "sharing.freshForAnyone": true });
+  const web = await api("POST", "/builds", {
+    link: "https://app.example",
+    as: "web",
+  });
+  const open = async (name, systems) =>
+    api("POST", "/tests", {
+      name,
+      systems: systems.map((system) => ({ system })),
+    });
+  const wall = await open("Release check", [windows, debian, android]);
+  const one = await open("One machine", [debian]);
+  const old = await finishedTest(api, "First try", web.id, debian);
+  const link = async (terms) => {
+    const made = await api("POST", "/shares", terms);
+    return new URL(made.link, url).href;
+  };
+  const shows = ["screenshots", "video", "logs", "changes"];
+  const fresh = { kind: "fresh", build: web.id, anyone: true };
+  return {
+    test: `/tests/${one.id}`,
+    app: `/apps/${web.app.id}`,
+    wall: await link({ kind: "live", test: wall.id }),
+    machine: await link({ kind: "live", test: one.id, control: true }),
+    result: await link({ kind: "result", test: old.id, shows }),
+    offer: await link({ ...fresh, systems: [windows, debian] }),
+    password: await link({ kind: "live", test: one.id, password: PASSWORD }),
+    account: await link({ ...fresh, anyone: false, systems: [debian] }),
+  };
+}
+
 /**
  * Starts two servers and gives every screen. A view is { screen, url, ready },
  * with `storageState` when it needs a session and `prepare(page, context)`
@@ -248,6 +286,7 @@ export async function openApp(browser) {
       role: "member",
     });
     const storageState = await account.storageState();
+    const links = await seedLinks(account, fresh.url);
     await account.close();
 
     const signedIn = (screen, route, more) => ({
@@ -257,6 +296,19 @@ export async function openApp(browser) {
       ...more,
     });
     const signedOut = (screen, url) => ({ screen, url, ready: "h1" });
+    const shared = (screen, url) => ({ screen, url, ready: "main h1" });
+    const sharing = (screen, route, more) => ({
+      screen,
+      url: `${fresh.url}${route}`,
+      ready: "main h1",
+      storageState,
+      ...more,
+    });
+    const shareDialog = async (page, route) => {
+      await page.goto(`${fresh.url}${route}`);
+      await page.getByRole("button", { name: "Share", exact: true }).click();
+      await page.getByRole("button", { name: "Copy link" }).waitFor();
+    };
     const test = `/tests/${ids.test}`;
     const screenshots = async (page) => {
       await page.goto(`${own.url}/tests/${ids.first.id}`);
@@ -387,6 +439,45 @@ export async function openApp(browser) {
           await page.getByRole("dialog").waitFor();
         },
       }),
+      shared("shared-wall", links.wall),
+      shared("shared-machine", links.machine),
+      shared("shared-result", links.result),
+      shared("shared-offer", links.offer),
+      signedOut("shared-password", links.password),
+      signedOut("shared-account", links.account),
+      signedOut("shared-ended", `${fresh.url}/s#nothing`),
+      sharing("share-test", "", {
+        prepare: (page) => shareDialog(page, links.test),
+      }),
+      sharing("share-build", "", {
+        async prepare(page) {
+          await page.goto(`${fresh.url}${links.app}`);
+          const row = page.getByRole("button", { name: /^Build 1/ });
+          if (page.viewportSize().width < 768) await row.first().click();
+          await page
+            .getByRole("button", { name: "Share", exact: true })
+            .click();
+          await page.getByText("Advanced", { exact: true }).click();
+        },
+      }),
+      sharing("share-link", "", {
+        async prepare(page) {
+          await shareDialog(page, links.test);
+          await page.getByRole("button", { name: "Copy link" }).click();
+          await page.getByRole("img", { name: /QR code/ }).waitFor();
+        },
+      }),
+      sharing("share-end", "", {
+        async prepare(page) {
+          await shareDialog(page, links.test);
+          await page
+            .getByRole("button", { name: /^End link/ })
+            .first()
+            .click();
+          await page.getByRole("alertdialog").waitFor();
+        },
+      }),
+      sharing("settings-links", "/settings/links"),
       signedIn("systems", "/systems"),
       signedIn("new-test", "/tests/new"),
       signedIn("new-test-build", "", {

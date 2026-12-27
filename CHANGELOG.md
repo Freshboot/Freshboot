@@ -81,3 +81,9 @@
 - Mark a test or machine as works or problem, add notes, and compare two tests of the same app
 - Download everything of a test as one zip with a report that opens without a server
 - Results are removed after 30 days or when they need too much room, pinned ones stay
+- Share a running machine or a whole test with a link, to watch or to control, also with people who have no account
+- Share a result with only the parts you pick. Logs are off unless you add them
+- Share a build, so whoever opens the link gets new clean machines with it, with limits you set
+- Links end on their own, can have a password and a QR code, and can be ended at once for everyone who has them open
+- See who is watching a machine, ask for control, give it and take it back
+- Admins choose if people without an account can open links and how long links can last

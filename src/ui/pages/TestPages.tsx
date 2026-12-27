@@ -7,6 +7,7 @@ import { BeakerIcon } from "@/components/icons";
 import { Pane } from "@/components/pane";
 import { live } from "@/data/live";
 import { useLoad } from "@/data/use-load";
+import { MachineCard } from "@/machines/MachineCard";
 import { MachineView } from "@/machines/MachineView";
 import { useSendFiles } from "@/machines/SendFiles";
 import { TestTools } from "@/machines/TestTools";
@@ -69,12 +70,19 @@ function TestWall({ test }: { test: Test }) {
       />
       <Pane edge="top" className="flex min-h-0 flex-1 flex-col">
         {view === "machines" ? (
-          <Wall
-            machines={test.machines}
-            canChange={canChange}
-            onFiles={files.send}
-            files={kept.files ?? []}
-          />
+          <Wall machines={test.machines}>
+            {(machine, place) => (
+              <MachineCard
+                {...place}
+                machine={machine}
+                canChange={canChange}
+                onFiles={files.send}
+                files={(kept.files ?? []).filter(
+                  (file) => file.machine === machine.id,
+                )}
+              />
+            )}
+          </Wall>
         ) : (
           <Screenshots
             test={test}

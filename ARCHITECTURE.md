@@ -458,6 +458,25 @@ A provider knows one kind of server: it reads a link, lists releases, lists the 
 
 `tests/follow` has recorded answers of each server. `FRESHBOOT_LIVE=1 npx vitest run src/backend/tests/follow/live.test.ts` asks the real ones.
 
+## Sharing
+
+`src/backend/share` and `src/ui/share`. A link lets somebody see or do one thing, also without an account when the settings allow that.
+
+| Kind   | Gives                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------------- |
+| Live   | One machine or all of a test, to watch or to control. After that the result, when that was picked |
+| Result | What is kept of a machine or test, only the parts that were picked                                |
+| Fresh  | New machines with one build. Network, time and limits are fixed by who made the link              |
+
+- What a link gives is worked out on every use from what its maker may do right now, its end and the settings. Nothing is copied into the link, so it never gives more than the maker has and ends when they lose the right. `rightsOf` says it for screens, `assertShows` for files.
+- A link is `/s#<token>`. The page trades the token at `POST /api/v1/share-sessions` for a cookie that counts for this link only, and goes on to `/s/<id>`. The token is never in a log, a referrer or the address bar for long. The database has only hashes of tokens and passwords.
+- `Gate` reads that cookie only for routes and sockets with the access `guest`. Everywhere else a guest is nobody. Those routes are all under `/api/v1/shared/:share`.
+- Every link that ended, was revoked or never was gives the same answer. Wrong passwords make the next try wait longer, for each link and network.
+- Revoking deletes the link and its guests. `ended` then closes the open screens with 1008 and ends the event streams, and machines that a fresh link opened are closed.
+- Machines of a fresh link belong to the maker and count for their limit. They are private and not recorded.
+- A screenshot with an edited copy is left out of a link, because the copy may hide something in it.
+- `GET /api/v1/shared/:share/events` sends the whole view again whenever it changes. A guest gets nothing from the event stream of the app.
+
 ## Streams
 
 Big data does not go over the control socket. The server sends `stream.open` with a random token. The host dials `/host/v1/stream/<token>` with its host token within 15 seconds. The stream token works once and only for that host.
@@ -483,12 +502,13 @@ Only binary messages. The first byte is the type, numbers are big endian, and th
 | `0x04` | machine | cursor       | kind u8: 0 hidden, 1 shape (width, height, hot x, hot y u16, PNG), 2 moved (x, y u16)                                                                             |
 | `0x05` | machine | clipboard    | text                                                                                                                                                              |
 | `0x06` | machine | size         | width, height, picture width, picture height, scale percent, rotation, all u16                                                                                    |
-| `0x07` | machine | control      | JSON: `mode`, `access`, `pong`, `ended`                                                                                                                           |
+| `0x07` | machine | control      | JSON: `mode`, `access`, `people`, `pong`, `ended`                                                                                                                 |
 | `0x10` | viewer  | input        | kind u8: 1 key, 2 pointer, 3 wheel, 4 touch, 5 text, 6 button, 7 let go of everything                                                                             |
 | `0x11` | viewer  | clipboard    | text                                                                                                                                                              |
 | `0x12` | viewer  | size         | width, height, scale percent, all u16                                                                                                                             |
 | `0x20` | viewer  | viewer       | JSON: `start`, `pause`, `seen`, `key_frame`, `ping`                                                                                                               |
 | `0x21` | viewer  | want control | u8: 1 take it, 0 give it back                                                                                                                                     |
+| `0x22` | viewer  | answer       | u8: 1 give control, 0 say no, then the number of the person u32                                                                                                   |
 
 - Times are microseconds on one clock for picture and sound.
 - A viewer first sends `start` with the modes it can show, the most pictures a second and, for the wall, a width. It gets the mode, the size and a whole picture.
@@ -498,14 +518,15 @@ Only binary messages. The first byte is the type, numbers are big endian, and th
 - A pointer that moved goes to everyone. Whoever is in control can ignore it and use the pointer of the browser with the last shape. A hidden pointer can also mean that the machine draws its own.
 - The size message has the real size of the machine and the size of the pictures. Pointer positions are always in the size of the machine.
 - Key codes are the Linux evdev codes in `src/types/keys.ts`.
-- `access` is added by the server. It says if this viewer is in control, who else is, and with `mayControl` if this viewer may take over.
-- `0x21` is for the server and never reaches a host.
+- `access` is added by the server. It says if this viewer is in control, who else is, and with `mayControl` if this viewer may take over. With `mustAsk` they can only ask while somebody else has control.
+- `people` is from the server too: everyone who looks at the machine, who is in control and who asks for it.
+- `0x21` and `0x22` are for the server and never reach a host.
 
 The browser connects to `/ws/v1/machines/:id/screen`. The server asks the host for a stream and passes messages both ways without reading them (`src/backend/machines/screens.ts`). When one side is slow, the server stops reading from the other one, so nothing piles up.
 
-One viewer at a time is in control, and nobody is until they ask with `0x21`. Everyone who may change the machine can take over at any time. The host then gets a "let go of everything" on the stream of the one before, so no key stays down. While someone is in control, input over the API is only taken from that person. The socket closes with 1008 when the viewer may not see the machine any more.
+One viewer at a time is in control, and nobody is until they ask with `0x21`. Everyone who may change the machine can take over at any time. A guest with a shared link only asks, and whoever is in control says yes or no. When nobody has control any more, the first one who asked gets it. The host then gets a "let go of everything" on the stream of the one before, so no key stays down. While someone is in control, input over the API is only taken from that person. The socket closes with 1008 when the viewer may not see the machine any more.
 
-The server sits between browser and host and drops every message from a browser that `mayPass` does not allow: `0x20` is for every viewer, `0x10` to `0x12` only for the person in control. Everything else is dropped. A host never has to know who is watching.
+The server sits between browser and host and drops every message from a browser that `mayPass` does not allow: `0x20` is for every viewer, `0x10` to `0x12` only for the person in control. Everything else is dropped. What was copied in the machine (`0x05`) reaches a guest only while they are in control, and the clipboard of the machine is emptied before a guest gets control, so they never see what somebody else put there. A host never has to know who is watching.
 
 Everything from a machine is hostile. Readers check every length, and a broken message ends the stream of that viewer only.
 
@@ -605,7 +626,7 @@ Everything is under `/api/v1`. The UI has no other way in, so whatever the UI ca
 
 `authz.json` has one line for every route and socket. The server reads its rules from there and does not start when a route is missing. A test compares the file with the real routes in both directions.
 
-`access` is `public`, `host`, or the lowest role that may call it: `viewer`, `member`, `admin`. With `session` an API key is not enough. What depends on the thing itself, like only seeing your own tests, is checked in the handler and named in `note`. Another test calls every route as nobody, as a host, and with a session and an API key of each role.
+`access` is `public`, `host`, or the lowest role that may call it: `viewer`, `member`, `admin`. With `session` an API key is not enough. `guest` is somebody with a shared link, see [Sharing](#sharing). What depends on the thing itself, like only seeing your own tests, is checked in the handler and named in `note`. Another test calls every route as nobody, as a host, as a guest, and with a session and an API key of each role.
 
 `can` in `src/backend/auth/permissions.ts` is the one function that decides. Routes and sockets ask it about a role. For a thing with an owner, routes, sockets and events ask it for `see`, `share` or `change`:
 
@@ -646,6 +667,7 @@ Everything is under `/api/v1`. The UI has no other way in, so whatever the UI ca
 - A request that changes something and every socket must come from our own page. `Sec-Fetch-Site` and `Origin` say so, compared with `Host` or the public address in the settings. Programs send neither.
 - `X-Forwarded-For`, `-Proto` and `-Host` only count from the addresses in `FRESHBOOT_TRUST_PROXY`. With HTTPS the cookie is `Secure` and has the `__Host-` prefix.
 - The content security policy in `http/headers.ts` allows only our own files. There is no code or style in the page itself. Libraries that add style tags are drawn as constructed style sheets by `src/ui/lib/strict-csp.ts`, which `main.tsx` imports first.
+- Every answer has `Referrer-Policy: no-referrer`, and search engines are told to stay away.
 - There is a loose limit on all requests, and a strict one on sign in.
 
 ### Audit log
@@ -671,6 +693,7 @@ Every change by a person is an entry: `audit.write(context, …)` with an action
 - `new-test/`: the page that opens tests. `recognize.ts` says what a typed text looks like while somebody types, the server has the last word. A click on Open waits for the file when it is still on its way.
 - `machines/`: the wall and the view of one machine. `wall-layout.ts` finds the largest picture height where all cards fit, `details.ts` remembers which tab of the side list is open, `use-timeline.ts` loads what happened and keeps it current. Closed machines get a small card below the others. Only machines on the page have a screen connection.
 - `lib/machines.ts`: the words and color of each machine state, the same ones everywhere.
+- `share/`: the share dialog and the page for people with a link. That page runs before anybody is signed in and uses the same wall and screen parts, with `share` as an option.
 - `auth/`, `settings/` and `pages/`: the other screens.
 
 A button someone may not use is not shown (`useCan`), and the server checks again. Look settings are kept in the browser. `scripts/lib/app.mjs` lists every screen for the accessibility and border checks, so a new screen goes in there.

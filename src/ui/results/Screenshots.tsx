@@ -7,10 +7,11 @@ import { DeviceCameraIcon, DownloadIcon, PencilIcon } from "@/components/icons";
 import { SubPage } from "@/components/sub-page";
 import { formatTime } from "@/lib/format";
 import { machineNames } from "@/machines/names";
-import { artifactUrl, download } from "@/machines/use-machine-actions";
+import { download } from "@/machines/use-machine-actions";
 import { Waiting } from "@/pages/Waiting";
-import type { KeptFile, Machine, Test } from "@/types/tests";
-import { momentName } from "./files";
+import type { Machine, Test } from "@/types/tests";
+import { useFileUrl } from "./file-url";
+import { momentName, type ShownFile } from "./files";
 import { PictureEditor } from "./PictureEditor";
 import { rowsOf } from "./rows";
 
@@ -22,13 +23,14 @@ function Viewer({
   onEdit,
   onClose,
 }: {
-  file: KeptFile;
+  file: ShownFile;
   name: string;
   canEdit: boolean;
   onEdit: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const url = useFileUrl()(file.id);
   const said = [momentName(t, file), formatTime(file.at)];
   if (file.by) said.push(t("activity.by", { name: file.by.name }));
   return (
@@ -45,7 +47,7 @@ function Viewer({
           )}
           <IconButton
             label={t("common.download")}
-            onClick={() => download(artifactUrl(file.id))}
+            onClick={() => download(url)}
           >
             <DownloadIcon />
           </IconButton>
@@ -53,13 +55,15 @@ function Viewer({
       }
     >
       <img
-        src={artifactUrl(file.id)}
+        src={url}
         alt={t("shots.of", { name, moment: momentName(t, file) })}
         className="min-h-0 w-full flex-1 object-contain p-3"
       />
     </SubPage>
   );
 }
+
+type Shown = Pick<Machine, "id" | "system">;
 
 /**
  * Screenshots in time order, the same moment of different machines side by
@@ -72,17 +76,18 @@ export function Screenshots({
   canChange,
   downloadAll,
 }: {
-  test: Test;
+  test: Pick<Test, "id"> & { machines: Shown[] };
   /** Which machines to show, in this order. */
-  machines: Machine[];
-  files: KeptFile[] | null;
+  machines: Shown[];
+  files: ShownFile[] | null;
   canChange: boolean;
   /** Shows the button that downloads every screenshot of the test. */
   downloadAll?: boolean;
 }) {
   const { t } = useTranslation();
-  const [shown, setShown] = useState<KeptFile | null>(null);
-  const [editing, setEditing] = useState<KeptFile | null>(null);
+  const fileUrl = useFileUrl();
+  const [shown, setShown] = useState<ShownFile | null>(null);
+  const [editing, setEditing] = useState<ShownFile | null>(null);
   if (!files) return <Waiting error={null} />;
   const names = machineNames(test.machines);
   const nameOf = (id: string) =>
@@ -163,7 +168,7 @@ export function Screenshots({
                       onClick={() => setShown(file)}
                     >
                       <img
-                        src={artifactUrl(file.id)}
+                        src={fileUrl(file.id)}
                         alt={t("shots.of", {
                           name: nameOf(machine.id),
                           moment: momentName(t, file),

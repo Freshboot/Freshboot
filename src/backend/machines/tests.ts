@@ -546,7 +546,7 @@ export class Tests {
   }
 
   /** Closes every machine that is still open. */
-  close(row: TestRow, byId: string): void {
+  close(row: TestRow, byId: string | null): void {
     const { records, machines } = this.parts;
     for (const machine of records.ofTest(row.id)) machines.close(machine, byId);
   }

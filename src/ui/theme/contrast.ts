@@ -46,6 +46,7 @@ export const TEXT_PAIRS: readonly (readonly [string, string])[] = [
   ["error", "frame"],
   ["error", "hover"],
   ["selected-fg", "selected"],
+  ["qr-fg", "qr"],
   ["primary-fg", "primary"],
   ["content", "error"],
 ];

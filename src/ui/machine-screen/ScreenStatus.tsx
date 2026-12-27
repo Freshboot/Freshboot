@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/button";
 import { ConnectionScreen } from "@/components/connection/ConnectionScreen";
-import { AlertIcon, EyeIcon } from "@/components/icons";
+import { AlertIcon, ClockIcon, EyeIcon, PersonIcon } from "@/components/icons";
 import { ActionRow } from "@/components/pane";
 import { MOST_ATTEMPTS, type ScreenSession, type ScreenState } from "./session";
 
@@ -117,7 +117,7 @@ export function ScreenNote({
   onControl: () => void;
 }) {
   const { t } = useTranslation();
-  const { phase, control, mayControl, by, taken } = state;
+  const { phase, control, mayControl, mustAsk, by, taken, people } = state;
   if (phase === "silent") {
     return (
       <Note>
@@ -126,7 +126,45 @@ export function ScreenNote({
       </Note>
     );
   }
-  if (phase !== "live" || control) return null;
+  if (phase !== "live") return null;
+  const asker = people.find(({ asks, you }) => asks && !you);
+  if (asker && (control || (mayControl && !mustAsk))) {
+    return (
+      <Note>
+        <PersonIcon />
+        <span role="status" className="min-w-0 truncate">
+          {t("screen.asks", { name: asker.name })}
+        </span>
+        <Button onClick={() => session.answer(asker.id, true)}>
+          {t("screen.give")}
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            session.answer(asker.id, false);
+            onControl();
+          }}
+        >
+          {t("screen.refuse")}
+        </Button>
+      </Note>
+    );
+  }
+  if (control) return null;
+  const asked = people.some(({ asks, you }) => asks && you);
+  if (asked && by !== null) {
+    return (
+      <Note>
+        <ClockIcon />
+        <span role="status" className="min-w-0 truncate">
+          {t("screen.asked", { name: by })}
+        </span>
+        <Button onClick={() => session.giveControl()}>
+          {t("common.cancel")}
+        </Button>
+      </Note>
+    );
+  }
   return (
     <Note>
       <EyeIcon />
@@ -144,7 +182,11 @@ export function ScreenNote({
             onControl();
           }}
         >
-          {by === null ? t("screen.takeControl") : t("screen.takeOver")}
+          {by === null
+            ? t("screen.takeControl")
+            : mustAsk
+              ? t("screen.ask")
+              : t("screen.takeOver")}
         </Button>
       )}
     </Note>

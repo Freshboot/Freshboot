@@ -3,11 +3,16 @@ import { Button } from "@/components/button";
 import { StatusDot } from "@/components/status";
 import { useNow } from "@/hooks/use-now";
 import { formatDuration, formatTime } from "@/lib/format";
-import { isBusy, machineText, machineTone } from "@/lib/machines";
+import {
+  isBusy,
+  machineText,
+  machineTone,
+  type MachineLook,
+} from "@/lib/machines";
 import type { Machine } from "@/types/tests";
 
 /** How long it takes already, how long opening took, or since when it is so. */
-function StateTime({ machine }: { machine: Machine }) {
+function StateTime({ machine }: { machine: MachineLook }) {
   const { t } = useTranslation();
   const { state } = machine;
   const busy = isBusy(machine);
@@ -22,7 +27,7 @@ function StateTime({ machine }: { machine: Machine }) {
 }
 
 /** The state of a machine in words, with its real time. */
-export function MachineStateLine({ machine }: { machine: Machine }) {
+export function MachineStateLine({ machine }: { machine: MachineLook }) {
   const { t } = useTranslation();
   return (
     <span className="flex min-w-0 items-center gap-2" data-slot="machine-state">
@@ -43,7 +48,7 @@ export function ClosingSoon({
   onExtend,
   busy,
 }: {
-  machine: Machine;
+  machine: Pick<Machine, "closingSoon">;
   /** Missing for people who only watch. */
   onExtend?: () => void;
   busy: boolean;

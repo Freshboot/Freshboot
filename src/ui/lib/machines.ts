@@ -2,6 +2,12 @@ import type { TFunction } from "i18next";
 import type { StatusTone } from "@/components/status";
 import type { Machine, Test } from "@/types/tests";
 
+/** What says how a machine is doing. */
+export type MachineLook = Pick<
+  Machine,
+  "state" | "lost" | "progress" | "failure" | "closeAsked"
+>;
+
 const TONES: Record<Machine["state"]["state"], StatusTone> = {
   queued: "idle",
   starting: "info",
@@ -18,7 +24,7 @@ const TONES: Record<Machine["state"]["state"], StatusTone> = {
 };
 
 /** A lost host means nobody knows what the machine does right now. */
-export const machineTone = ({ state, lost }: Machine): StatusTone =>
+export const machineTone = ({ state, lost }: MachineLook): StatusTone =>
   lost ? "warn" : TONES[state.state];
 
 export const testTones: Record<Test["state"], StatusTone> = {
@@ -29,7 +35,10 @@ export const testTones: Record<Test["state"], StatusTone> = {
   finished: "idle",
 };
 
-export const machineText = (t: TFunction, { state, lost }: Machine): string => {
+export const machineText = (
+  t: TFunction,
+  { state, lost }: MachineLook,
+): string => {
   if (lost) return t("machine.hostLost");
   if (state.state === "failed") return t(`machine.failed.${state.step}`);
   if (state.state === "queued") {
@@ -52,7 +61,7 @@ const QUEUE_REASONS = [
 /** Why it is in this state, when there is more to say than the state. */
 export function machineReason(
   t: TFunction,
-  { state, lost, progress, failure }: Machine,
+  { state, lost, progress, failure }: MachineLook,
 ): string | null {
   if (lost) return t("machine.hostLostHint");
   switch (state.state) {
@@ -87,20 +96,21 @@ const BUSY: Machine["state"]["state"][] = [
 ];
 
 /** Something goes on, so how long it already takes is worth showing. */
-export const isBusy = ({ state, lost }: Machine) =>
+export const isBusy = ({ state, lost }: MachineLook) =>
   !lost && BUSY.includes(state.state);
 
 /** It is there to be looked at. */
-export const hasScreen = ({ state }: Machine) =>
+export const hasScreen = ({ state }: MachineLook) =>
   state.state !== "queued" &&
   state.state !== "closed" &&
   !(state.state === "failed" && !state.usable);
 
 /** It runs and does what it is told. */
-export const isUsable = (machine: Machine) =>
+export const isUsable = (machine: MachineLook) =>
   hasScreen(machine) &&
   !machine.lost &&
   !machine.closeAsked &&
   !["starting", "closing"].includes(machine.state.state);
 
-export const isOpen = (machine: Machine) => machine.state.state !== "closed";
+export const isOpen = (machine: MachineLook) =>
+  machine.state.state !== "closed";
