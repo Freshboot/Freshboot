@@ -10,6 +10,20 @@ vi.mock("react-i18next", () => ({
 
 afterEach(cleanup);
 
+it("sends a form only when it is the button for that", () => {
+  const onSubmit = vi.fn((event) => event.preventDefault());
+  render(
+    <form onSubmit={onSubmit}>
+      <Button>Cancel</Button>
+      <Button type="submit">Save</Button>
+    </form>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(onSubmit).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(onSubmit).toHaveBeenCalledOnce();
+});
+
 describe("AddButton", () => {
   it("shows the plus and its label, defaulting to Add", () => {
     const onClick = vi.fn();

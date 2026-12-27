@@ -33,6 +33,8 @@ function Button({
   const spinning = useDelayedBusy(busy);
   return (
     <Comp
+      // The browser's own default sends the form around it.
+      type={asChild ? undefined : "button"}
       data-slot="button"
       data-variant={variant}
       data-size={size}
