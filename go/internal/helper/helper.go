@@ -56,6 +56,9 @@ type Client interface {
 	Watch(ctx context.Context, process int, each func(Ended)) error
 	Clipboard(ctx context.Context) (string, error)
 	SetClipboard(ctx context.Context, text string) error
+	// Type types text into the window that has the focus, also characters no
+	// keyboard has. The error is ErrCantTell when the system gives no way to.
+	Type(ctx context.Context, text string) error
 	// SetScreenSize is for systems that don't follow the display by themselves.
 	SetScreenSize(ctx context.Context, size protocol.Display) error
 	// Logs sends every entry since a time to each, until it returns false.

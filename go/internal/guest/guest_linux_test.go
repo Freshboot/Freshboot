@@ -101,6 +101,11 @@ func windowProgram(t *testing.T) (string, []string) {
 	return path, []string{"-T", "A test window", "-e", "sleep 60"}
 }
 
+// typingProgram writes what is typed into a file, line by line.
+func typingProgram(file string) (string, []string) {
+	return "/usr/bin/xterm", []string{"-u8", "-T", "Typing", "-e", "cat > '" + file + "'"}
+}
+
 // installedPort is a terminal instead of the serial port. A service can open it
 // by its path, and again after a restart.
 func installedPort(t *testing.T) (string, net.Conn) {

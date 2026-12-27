@@ -69,7 +69,7 @@ func TestInstalled(t *testing.T) {
 	t.Run("accounts", func(t *testing.T) { m.testAccounts(t, facts) })
 	t.Run("window", func(t *testing.T) {
 		path, arguments := programWithWindow(t)
-		window := openAndSee(t, m, path, arguments...)
+		window := openAndSee(t, m, "", path, arguments...)
 		_, _, _ = m.run(t, onSystem("kill ", "taskkill /F /PID ")+strconv.Itoa(window.Process))
 	})
 	t.Run("clipboard", func(t *testing.T) {

@@ -152,7 +152,8 @@ func (q *QEMU) touch(event protocol.TouchInput) error {
 	return q.point(pointer)
 }
 
-// text types on a US keyboard. There are no keys for other characters.
+// text types on a US keyboard. There are no keys for other characters, and then
+// nothing is typed.
 func (q *QEMU) text(text string) error {
 	const shift = 42
 	press := func(code uint16, down bool) error {
@@ -160,10 +161,12 @@ func (q *QEMU) text(text string) error {
 		return q.key(code, down)
 	}
 	for _, char := range text {
-		key, known := usKeys[char]
-		if !known {
+		if _, known := usKeys[char]; !known {
 			return protocol.Errorf(protocol.CodeNotSupported, "There is no key for %q", char)
 		}
+	}
+	for _, char := range text {
+		key := usKeys[char]
 		if key.shift {
 			if err := press(shift, true); err != nil {
 				return err

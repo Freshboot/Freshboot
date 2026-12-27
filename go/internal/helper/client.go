@@ -600,6 +600,15 @@ func (l *Link) SetClipboard(ctx context.Context, text string) error {
 	return err
 }
 
+// Type is described at Client.
+func (l *Link) Type(ctx context.Context, text string) error {
+	if len(text) > MaxTyped {
+		return protocol.Errorf(protocol.CodeTooLarge, "This is too much text to type")
+	}
+	_, err := ask[protocol.None](ctx, l, MethodType, TextParams{Text: text})
+	return err
+}
+
 // SetScreenSize is described at Client.
 func (l *Link) SetScreenSize(ctx context.Context, size protocol.Display) error {
 	_, err := ask[protocol.None](ctx, l, MethodScreenSize, size)

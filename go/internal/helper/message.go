@@ -32,6 +32,8 @@ const (
 	MaxData = 64 << 10
 	// MaxClipboard is how much text goes through the clipboard, in bytes.
 	MaxClipboard = 1 << 20
+	// MaxTyped is how much text is typed at once, in bytes.
+	MaxTyped = 16 << 10
 	// MaxUpdate is the largest helper program.
 	MaxUpdate = 64 << 20
 	// MaxLogText is how much of one log entry is kept, in bytes.
@@ -117,6 +119,7 @@ const (
 	MethodWatch        = "watch"
 	MethodClipboard    = "clipboard"
 	MethodSetClipboard = "set_clipboard"
+	MethodType         = "type"
 	MethodScreenSize   = "screen_size"
 	MethodLogs         = "logs"
 	MethodUpdate       = "update"

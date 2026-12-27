@@ -2,13 +2,17 @@ package guest
 
 import (
 	"crypto/rand"
+	"encoding/base64"
+	"encoding/binary"
 	"io"
 	"net"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf16"
 
 	"github.com/Microsoft/go-winio"
 )
@@ -80,6 +84,33 @@ func writeLog(t *testing.T, text string) {
 	if err != nil {
 		t.Fatalf("%v: %s", err, output)
 	}
+}
+
+// typingProgram writes what is typed into a file, line by line.
+func typingProgram(file string) (string, []string) {
+	const script = `Add-Type -AssemblyName System.Windows.Forms
+$form = New-Object System.Windows.Forms.Form -Property @{ Text = 'Typing'; TopMost = $true }
+$box = New-Object System.Windows.Forms.TextBox -Property @{ Multiline = $true; AcceptsTab = $true; Dock = 'Fill' }
+$box.Add_TextChanged({
+	$text = $box.Text.Replace([string][char]13, '')
+	$end = $text.LastIndexOf([char]10) + 1
+	if ($end) { [IO.File]::WriteAllText('FILE', $text.Substring(0, $end)) }
+})
+$form.Controls.Add($box)
+$form.Add_Shown({ $form.Activate(); [void]$box.Focus() })
+[void]$form.ShowDialog()`
+	return `C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe`, []string{
+		"-NoProfile", "-STA", "-WindowStyle", "Hidden", "-EncodedCommand", encoded(strings.ReplaceAll(script, "FILE", file)),
+	}
+}
+
+// encoded is how PowerShell takes a script without any quoting.
+func encoded(script string) string {
+	var raw []byte
+	for _, unit := range utf16.Encode([]rune(script)) {
+		raw = binary.LittleEndian.AppendUint16(raw, unit)
+	}
+	return base64.StdEncoding.EncodeToString(raw)
 }
 
 func windowProgram(*testing.T) (string, []string) { return `C:\Windows\System32\notepad.exe`, nil }

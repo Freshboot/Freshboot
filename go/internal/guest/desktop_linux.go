@@ -31,6 +31,7 @@ type desktop interface {
 	windows() ([]helper.Window, error)
 	clipboard() (string, error)
 	setClipboard(text string) error
+	typeText(text string) error
 	setScreenSize(size protocol.Display) error
 }
 
@@ -71,6 +72,7 @@ func listWindows() ([]helper.Window, error) {
 
 func clipboard() (string, error)                { return currentDesktop().clipboard() }
 func setClipboard(text string) error            { return currentDesktop().setClipboard(text) }
+func typeText(text string) error                { return currentDesktop().typeText(text) }
 func setScreenSize(size protocol.Display) error { return currentDesktop().setScreenSize(size) }
 
 // noDesktop is every Wayland desktop we have no way to ask. X11 programs could
@@ -80,6 +82,7 @@ type noDesktop struct{}
 func (noDesktop) windows() ([]helper.Window, error)    { return nil, helper.ErrCantTell }
 func (noDesktop) clipboard() (string, error)           { return "", helper.ErrCantTell }
 func (noDesktop) setClipboard(string) error            { return helper.ErrCantTell }
+func (noDesktop) typeText(string) error                { return helper.ErrCantTell }
 func (noDesktop) setScreenSize(protocol.Display) error { return errFollowsDisplay }
 
 var errFollowsDisplay = protocol.Errorf(protocol.CodeNotSupported,
@@ -137,6 +140,17 @@ func (gnome) clipboard() (text string, err error) {
 
 func (gnome) setClipboard(text string) error {
 	return callBus("org.gnome.Shell", busPath, busName+".SetClipboard", nil, text)
+}
+
+func (gnome) typeText(text string) error {
+	typed := false
+	if err := callBus("org.gnome.Shell", busPath, busName+".Type", []any{&typed}, text); err != nil {
+		return err
+	}
+	if !typed {
+		return helper.ErrCantTell
+	}
+	return nil
 }
 
 // kde lets KWin run a short script that sends the list back to us.

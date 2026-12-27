@@ -413,27 +413,32 @@ func TestTerminal(t *testing.T) {
 		shown.Reset()
 	}
 	resize <- helper.TerminalSize{Cols: 123, Rows: 45}
-	// A shell drops what was typed before it is ready.
-	answered, asking := make(chan struct{}), make(chan struct{})
-	go func() {
-		defer close(asking)
-		for {
-			_, _ = io.WriteString(typing, onSystem("stty size\r", "mode con\r"))
-			select {
-			case <-answered:
-				return
-			case <-time.After(time.Second):
+	// A shell can drop what is typed before it is ready, or while a program ends.
+	typeUntil := func(line string, done func()) {
+		stop, stopped := make(chan struct{}), make(chan struct{})
+		go func() {
+			defer close(stopped)
+			for {
+				_, _ = io.WriteString(typing, line)
+				select {
+				case <-stop:
+					return
+				case <-time.After(time.Second):
+				}
 			}
-		}
-	}()
-	waitFor("123")
-	close(answered)
-	<-asking
-	_, _ = io.WriteString(typing, onSystem("exit 7\r", "exit 7\r"))
-	go func() { _, _ = io.Copy(io.Discard, reader) }()
-	if code := <-ended; code != 7 {
-		t.Errorf("ended with %d", code)
+		}()
+		done()
+		close(stop)
+		<-stopped
 	}
+	typeUntil(onSystem("stty size\r", "mode con\r"), func() { waitFor("123") })
+	go func() { _, _ = io.Copy(io.Discard, reader) }()
+	typeUntil("exit 7\r", func() {
+		if code := <-ended; code != 7 {
+			t.Errorf("ended with %d", code)
+		}
+		_ = typed.Close() // Nobody reads it any more.
+	})
 }
 
 // The saved machine can stop anywhere, also in the middle of a file.
@@ -618,18 +623,69 @@ func TestClipboard(t *testing.T) {
 	}
 }
 
-// openAndSee opens a program and waits for a window that was not there before.
-func openAndSee(t *testing.T, m *machine, path string, arguments ...string) helper.Window {
+func TestType(t *testing.T) {
+	needsDesktop(t)
+	m := connected(t)
+	file := filepath.Join(t.TempDir(), "typed.txt")
+	path, arguments := typingProgram(file)
+	window := openAndSee(t, m, "Typing", path, arguments...)
+	defer killProcess(window.Process)
+	eventually := func(want string) {
+		t.Helper()
+		var got []byte
+		for range 200 {
+			got, _ = os.ReadFile(file)
+			if string(got) == want {
+				return
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
+		t.Fatalf("typed %q, want %q", got, want)
+	}
+	// The window may need a moment until it gets the keys.
+	for range 40 {
+		if err := m.Type(t.Context(), "x\n"); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(100 * time.Millisecond)
+		if got, _ := os.ReadFile(file); len(got) > 0 {
+			break
+		}
+	}
+	time.Sleep(300 * time.Millisecond)
+	got, _ := os.ReadFile(file)
+	want := string(got)
+	for _, text := range []string{"Grüße, ça va?\n", "日本語 Ελλάδα žluťoučký kůň\n", "😀👍🏽 ok ✓\n", "é", "é", "é\n"} {
+		if err := m.Type(t.Context(), text); err != nil {
+			t.Fatal(err)
+		}
+		want += text
+	}
+	eventually(want)
+	if err := m.Type(t.Context(), strings.Repeat("a", helper.MaxTyped+1)); problem(err) != protocol.CodeTooLarge {
+		t.Errorf("too much text: %v", err)
+	}
+}
+
+// openAndSee opens a program and waits for a window that was not there before,
+// with this title if there is one.
+func openAndSee(t *testing.T, m *machine, title, path string, arguments ...string) helper.Window {
 	t.Helper()
-	before := map[string]bool{}
+	// X11 gives the number of a closed window to the next one.
+	type known struct {
+		id      string
+		process int
+	}
+	before := map[known]bool{}
 	first := true
-	process := 0
+	opened := make(chan int, 1)
 	var found helper.Window
 	err := m.WatchWindows(within(t, 60*time.Second), func(windows []helper.Window) bool {
 		for _, window := range windows {
 			if first {
-				before[window.ID] = true
-			} else if !before[window.ID] && window.Visible && window.Title != "" {
+				before[known{window.ID, window.Process}] = true
+			} else if !before[known{window.ID, window.Process}] && window.Visible && window.Title != "" && (title == "" || window.Title == title) &&
+				window.Width >= 50 && window.Height >= 20 { // It can be tiny until the program sets its size.
 				found = window
 				return false
 			}
@@ -637,11 +693,11 @@ func openAndSee(t *testing.T, m *machine, path string, arguments ...string) help
 		if first {
 			first = false
 			go func() {
-				var err error
-				process, err = m.Open(t.Context(), protocol.LaunchTarget{Kind: protocol.LaunchPath, Path: path}, arguments)
+				process, err := m.Open(t.Context(), protocol.LaunchTarget{Kind: protocol.LaunchPath, Path: path}, arguments)
 				if err != nil {
 					t.Error(err)
 				}
+				opened <- process
 			}()
 		}
 		return true
@@ -649,8 +705,8 @@ func openAndSee(t *testing.T, m *machine, path string, arguments ...string) help
 	if err != nil {
 		t.Fatalf("no window: %v", err)
 	}
-	t.Logf("opened process %d and saw %+v", process, found)
-	if found.Process == 0 || found.Program == "" || found.Width < 50 || found.Height < 20 {
+	t.Logf("opened process %d and saw %+v", <-opened, found)
+	if found.Process == 0 || found.Program == "" {
 		t.Errorf("the window is not described: %+v", found)
 	}
 	return found
@@ -669,7 +725,7 @@ func TestWindowIsSeen(t *testing.T) {
 	needsDesktop(t)
 	m := connected(t)
 	path, arguments := programWithWindow(t)
-	window := openAndSee(t, m, path, arguments...)
+	window := openAndSee(t, m, "", path, arguments...)
 	killProcess(window.Process)
 	for range 100 {
 		windows, err := m.Windows(t.Context())

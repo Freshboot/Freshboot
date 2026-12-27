@@ -51,6 +51,13 @@ var sessionHandlers = map[string]handler{
 		}
 		return nil, setClipboard(params.Text)
 	},
+	helper.MethodType: func(c *call) (any, error) {
+		var params helper.TextParams
+		if err := c.decode(&params); err != nil {
+			return nil, err
+		}
+		return nil, typeText(helper.Clean(params.Text, helper.MaxTyped))
+	},
 	helper.MethodScreenSize: func(c *call) (any, error) {
 		var size protocol.Display
 		if err := c.decode(&size); err != nil {

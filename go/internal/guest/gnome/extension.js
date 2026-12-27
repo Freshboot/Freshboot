@@ -1,15 +1,17 @@
 // GNOME gives programs no way to see windows of others or to use the clipboard
-// in the background. This answers freshboot-helper on the session bus.
+// in the background, or to type. This answers freshboot-helper on the session bus.
 import Gio from "gi://Gio";
 import GLib from "gi://GLib";
 import Meta from "gi://Meta";
 import St from "gi://St";
 import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
+import * as Main from "resource:///org/gnome/shell/ui/main.js";
 
 const description = `<node><interface name="site.freshboot.Helper">
   <method name="Windows"><arg type="s" direction="out"/></method>
   <method name="GetClipboard"><arg type="s" direction="out"/></method>
   <method name="SetClipboard"><arg type="s" direction="in"/></method>
+  <method name="Type"><arg type="s" direction="in"/><arg type="b" direction="out"/></method>
 </interface></node>`;
 
 const kinds = [
@@ -61,5 +63,14 @@ export default class HelperExtension extends Extension {
 
   SetClipboard(text) {
     St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text);
+  }
+
+  // Virtual keys only have the characters of the layout, so the text goes the
+  // way an input method sends it. False when the focus is on something that
+  // takes none, like programs for X11.
+  Type(text) {
+    if (!Main.inputMethod.currentFocus) return false;
+    Main.inputMethod.commit(text);
+    return true;
   }
 }

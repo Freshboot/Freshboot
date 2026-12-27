@@ -9,6 +9,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf16"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -192,6 +193,44 @@ func setClipboard(text string) error {
 		}
 		return err
 	})
+}
+
+// keyboardInput is INPUT with a KEYBDINPUT in it, on 64 bit Windows.
+type keyboardInput struct {
+	kind        uint32
+	_           uint32
+	key, scan   uint16
+	flags, time uint32
+	extra       uintptr
+	_           uint64 // MOUSEINPUT is larger.
+}
+
+// typeText sends the characters themselves, so the keyboard layout doesn't
+// matter.
+func typeText(text string) error {
+	const keyboard, released, unicode = 1, 0x0002, 0x0004
+	const enter, tab = 0x0D, 0x09
+	var inputs []keyboardInput
+	for _, unit := range utf16.Encode([]rune(text)) {
+		input := keyboardInput{kind: keyboard, scan: unit, flags: unicode}
+		switch unit {
+		case '\n':
+			input = keyboardInput{kind: keyboard, key: enter}
+		case '\t':
+			input = keyboardInput{kind: keyboard, key: tab}
+		}
+		inputs = append(inputs, input)
+		input.flags |= released
+		inputs = append(inputs, input)
+	}
+	if len(inputs) == 0 {
+		return nil
+	}
+	sent, _, err := procSendInput.Call(uintptr(len(inputs)), pointer(&inputs[0]), unsafe.Sizeof(inputs[0]))
+	if int(sent) != len(inputs) {
+		return err
+	}
+	return nil
 }
 
 // devMode is DEVMODEW for a display.
