@@ -497,6 +497,12 @@ func fast(t *testing.T, data string) {
 		for part, took := range timing.Parts {
 			times[part] = append(times[part], took)
 		}
+		if i < 5 {
+			// Not a part of opening: how fast new memory is afterwards. Slow on some servers that are virtual machines.
+			began := time.Now()
+			s.exec(machine, "head -c 16M /dev/zero > /dev/shm/new")
+			times["16 MB"] = append(times["16 MB"], time.Since(began).Milliseconds())
+		}
 		s.close(machine)
 		s.until(machine, 1, protocol.Closed)
 	}
