@@ -112,7 +112,7 @@ The memory of a copy is a private map of the saved file. All copies share its pa
 
 When the server is a virtual machine itself, each new page also costs work in the server around it. On most that is little. On one with a Ryzen 5 3600 and Linux 7.0 around it, about every second copy got new memory 15 times slower for as long as it was open, while opening and computing stayed fast. The runners of GitHub don't do this. The time goes into the page tables of the outer server, so nothing in Freshboot changes it. The test with real machines prints how long 16 MB take.
 
-The first picture and the first app are what need most new pages. On such a server the desktop of Debian 13 is ready in half a second, but a menu needs about 2 seconds when it is opened at once, and the first app in Ubuntu 26.04 can take 30. On another virtual server, with a Debian 13 that opened in 0.2 seconds, the menu took 0.9 seconds at once and 0.3 a few seconds later. Reading the programs into memory before the save was tried and makes no difference. `FRESHBOOT_SPARES` helps with the menu.
+The first picture and the first app are what need most new pages. On such a server the desktop of Debian 13 is ready in half a second, but a menu needs about 2 seconds when it is opened at once, and the first app in Ubuntu 26.04 can take 30. On another virtual server, with a Debian 13 that opened in 0.2 seconds, the menu took 0.9 seconds at once and 0.3 a few seconds later. Reading the programs into memory before the save was tried and makes no difference.
 
 The copies are equal, also in their network address. `vmgenid` tells the system to make new random numbers, and the helper sets the clock and the name.
 
