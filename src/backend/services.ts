@@ -64,6 +64,7 @@ export interface Services {
   uploads: Uploads;
   apps: Apps;
   builds: Builds;
+  opening: Opening;
   appStore: AppStore;
   appUploads: AppUploads;
   /** Of the built in host. */
@@ -200,6 +201,7 @@ export function createServices(config: Config): Services {
     tests,
     artifacts,
     operations,
+    opening,
     screens,
     hostFiles,
     uploads,

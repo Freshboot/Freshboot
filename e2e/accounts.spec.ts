@@ -42,8 +42,8 @@ test("first account, sign out, sign in, invite and role limits", async ({
   await page.goto("/");
   await expect(heading(page, "Create the first account")).toBeVisible();
   await fillNewAccount(page, "alex");
-  await expect(heading(page, "Tests")).toBeAttached();
-  await expect(page).toHaveURL(/\/tests$/);
+  await expect(heading(page, "New test")).toBeAttached();
+  await expect(page).toHaveURL(/\/tests\/new$/);
 
   // Reload and back keep the place.
   await page.getByRole("button", { name: "Apps", exact: true }).click();
@@ -63,7 +63,7 @@ test("first account, sign out, sign in, invite and role limits", async ({
     "The name or the password is wrong",
   );
   await signIn(page, "alex");
-  await expect(heading(page, "Tests")).toBeAttached();
+  await expect(heading(page, "New test")).toBeAttached();
 
   // Invite a viewer.
   await page.goto("/settings/people");
@@ -124,7 +124,7 @@ test("settings save as they change, and the password can change", async ({
   const errors = watchErrors(page);
   await page.goto("/");
   await fillNewAccount(page, "alex");
-  await expect(heading(page, "Tests")).toBeAttached();
+  await expect(heading(page, "New test")).toBeAttached();
 
   await page.goto("/settings/limits");
   const total = page.getByLabel("Machines in total");
@@ -161,6 +161,6 @@ test("settings save as they change, and the password can change", async ({
   await page.getByRole("button", { name: "alex" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await signIn(page, "alex", next);
-  await expect(heading(page, "Tests")).toBeAttached();
+  await expect(heading(page, "New test")).toBeAttached();
   expect(errors).toEqual([]);
 });

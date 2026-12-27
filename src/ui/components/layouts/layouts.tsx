@@ -300,9 +300,8 @@ export function SideList({
       <Pane
         as="aside"
         area="float"
-        edge="top"
         aria-label={title}
-        className="fixed inset-x-0 bottom-0 z-40 flex h-1/2 flex-col shadow-dialog"
+        className="fixed inset-x-2 bottom-2 z-40 flex h-1/2 flex-col overflow-hidden rounded-card line-box shadow-dialog"
       >
         {body}
       </Pane>

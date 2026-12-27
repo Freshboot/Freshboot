@@ -1,0 +1,101 @@
+import { useTranslation } from "react-i18next";
+import { FormRow } from "@/components/form-row";
+import { Input } from "@/components/input";
+import { AdvancedBlock } from "@/components/section-card";
+import { Select } from "@/components/select";
+import { Switch } from "@/components/switch";
+import { formatSize } from "@/lib/format";
+import type { SystemOffer } from "@/types/tests";
+import type { NetworkChoice, Options } from "./options";
+
+const NETWORKS = ["slow3g", "4g", "badWifi", "satellite"] as const;
+const MINUTES = [10, 30, 60];
+
+/** Everything about a test that has a good default. Closed until asked for. */
+export function OptionsBlock({
+  options,
+  onChange,
+  systems,
+  name,
+}: {
+  options: Options;
+  onChange: (options: Options) => void;
+  /** The chosen ones. */
+  systems: SystemOffer[];
+  /** What the test is called when nobody types a name. */
+  name: string;
+}) {
+  const { t } = useTranslation();
+  const set = (change: Partial<Options>) => onChange({ ...options, ...change });
+  return (
+    <AdvancedBlock title={t("newTest.options")} className="shrink-0">
+      <FormRow label={t("newTest.name")}>
+        <Input
+          maxLength={100}
+          autoComplete="off"
+          value={options.name}
+          placeholder={name}
+          onChange={(event) => set({ name: event.target.value })}
+        />
+      </FormRow>
+      {systems
+        .filter(({ sizes }) => sizes.length > 1)
+        .map(({ id, name: system, sizes }) => (
+          <FormRow key={id} label={t("newTest.size", { system })}>
+            <Select
+              value={String(options.sizes[id] ?? 0)}
+              onValueChange={(at) =>
+                set({ sizes: { ...options.sizes, [id]: Number(at) } })
+              }
+              options={sizes.map(({ cpus, memoryMb }, at) => ({
+                value: String(at),
+                label: t("newTest.sizeOf", {
+                  count: cpus,
+                  memory: formatSize(memoryMb * 1024 * 1024),
+                }),
+              }))}
+            />
+          </FormRow>
+        ))}
+      <FormRow label={t("newTest.network")}>
+        <Select
+          value={options.network}
+          onValueChange={(next) => set({ network: next as NetworkChoice })}
+          options={[
+            { value: "default", label: t("newTest.networkDefault") },
+            { value: "off", label: t("newTest.networkOff") },
+            ...NETWORKS.map((preset) => ({
+              value: preset,
+              label: t(`newTest.presets.${preset}`),
+            })),
+          ]}
+        />
+      </FormRow>
+      <FormRow label={t("newTest.time")}>
+        <Select
+          value={String(options.minutes)}
+          onValueChange={(next) => set({ minutes: Number(next) })}
+          options={[
+            { value: "0", label: t("newTest.timeLongest") },
+            ...MINUTES.map((count) => ({
+              value: String(count),
+              label: t("newTest.minutes", { count }),
+            })),
+          ]}
+        />
+      </FormRow>
+      <FormRow label={t("newTest.record")}>
+        <Switch
+          checked={options.record}
+          onCheckedChange={(record) => set({ record })}
+        />
+      </FormRow>
+      <FormRow label={t("newTest.private")}>
+        <Switch
+          checked={options.private}
+          onCheckedChange={(next) => set({ private: next })}
+        />
+      </FormRow>
+    </AdvancedBlock>
+  );
+}

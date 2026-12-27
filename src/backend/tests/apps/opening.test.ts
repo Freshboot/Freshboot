@@ -109,6 +109,28 @@ describe("a test with a build", () => {
     await expect.poll(() => calls.length).toBe(4);
   });
 
+  test("installs its file once more when asked", async () => {
+    const { server, open, me, calls, installs } = await start();
+    const test = await open(await addDeb(server));
+    await expect.poll(() => calls.length).toBe(2);
+    const again = await me.must(`POST /machines/${firstOf(test)}/install`, {});
+    expect(again).toMatchObject({ kind: "install", state: "done" });
+    expect(installs()).toHaveLength(2);
+
+    const plain = await me.must("POST /tests", {
+      name: "No app",
+      systems: [{ system: "debian-13" }],
+    });
+    await expect
+      .poll(async () => (await me.must(`GET /tests/${plain.id}`)).state)
+      .toBe("running");
+    const { status } = await server.ask(
+      `POST /machines/${firstOf(plain)}/install`,
+      { body: {} },
+    );
+    expect(status).toBe(404);
+  });
+
   test("leaves the app closed when the installer fails", async () => {
     const { server, open, me, launches } = await start(
       () => new Problem("installer_failed", "Code 1603"),

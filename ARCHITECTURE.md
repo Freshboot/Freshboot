@@ -347,7 +347,7 @@ The same happens after a restart of the server. A host that is turned off keeps 
 
 Slow ones (install, launch, command, file, screenshot, logs) make an operation: `running`, then `done`, `failed`, `timed_out`, `not_supported`, `cancelled` or `unknown`. `unknown` means the host was lost in between. The route answers when it is over, or with 202 after `wait` seconds, and `GET /api/v1/operations/:id` tells the rest. The host answers an operation even when the server restarted meanwhile.
 
-A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fetch a file while an operation for one of its machines needs it.
+A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fetch a file while an operation for one of its machines needs it. Installing without a file takes the one the test's build has for that system, again.
 
 ### Rules for the network
 
@@ -598,7 +598,10 @@ Every change by a person is an entry: `audit.write(context, …)` with an action
 - `lib/router.ts`: a few lines of our own instead of a router library. Every place has an address, like `/tests/:id/:machine` or `/settings/:section`, so reload and back work. There are no tabs inside the app.
 - `data/`: `session.ts` knows who is signed in. `live.ts` holds the one event stream of the app, with open tests, systems, hosts and jobs. A page loads the rest with `useLoad`, which loads again on an event or `reset`.
 - `find/`: the Find box. What it can find comes from sources added with `registerFindSource`.
-- `auth/`, `settings/` and `pages/`: the screens.
+- `new-test/`: the page that opens tests. `recognize.ts` says what a typed text looks like while somebody types, the server has the last word. A click on Open waits for the file when it is still on its way.
+- `machines/`: the wall and the view of one machine. `wall-layout.ts` finds the largest picture height where all cards fit, `details.ts` remembers which tab of the side list is open, `use-timeline.ts` loads what happened and keeps it current. Closed machines get a small card below the others. Only machines on the page have a screen connection.
+- `lib/machines.ts`: the words and color of each machine state, the same ones everywhere.
+- `auth/`, `settings/` and `pages/`: the other screens.
 
 A button someone may not use is not shown (`useCan`), and the server checks again. Look settings are kept in the browser. `scripts/lib/app.mjs` lists every screen for the accessibility and border checks, so a new screen goes in there.
 

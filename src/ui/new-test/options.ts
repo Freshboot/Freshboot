@@ -1,0 +1,60 @@
+import { networkPresets } from "@/types/network";
+import type { NewTest, SystemOffer } from "@/types/tests";
+import type { z } from "zod";
+
+export type NetworkChoice =
+  "default" | "off" | Exclude<keyof typeof networkPresets, "offline">;
+
+/** What few people change about a test. */
+export interface Options {
+  /** Empty takes the suggested one. */
+  name: string;
+  /** Which size by system. Missing is the default. */
+  sizes: Record<string, number>;
+  network: NetworkChoice;
+  record: boolean;
+  /** Zero is the longest the server allows. */
+  minutes: number;
+  private: boolean;
+}
+
+export const noOptions: Options = {
+  name: "",
+  sizes: {},
+  network: "default",
+  record: false,
+  minutes: 0,
+  private: false,
+};
+
+const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+
+/** The request that opens the test. */
+export function newTestOf(
+  name: string,
+  build: string | undefined,
+  systems: SystemOffer[],
+  options: Options,
+): z.input<typeof NewTest> {
+  const { network, minutes, sizes, record } = options;
+  const { language } = navigator;
+  return {
+    name: (options.name.trim() || name).slice(0, 100).trim(),
+    build,
+    systems: systems.map(({ id, sizes: offered }) => ({
+      system: id,
+      size: offered[sizes[id] ?? 0],
+    })),
+    network:
+      network === "default"
+        ? undefined
+        : network === "off"
+          ? { mode: "off" }
+          : { conditions: networkPresets[network] },
+    record,
+    lifetimeSeconds: minutes ? minutes * 60 : undefined,
+    private: options.private,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    locale: LOCALE.test(language) ? language : undefined,
+  };
+}

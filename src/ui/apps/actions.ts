@@ -10,8 +10,8 @@ import type { App, Build } from "@/types/apps";
 /** Members change what is theirs, admins change all. */
 export function useCanChange() {
   const { user, role } = useMe();
-  return (app: App) =>
-    role === "admin" || (role === "member" && app.owner?.id === user.id);
+  return ({ owner }: Pick<App, "owner">) =>
+    role === "admin" || (role === "member" && owner?.id === user.id);
 }
 
 export const newTestPath = (build: string) => `/tests/new?build=${build}`;

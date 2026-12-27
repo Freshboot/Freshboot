@@ -74,6 +74,9 @@ On top of those only: `SideList`, menus, small dialogs, confirms and toasts. No 
   the bottom. Never a second box inside it.
 - A card's search and filters go in its `toolbar` row. Header buttons sit in the `card-head` row.
 
+- `ChoiceCard` is a card that is a checkbox, for picking one or more of a few things, like systems. One that can't be
+  picked says why instead of being hidden.
+
 ## Forms and settings
 
 - Each group of fields is a `SectionCard`: a header row with the title and optional actions at the right, then rows.

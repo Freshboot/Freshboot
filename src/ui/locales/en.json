@@ -49,7 +49,8 @@
     "none": "Nothing needs you",
     "hostLost": "Lost the connection to {{name}}",
     "buildFailed": "{{system}} failed to build on {{host}}",
-    "machineFailed": "{{system}} failed in {{test}}"
+    "machineFailed": "{{system}} failed in {{test}}",
+    "closingSoon": "{{system}} in {{test}} closes soon"
   },
   "jobs": {
     "title": "Jobs",
@@ -71,7 +72,6 @@
   "machine": {
     "hostLost": "Host lost",
     "state": {
-      "queued": "Waiting for room",
       "starting": "Starting",
       "ready": "Ready",
       "copying": "Copying the file",
@@ -80,10 +80,63 @@
       "opened": "App is open",
       "no_window": "No window seen",
       "unverified": "Not checked",
-      "failed": "Failed",
       "closing": "Closing",
       "closed": "Closed"
-    }
+    },
+    "queued": "Waiting, place {{place}}",
+    "failed": {
+      "starting": "Did not start",
+      "copying": "Copying failed",
+      "installing": "Install failed",
+      "opening": "App did not open",
+      "running": "Broke while running"
+    },
+    "hostLostHint": "Its host is not connected. The machine may still run there. This is the last thing known",
+    "noWindowHint": "The app was started, but no window showed up",
+    "waits": {
+      "opening": "Other machines are opening first",
+      "no_room": "The host is full. It opens when a machine closes",
+      "no_memory": "The host has no free memory. It opens when a machine closes",
+      "no_disk": "The host has no free disk space. It opens when some is free",
+      "preparing": "The host is getting this system ready",
+      "person_limit": "You have as many machines open as you may. It opens when one closes",
+      "total_limit": "The server has as many machines open as it may. It opens when one closes",
+      "no_host": "No connected host has this system"
+    },
+    "closes": {
+      "asked": "Somebody closed it",
+      "idle": "Nobody used it for a while",
+      "lifetime": "Its time was up",
+      "broken": "It stopped working",
+      "turned_off": "It was shut down from the inside",
+      "host_stopped": "Its host was stopped",
+      "server_lost": "Its host had no connection to the server for too long"
+    },
+    "wipe": "Wipe",
+    "wipeTitle": "Wipe {{name}}?",
+    "wipeHint": "Everything on it is thrown away and it starts clean again. An app of the test is installed again",
+    "close": "Close machine",
+    "closeTitle": "Close {{name}}?",
+    "closeHint": "Everything on it is gone. Its results stay",
+    "screenshot": "Screenshot",
+    "screenshotDone": "Screenshot of {{name}} taken",
+    "screenshotFailed": "No screenshot was taken",
+    "extend": "Keep open longer",
+    "extended": "{{name}} stays open longer",
+    "keepOpen": "Keep open",
+    "openFull": "Open",
+    "openNamed": "Open {{name}}",
+    "readyIn": "Ready in {{time}}",
+    "seeLog": "See what happened",
+    "closingSoon": {
+      "idle": "Closes soon because nobody uses it",
+      "lifetime": "Closes soon, its time is up"
+    },
+    "switch": "Switch machine",
+    "switchTo": "{{name}} | {{state}}",
+    "details": "Machine details",
+    "closedTitle": "This machine is closed",
+    "backToTest": "Back to the test"
   },
   "tests": {
     "one": "Test",
@@ -91,8 +144,6 @@
     "machines": "Machines",
     "owner": "Owner",
     "created": "Created",
-    "host": "Host",
-    "noHost": "None yet",
     "noMachine": "This test has no such machine",
     "emptyHint": "A test is a group of machines you open together",
     "emptyViewer": "Tests other people open show here",
@@ -103,7 +154,15 @@
       "running": "Running",
       "problem": "Problem",
       "finished": "Finished"
-    }
+    },
+    "addSystem": "Add system",
+    "again": "Open again",
+    "end": "End test",
+    "endTitle": "End {{name}}?",
+    "endHint": "All its machines close and everything on them is gone. The results stay",
+    "rename": "Rename",
+    "renameHint": "The name shows in the sidebar and in the results",
+    "allClosed": "All machines of this test are closed"
   },
   "results": {
     "empty": "No results yet",
@@ -219,9 +278,60 @@
     }
   },
   "newTest": {
-    "notYet": "Making a test here is not built yet",
-    "notYetHint": "Use the API for now",
-    "notAllowed": "Your role can look but can't open tests"
+    "notAllowed": "Your role can look but can't open tests",
+    "what": "What do you want to test?",
+    "placeholder": "App name, link or web address",
+    "drop": "Drop a file here, paste a link or pick an app. Leave it empty for clean machines",
+    "choose": "Choose files",
+    "add": "Add",
+    "clear": "Remove {{name}}",
+    "recent": "Your apps",
+    "matches": "Saved apps",
+    "is": {
+      "github": "GitHub releases of {{name}}",
+      "file": "A file to download",
+      "web": "A web address, it opens in the browser of each machine",
+      "unknown": "No saved app has this name"
+    },
+    "found": {
+      "upload": "From a file",
+      "link": "From a link",
+      "github": "From GitHub {{name}}",
+      "web": "Opens {{name}} in the browser"
+    },
+    "uploading": "Sending, {{percent}}%",
+    "reading": "Looking at it",
+    "fetching": "Downloading",
+    "waiting": "Opens as soon as the file is here",
+    "systems": "Systems",
+    "noSystems": "No system is ready",
+    "noSystemsHint": "Systems show once a host is connected and has built them",
+    "noFile": "This build has nothing for it",
+    "open_one": "Open {{count}} machine",
+    "open_other": "Open {{count}} machines",
+    "openNone": "Open",
+    "cancel": "Don't wait",
+    "options": "Options",
+    "name": "Name",
+    "clean": "Clean machines",
+    "size": "Size of {{system}}",
+    "sizeOf_one": "{{count}} core, {{memory}} memory",
+    "sizeOf_other": "{{count}} cores, {{memory}} memory",
+    "network": "Network",
+    "networkDefault": "Server default",
+    "networkOff": "No network",
+    "presets": {
+      "slow3g": "Slow 3G",
+      "4g": "4G",
+      "badWifi": "Bad Wi-Fi",
+      "satellite": "Satellite"
+    },
+    "record": "Record the screens",
+    "time": "Close after",
+    "timeLongest": "The longest the server allows",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "private": "Only I and admins can see it"
   },
   "missing": {
     "title": "Page not found",
@@ -513,7 +623,9 @@
     "selectRow": "Select row",
     "selectRowNamed": "Select {{name}}",
     "showPassword": "Show password",
-    "unsavedChanges": "Unsaved changes"
+    "unsavedChanges": "Unsaved changes",
+    "download": "Download",
+    "rename": "Rename"
   },
   "connection": {
     "cancel": "Cancel",
@@ -745,5 +857,87 @@
       "bandwidth": "Bandwidth",
       "sound": "Sound buffer"
     }
+  },
+  "details": {
+    "label": "Machine details",
+    "show": "Show",
+    "tabs": {
+      "activity": "Activity",
+      "files": "Files",
+      "logs": "Logs",
+      "app": "App"
+    }
+  },
+  "activity": {
+    "empty": "Nothing happened yet",
+    "wipe": "Wiped",
+    "close": "Asked to close",
+    "extend": "Kept open longer",
+    "network": "Network changed",
+    "lost": "Host not connected",
+    "missing": "The host came back without it",
+    "by": "by {{name}}",
+    "took": "took {{time}}",
+    "kind": {
+      "install": "Install {{name}}",
+      "launch": "Open {{name}}",
+      "command": "Run {{name}}",
+      "put_file": "Copy {{name}}",
+      "screenshot": "Screenshot",
+      "logs": "Collect logs"
+    },
+    "window": "Window: {{title}}"
+  },
+  "operations": {
+    "running": "Running",
+    "done": "Done",
+    "failed": "It did not work",
+    "timed_out": "It took too long",
+    "not_supported": "This system can't do that",
+    "cancelled": "The machine was wiped or closed",
+    "unknown": "The host was gone, so nobody knows how it went"
+  },
+  "files": {
+    "send": "Send files",
+    "sending": "Sending {{name}}, {{percent}}%",
+    "copying": "Copying {{name}} to {{system}}",
+    "installing": "Installing {{name}} on {{system}}",
+    "failed": "{{name}} did not work",
+    "installed": "{{name}} is installed on {{system}}",
+    "sent": "{{name}} is on {{system}}",
+    "title": "Send to {{system}}",
+    "hint": "Copy the files, or also install what can be installed",
+    "copyOnly": "Only copy",
+    "install": "Copy and install",
+    "folder": "Folder {{path}}",
+    "up": "Up one folder",
+    "empty": "This folder is empty",
+    "more": "There is more in here than fits",
+    "get": "Download {{name}}",
+    "refresh": "Look again",
+    "notUsable": "Files can be used while the machine runs"
+  },
+  "logs": {
+    "collect": "Get logs",
+    "none": "No logs yet",
+    "noneHint": "They come from the system and from what Freshboot did in it",
+    "at": "From {{time}}",
+    "level": "Show",
+    "all": "Everything",
+    "problems": "Warnings and errors",
+    "download": "Download logs",
+    "empty": "Nothing to show",
+    "label": "Logs of {{name}}",
+    "onlyLast": "The last {{count}} lines"
+  },
+  "machineApp": {
+    "none": "No app was installed",
+    "noneHint": "Send an app file to install it",
+    "build": "App",
+    "file": "File",
+    "again": "Install again",
+    "installed": "Installed",
+    "open": "Open {{name}}",
+    "page": "Open {{url}}"
   }
 }

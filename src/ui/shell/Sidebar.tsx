@@ -35,6 +35,8 @@ import { findKeys, openFind } from "@/find/find-state";
 import { docsUrl } from "@/lib/docs";
 import { isOpen, machineText, machineTone } from "@/lib/machines";
 import { navigate, routeOf, usePath } from "@/lib/router";
+import { machineNames } from "@/machines/names";
+import { NEW_TEST_KEYS } from "@/new-test/keys";
 import { noticesOf } from "@/shell/notices";
 import { pages } from "@/shell/pages";
 
@@ -46,20 +48,24 @@ function useOpenTests(): TreeGroup[] | null {
     tests &&
     tests
       .filter((test) => test.state !== "finished")
-      .map((test) => ({
-        id: test.id,
-        name: test.name,
-        items: test.machines.filter(isOpen).map((machine) => {
+      .map((test) => {
+        const names = machineNames(test.machines);
+        const items = test.machines.map((machine, at) => {
           const state = machineText(t, machine);
           return {
             id: machine.id,
-            name: machine.system.name,
+            name: names[at]!,
             detail: state,
             icon: <SystemIcon system={machine.system} />,
             end: <StatusDot tone={machineTone(machine)} title={state} />,
           };
-        }),
-      }))
+        });
+        return {
+          id: test.id,
+          name: test.name,
+          items: items.filter((_, at) => isOpen(test.machines[at]!)),
+        };
+      })
   );
 }
 
@@ -211,6 +217,7 @@ export function Sidebar({ onHide }: { onHide?: () => void }) {
           <AddButton
             compact
             label={t("nav.newTest")}
+            aria-keyshortcuts={NEW_TEST_KEYS}
             onClick={() => navigate("/tests/new")}
           />
         )}

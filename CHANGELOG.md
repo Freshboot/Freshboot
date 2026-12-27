@@ -38,6 +38,12 @@
 - Private tests that only their owner and admins see
 - More than one host, each can be turned off or removed
 - Dark and light themes that follow the system
+- New test page: drop a file, paste a link or pick an app, choose systems and open them. The last choice is remembered, so it is two clicks
+- Every machine of a test side by side and live, with its state, how long it takes and why it failed
+- One machine in the whole tab, with its activity, files, logs and app beside it. Ctrl+Shift and an arrow key goes to the next machine
+- Drop a file on a machine to copy it in, and install it if you want
+- A warning before a machine closes, with one click to keep it open
+- Install the app of a test again without sending its file again
 - Web app with a sidebar of open tests and their machines, which can be resized and hidden, and fits a phone
 - Find box (Ctrl or Cmd and K) for pages, tests, systems, settings and actions
 - Every page has its own address, so reload and the back button keep your place

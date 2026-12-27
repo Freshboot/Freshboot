@@ -11,13 +11,15 @@ import { refreshSession, session, useMe } from "@/data/session";
 import { ErrorBoundary } from "@/ErrorBoundary";
 import { ErrorPage } from "@/ErrorPage";
 import "@/find/default-sources";
-import { navigate, routeOf, usePath, type Route } from "@/lib/router";
+import { routeOf, usePath, type Route } from "@/lib/router";
 import { AppPage } from "@/pages/AppPage";
 import { AppsPage } from "@/pages/AppsPage";
-import { MissingPage, NewTestPage } from "@/pages/OtherPages";
+import { MissingPage } from "@/pages/MissingPage";
+import { NewTestPage } from "@/new-test/NewTestPage";
+import { useNewTestKeys } from "@/new-test/keys";
 import { SystemsPage } from "@/pages/SystemsPage";
 import { ResultsPage, TestsPage } from "@/pages/TestListPages";
-import { MachinePage, TestPage } from "@/pages/TestPages";
+import { MachinePage, StartPage, TestPage } from "@/pages/TestPages";
 import { AppShell } from "@/shell/AppShell";
 
 const RETRY_MS = 3000;
@@ -54,14 +56,19 @@ function SignedIn() {
   const { user, role } = useMe();
   const path = usePath();
   const admin = role === "admin";
+  const member = role !== "viewer";
   useEffect(() => startLive(admin), [user.id, admin]);
-  useEffect(() => {
-    if (path === "/") navigate("/tests", { replace: true });
-  }, [path]);
+  useNewTestKeys(member);
   return (
     <AppShell>
       <ErrorBoundary key={path} fallback={<ErrorPage />}>
-        <Suspense>{pageFor(routeOf(path))}</Suspense>
+        <Suspense>
+          {path === "/" ? (
+            <StartPage member={member} />
+          ) : (
+            pageFor(routeOf(path))
+          )}
+        </Suspense>
       </ErrorBoundary>
     </AppShell>
   );

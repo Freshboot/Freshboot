@@ -230,7 +230,9 @@ const operationOf = <K extends OperationKind>(kind: K) =>
     ...operation,
     kind: z.literal(kind),
     /** Only when it is done. */
-    result: operationResults[kind].nullable(),
+    result: operationResults[kind].nullable() as z.ZodNullable<
+      (typeof operationResults)[K]
+    >,
   });
 export const Operation = z.discriminatedUnion("kind", [
   operationOf("install"),

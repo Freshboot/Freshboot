@@ -4179,7 +4179,7 @@
           "Machines"
         ],
         "summary": "Puts an uploaded file on a machine and installs it",
-        "description": "It answers with 200 when it is over, and `state` says how it went. After `wait` seconds it answers with 202, then follow it with GET /api/v1/operations/{id}.\n\nNeeds the role member or admin.\n\nYour own tests. An admin can also use those of others.",
+        "description": "Without a file it installs the one from the test again, with the settings of its app. It answers with 200 when it is over, and `state` says how it went. After `wait` seconds it answers with 202, then follow it with GET /api/v1/operations/{id}.\n\nNeeds the role member or admin.\n\nYour own tests. An admin can also use those of others.",
         "security": [
           {
             "token": []
@@ -4244,10 +4244,7 @@
                     "minimum": 1,
                     "maximum": 3600
                   }
-                },
-                "required": [
-                  "file"
-                ]
+                }
               }
             }
           }

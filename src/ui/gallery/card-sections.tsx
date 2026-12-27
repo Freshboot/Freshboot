@@ -2,6 +2,7 @@ import * as React from "react";
 import { HomeIcon, ServerIcon, SyncIcon } from "@/components/icons";
 import { Button, IconButton } from "@/components/button";
 import { Card } from "@/components/card";
+import { ChoiceCard } from "@/components/choice-card";
 import { EmptyState } from "@/components/empty-state";
 import { CardsLayout } from "@/components/layouts/layouts";
 import { LoadingState } from "@/components/loading-state";
@@ -129,6 +130,20 @@ export function CardsSample({ state }: { state: State }) {
               </div>
             </Card>
           ))}
+          <ChoiceCard
+            icon={<ServerIcon />}
+            title="Picked"
+            detail="app-1.4.0.deb"
+            checked
+            onChange={() => {}}
+          />
+          <ChoiceCard
+            icon={<ServerIcon />}
+            title="Can't be picked"
+            reason="No file for it"
+            checked={false}
+            onChange={() => {}}
+          />
           <Card bodyClassName="flex flex-col gap-3">
             <strong className="text-heading">This server</strong>
             <StatStrip

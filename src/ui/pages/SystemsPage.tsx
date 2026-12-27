@@ -6,12 +6,10 @@ import { StatusBadge, type StatusTone } from "@/components/status";
 import { SystemIcon } from "@/components/system-icon";
 import { Table } from "@/components/table";
 import { live } from "@/data/live";
+import { readiness, type Readiness } from "@/lib/systems";
 import { Waiting } from "@/pages/Waiting";
 import { Page } from "@/shell/Page";
 import type { Host } from "@/types/api";
-import type { SystemOffer } from "@/types/tests";
-
-type Readiness = "ready" | "building" | "failed" | "not_built" | "no_host";
 
 const TONES: Record<Readiness, StatusTone> = {
   ready: "ok",
@@ -20,16 +18,6 @@ const TONES: Record<Readiness, StatusTone> = {
   not_built: "idle",
   no_host: "warn",
 };
-
-/** Whether a machine of this system can be opened now, and if not why. */
-function readiness({ available, hosts }: SystemOffer): Readiness {
-  if (available) return "ready";
-  const connected = hosts.filter((host) => host.connected && host.enabled);
-  if (!connected.length) return "no_host";
-  if (connected.some((host) => host.build)) return "building";
-  if (connected.some((host) => host.state === "failed")) return "failed";
-  return "not_built";
-}
 
 function HostRow({ host }: { host: Host }) {
   const { t } = useTranslation();

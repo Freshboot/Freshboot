@@ -29,7 +29,78 @@ export const testTones: Record<Test["state"], StatusTone> = {
   finished: "idle",
 };
 
-export const machineText = (t: TFunction, { state, lost }: Machine): string =>
-  lost ? t("machine.hostLost") : t(`machine.state.${state.state}`);
+export const machineText = (t: TFunction, { state, lost }: Machine): string => {
+  if (lost) return t("machine.hostLost");
+  if (state.state === "failed") return t(`machine.failed.${state.step}`);
+  if (state.state === "queued") {
+    return t("machine.queued", { place: state.place });
+  }
+  return t(`machine.state.${state.state}`);
+};
+
+const QUEUE_REASONS = [
+  "opening",
+  "no_room",
+  "no_memory",
+  "no_disk",
+  "preparing",
+  "person_limit",
+  "total_limit",
+  "no_host",
+] as const;
+
+/** Why it is in this state, when there is more to say than the state. */
+export function machineReason(
+  t: TFunction,
+  { state, lost, progress, failure }: Machine,
+): string | null {
+  if (lost) return t("machine.hostLostHint");
+  switch (state.state) {
+    case "queued": {
+      const known = QUEUE_REASONS.find((reason) => reason === state.reason);
+      return known ? t(`machine.waits.${known}`) : state.message || null;
+    }
+    case "failed":
+    case "unverified":
+      return state.message || null;
+    case "no_window":
+      return state.message || t("machine.noWindowHint");
+    case "closing":
+      return t(`machine.closes.${state.reason}`);
+    case "closed":
+      return failure?.message || null;
+    case "copying":
+    case "installing":
+      return progress?.message ?? null;
+    default:
+      return null;
+  }
+}
+
+const BUSY: Machine["state"]["state"][] = [
+  "queued",
+  "starting",
+  "copying",
+  "installing",
+  "opening",
+  "closing",
+];
+
+/** Something goes on, so how long it already takes is worth showing. */
+export const isBusy = ({ state, lost }: Machine) =>
+  !lost && BUSY.includes(state.state);
+
+/** It is there to be looked at. */
+export const hasScreen = ({ state }: Machine) =>
+  state.state !== "queued" &&
+  state.state !== "closed" &&
+  !(state.state === "failed" && !state.usable);
+
+/** It runs and does what it is told. */
+export const isUsable = (machine: Machine) =>
+  hasScreen(machine) &&
+  !machine.lost &&
+  !machine.closeAsked &&
+  !["starting", "closing"].includes(machine.state.state);
 
 export const isOpen = (machine: Machine) => machine.state.state !== "closed";

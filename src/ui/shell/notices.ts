@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import { isOpen } from "@/lib/machines";
 import type { Host } from "@/types/api";
 import type { SystemOffer, Test } from "@/types/tests";
 
@@ -48,6 +49,18 @@ export function noticesOf(
         .map((machine) => ({
           id: `machine:${machine.id}`,
           text: t("notices.machineFailed", {
+            system: machine.system.name,
+            test: test.name,
+          }),
+          path: `/tests/${test.id}/${machine.id}`,
+        })),
+    ),
+    ...(tests ?? []).flatMap((test) =>
+      test.machines
+        .filter((machine) => machine.closingSoon && isOpen(machine))
+        .map((machine) => ({
+          id: `closing:${machine.id}`,
+          text: t("notices.closingSoon", {
             system: machine.system.name,
             test: test.name,
           }),

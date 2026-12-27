@@ -37,6 +37,7 @@ export function actionRoutes(services: Services): Route[] {
   const {
     hostFiles,
     machines,
+    opening,
     operations,
     records,
     screens,
@@ -89,12 +90,12 @@ export function actionRoutes(services: Services): Route[] {
       path: "/api/v1/machines/:id/install",
       tag,
       summary: "Puts an uploaded file on a machine and installs it",
-      description: ABOUT_WAITING,
+      description: `Without a file it installs the one from the test again, with the settings of its app. ${ABOUT_WAITING}`,
       params,
       query: waiting,
       body: z.object({
         /** The id of an upload. */
-        file: Id,
+        file: Id.optional(),
         mode: installing.mode.default("quiet"),
         arguments: installing.arguments.default([]),
         timeoutSeconds: Seconds.default(900),
@@ -102,6 +103,11 @@ export function actionRoutes(services: Services): Route[] {
       response: Operation,
       handle: ({ params, query, body, caller, res }) => {
         const { file, ...rest } = body;
+        if (file === undefined) {
+          const { row } = use(params.id, caller);
+          const again = opening.installAgain(row, userOf(caller).id);
+          return answer(again, query.wait, res);
+        }
         const { row, local, ref, withdraw } = offer(params.id, caller, file);
         const operation = operations.start(row, {
           kind: "install",

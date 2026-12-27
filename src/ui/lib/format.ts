@@ -23,3 +23,29 @@ export function formatTime(value: Date | string | number): string {
     new Date(value),
   );
 }
+
+const PART = [
+  [3600, "hour"],
+  [60, "minute"],
+] as const;
+
+/** How long something took or lasts, like "0.6s", "42s" or "3m 5s". */
+export function formatDuration(ms: number): string {
+  const unit = (value: number, name: string, digits = 0) =>
+    new Intl.NumberFormat(i18n.language, {
+      style: "unit",
+      unit: name,
+      unitDisplay: "narrow",
+      maximumFractionDigits: digits,
+    }).format(value);
+  if (ms < 10_000) return unit(Math.max(0, ms) / 1000, "second", 1);
+  let seconds = Math.floor(ms / 1000);
+  const parts: string[] = [];
+  for (const [size, name] of PART) {
+    if (seconds < size) continue;
+    parts.push(unit(Math.floor(seconds / size), name));
+    seconds %= size;
+  }
+  if (seconds && parts.length < 2) parts.push(unit(seconds, "second"));
+  return parts.join(" ");
+}

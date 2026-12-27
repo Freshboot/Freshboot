@@ -63,12 +63,16 @@ async function call(context, url, method, route, data) {
 
 const fixtures = path.join(root, "src/backend/tests/apps/fixtures/files");
 
-/** A build of the small packages the tests of the server use. */
+/**
+ * A build of the small packages the tests of the server use. A name can be
+ * [fixture, other name], since the fake host does what the name says.
+ */
 async function addBuild(context, url, names) {
   const api = (method, route, data) => call(context, url, method, route, data);
   const uploads = [];
-  for (const name of names) {
-    const data = fs.readFileSync(path.join(fixtures, name));
+  for (const one of names) {
+    const [fixture, name] = Array.isArray(one) ? one : [one, one];
+    const data = fs.readFileSync(path.join(fixtures, fixture));
     const { id } = await api("POST", "/app-uploads", {
       name,
       size: data.length,
@@ -104,8 +108,70 @@ async function seed(context, url) {
     "hello.AppImage",
   ]);
   await api("POST", "/builds", { link: "https://app.example", as: "web" });
+  await api("PATCH", "/settings", {
+    "machines.perPerson": 100,
+    "machines.total": 100,
+  });
+  const openTest = async (name, ids, more) => {
+    const made = await api("POST", "/tests", {
+      name,
+      systems: ids.map((system) => ({ system })),
+      ...more,
+    });
+    return made.id;
+  };
+  const [windows, debian, android] = ["windows", "linux", "android"].map(
+    (family) => items.find((system) => system.family === family).id,
+  );
+  const one = await openTest("One machine", [windows]);
+  const four = await openTest("Four machines", [
+    windows,
+    android,
+    debian,
+    debian,
+  ]);
+  const eight = await openTest("Eight machines", [
+    windows,
+    windows,
+    debian,
+    debian,
+    debian,
+    android,
+    android,
+    android,
+  ]);
+  const partly = await openTest("One closed", [windows, debian]);
+  const { machines: both } = await api("GET", `/tests/${partly}`);
+  await api("POST", `/machines/${both[0].id}/close`);
+  const broken = await addBuild(context, url, [
+    ["hello.deb", "hello.deb"],
+    ["hello-setup.exe", "hello-fail-install.exe"],
+    ["hello.apk", "hello-no-window.apk"],
+  ]);
+  const problems = await openTest("With problems", [windows, debian, android], {
+    build: broken.id,
+  });
   const test = await api("GET", `/tests/${open.id}`);
-  return { test: test.id, machine: test.machines[0].id, app: build.app.id };
+  let failed;
+  for (let tries = 0; !failed; tries++) {
+    if (tries > 100) throw new Error("no machine failed");
+    await new Promise((done) => setTimeout(done, 100));
+    const { machines } = await api("GET", `/tests/${problems}`);
+    if (machines[2].state.state !== "no_window") continue;
+    failed = machines.find(({ state }) => state.state === "failed")?.id;
+  }
+  return {
+    test: test.id,
+    machine: test.machines[0].id,
+    app: build.app.id,
+    build: build.id,
+    one,
+    four,
+    eight,
+    problems,
+    partly,
+    failed,
+  };
 }
 
 /**
@@ -173,7 +239,21 @@ export async function openApp(browser) {
       },
       signedIn("tests", "/tests"),
       signedIn("test", test),
+      signedIn("test-one", `/tests/${ids.one}`),
+      signedIn("test-four", `/tests/${ids.four}`),
+      signedIn("test-eight", `/tests/${ids.eight}`),
+      signedIn("test-problems", `/tests/${ids.problems}`),
+      signedIn("test-closed", `/tests/${ids.partly}`),
       signedIn("machine", `${test}/${ids.machine}`),
+      ...["Activity", "Files", "Logs", "App"].map((tab) =>
+        signedIn(`machine-${tab.toLowerCase()}`, "", {
+          async prepare(page) {
+            await page.goto(`${own.url}/tests/${ids.problems}/${ids.failed}`);
+            await page.getByRole("button", { name: "Machine details" }).click();
+            await page.getByRole("tab", { name: tab }).click();
+          },
+        }),
+      ),
       signedIn("apps", "/apps"),
       signedIn("app-add", "/apps", {
         async prepare(page) {
@@ -187,7 +267,10 @@ export async function openApp(browser) {
         phoneOnly: true,
         async prepare(page) {
           await page.goto(`${own.url}/apps/${ids.app}`);
-          await page.getByRole("button", { name: /^1\.2\.3/ }).click();
+          await page
+            .getByRole("button", { name: /^1\.2\.3/ })
+            .first()
+            .click();
         },
       }),
       signedIn("app-settings", `/apps/${ids.app}`, {
@@ -204,6 +287,13 @@ export async function openApp(browser) {
       signedIn("results", "/results"),
       signedIn("systems", "/systems"),
       signedIn("new-test", "/tests/new"),
+      signedIn("new-test-build", "", {
+        async prepare(page) {
+          await page.goto(`${own.url}/tests/new?build=${ids.build}`);
+          await page.getByText("Options", { exact: true }).click();
+          await page.getByRole("button", { name: /^Remove/ }).waitFor();
+        },
+      }),
       signedIn("missing", "/nothing-here"),
       signedIn("settings", "/settings"),
       signedIn("settings-profile", "/settings/profile"),

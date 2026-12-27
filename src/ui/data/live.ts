@@ -81,6 +81,10 @@ function changeMachine(test: string, change: (all: Machine[]) => Machine[]) {
   }));
 }
 
+/** Shows a test this browser just made without waiting for the news of it. */
+export const showTest = (test: Test) =>
+  live.set(({ tests }) => ({ tests: newestFirst(byId(tests ?? [], test)) }));
+
 const apply: {
   [E in ServerEvent]?: (data: ServerEventData<E>) => void;
 } = {

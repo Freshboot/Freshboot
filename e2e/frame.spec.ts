@@ -100,7 +100,7 @@ test.describe("on a phone", () => {
   test("the sidebar is a sheet and settings go list, then item", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/tests");
     await expect(heading(page, "Tests")).toBeAttached();
     await page.getByRole("button", { name: "Menu" }).click();
     const sheet = page.getByRole("dialog", { name: "Menu" });

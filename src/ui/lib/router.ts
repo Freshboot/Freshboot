@@ -16,9 +16,16 @@ export function usePath(): string {
   return useSyncExternalStore(subscribe, () => window.location.pathname);
 }
 
+/** One value after the "?" of the address, like build in /tests/new?build=b_1. */
+export function useQuery(name: string): string | null {
+  return useSyncExternalStore(subscribe, () =>
+    new URLSearchParams(window.location.search).get(name),
+  );
+}
+
 /** Goes to a page. `replace` leaves no way back to the one before. */
 export function navigate(to: string, { replace = false } = {}) {
-  if (to === window.location.pathname) return;
+  if (to === window.location.pathname + window.location.search) return;
   window.history[replace ? "replaceState" : "pushState"]({}, "", to);
   for (const listener of listeners) listener();
 }

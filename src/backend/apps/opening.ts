@@ -5,8 +5,10 @@
  */
 import { defaultOpenSettings, type OpenSettings } from "../../types/apps.ts";
 import type { HostParams } from "../../types/host-protocol.ts";
+import type { Operation } from "../../types/tests.ts";
 import type { HostFiles } from "../files/host-files.ts";
 import type { HostRegistry } from "../hosts/registry.ts";
+import { Problem } from "../http/errors.ts";
 import { log } from "../log.ts";
 import type { Operations } from "../machines/operations.ts";
 import type { Records } from "../machines/records.ts";
@@ -81,7 +83,10 @@ export class Opening {
       return this.launch(row, test, settings, build.url, target);
     }
     const install = done.find(({ kind }) => kind === "install");
-    if (!install) return this.install(row, test, settings, build);
+    if (!install) {
+      this.install(row, test, settings, build);
+      return;
+    }
     // With "manual" a person goes through the installer and opens the app.
     if (install.state !== "done" || settings.mode === "manual") return;
     const result = install.result as { apps: { id: string; name: string }[] };
@@ -95,16 +100,33 @@ export class Opening {
     }
   }
 
+  /** Installs the file of the test once more on a machine. */
+  installAgain(row: MachineRow, byId: string): Operation {
+    const { records, apps } = this.parts;
+    const test = records.findTest(row.testId);
+    const buildId = test?.setup.build;
+    const build = buildId ? apps.findBuild(buildId) : undefined;
+    const app = build ? apps.find(build.appId) : undefined;
+    const settings = app?.install[row.systemId] ?? defaultOpenSettings;
+    const operation =
+      test && build && this.install(row, test, settings, build, byId);
+    if (!operation) {
+      throw new Problem("not_found", "This test has no file to install");
+    }
+    return operation;
+  }
+
   private install(
     row: MachineRow,
     test: TestRow,
     settings: OpenSettings,
     build: BuildRow,
-  ) {
+    byId = test.ownerId,
+  ): Operation | undefined {
     const { operations, apps, store, hostFiles } = this.parts;
     const file = apps.files(build.id).find(({ id }) => id === row.buildFile);
     if (row.hostId === null || file?.sha256 == null || file.size === null) {
-      return;
+      return undefined;
     }
     const offer = hostFiles.offer(row.hostId, {
       name: file.name,
@@ -112,10 +134,10 @@ export class Opening {
       sha256: file.sha256,
       path: store.pathOf(file.sha256),
     });
-    operations.start(row, {
+    return operations.start(row, {
       kind: "install",
       subject: file.name,
-      byId: test.ownerId,
+      byId,
       params: {
         file: offer.ref,
         mode: settings.mode,
