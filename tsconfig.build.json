@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    "rewriteRelativeImportExtensions": true,
+    "lib": ["ES2024"],
+    "types": ["node"],
+    "rootDir": "./src",
+    "outDir": "./dist/server"
+  },
+  "include": ["src/backend/**/*.ts", "src/types/**/*.ts"],
+  "exclude": ["src/backend/tests/**"]
+}

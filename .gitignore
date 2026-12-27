@@ -17,3 +17,10 @@ AGENTS.md
 .env
 .env.*
 !.env.example
+
+# Go programs, dev data and test output
+go/bin/
+.data/
+e2e/.run/
+*.test
+*.prof
