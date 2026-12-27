@@ -3,6 +3,9 @@ import { EmptyState } from "@/components/empty-state";
 import { SideList } from "@/components/layouts/layouts";
 import { Pane } from "@/components/pane";
 import { ViewTabs } from "@/components/view-tabs";
+import { About } from "@/results/About";
+import { pick } from "@/results/moment";
+import { Notes } from "@/results/Notes";
 import type { Machine, Test } from "@/types/tests";
 import { Activity } from "./Activity";
 import { details, type DetailsTab } from "./details";
@@ -10,7 +13,10 @@ import { MachineApp } from "./MachineApp";
 import { MachineFiles } from "./MachineFiles";
 import { MachineLogs } from "./MachineLogs";
 
-/** The list beside the screen: what happened, files, logs and the app. */
+/**
+ * The list beside the screen: what happened, files, logs, the app and notes.
+ * A closed machine has its facts there instead of what needed it to run.
+ */
 export function MachineDetails({
   test,
   machine,
@@ -27,16 +33,26 @@ export function MachineDetails({
 }) {
   const { t } = useTranslation();
   const { open, tab } = details.use((state) => state);
+  const closed = machine.state.state === "closed";
   // Who only watches sees what is kept, not what is on the machine.
-  const tabs: DetailsTab[] = canChange
-    ? ["activity", "files", "logs", "app"]
-    : ["activity", "logs"];
+  const tabs: DetailsTab[] = closed
+    ? ["activity", "notes", "about"]
+    : canChange
+      ? ["activity", "files", "logs", "app", "notes", "about"]
+      : ["activity", "logs", "notes", "about"];
   const shown = tabs.includes(tab) ? tab : "activity";
   const body = {
-    activity: () => <Activity machine={machine} />,
+    activity: () => (
+      <Activity
+        machine={machine}
+        onPick={closed ? (at) => pick(machine.id, at) : undefined}
+      />
+    ),
     logs: () => <MachineLogs machine={machine} canCollect={usable} />,
     files: () => <MachineFiles machine={machine} onFiles={onFiles} />,
     app: () => <MachineApp test={test} machine={machine} onFiles={onFiles} />,
+    notes: () => <Notes machine={machine} canChange={canChange} />,
+    about: () => <About test={test} machine={machine} />,
   }[shown];
   const needsMachine = shown === "files" || shown === "app";
   return (

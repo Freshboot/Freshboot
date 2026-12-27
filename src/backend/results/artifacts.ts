@@ -579,7 +579,7 @@ async function makeFolder(file: string): Promise<void> {
   await fs.promises.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
 }
 
-export async function hashOf(file: string): Promise<string> {
+async function hashOf(file: string): Promise<string> {
   const hash = createHash("sha256");
   for await (const part of fs.createReadStream(file)) hash.update(part);
   return hash.digest("hex");

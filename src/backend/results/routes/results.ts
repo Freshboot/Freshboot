@@ -11,6 +11,7 @@ import {
   NewNote,
   Test,
 } from "../../../types/tests.ts";
+import { ResultOptions } from "../../../types/results.ts";
 import { userOf } from "../../auth/caller.ts";
 import { can, type Caller } from "../../auth/permissions.ts";
 import { Problem } from "../../http/errors.ts";
@@ -82,11 +83,7 @@ export function resultRoutes(services: Services): Route[] {
       path: "/api/v1/result-options",
       tag,
       summary: "Whether this server records, and how long results stay",
-      response: z.object({
-        record: z.boolean(),
-        keepDays: z.int(),
-        maxStorageGb: z.int(),
-      }),
+      response: ResultOptions,
       handle: () => ({
         record: settings.get("results.record"),
         keepDays: settings.get("results.keepDays"),

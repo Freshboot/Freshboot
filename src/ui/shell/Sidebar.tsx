@@ -220,6 +220,7 @@ function usePage() {
   const route = routeOf(usePath());
   if (route.page === "settings") return "settings";
   if (route.page === "test" || route.page === "machine") return null;
+  if (route.page === "compare") return "results";
   return route.page === "new-test" ? "tests" : route.page;
 }
 

@@ -4,9 +4,11 @@ import { Input } from "@/components/input";
 import { AdvancedBlock } from "@/components/section-card";
 import { Select } from "@/components/select";
 import { Switch } from "@/components/switch";
+import { useLoad } from "@/data/use-load";
 import { formatSize } from "@/lib/format";
 import type { SystemOffer } from "@/types/tests";
 import type { NetworkChoice, Options } from "./options";
+import { ResultOptions } from "@/types/results";
 
 const NETWORKS = ["slow3g", "4g", "badWifi", "satellite"] as const;
 const MINUTES = [10, 30, 60];
@@ -27,6 +29,10 @@ export function OptionsBlock({
 }) {
   const { t } = useTranslation();
   const set = (change: Partial<Options>) => onChange({ ...options, ...change });
+  const server = useLoad("/result-options", ResultOptions, [
+    "settings.changed",
+  ]);
+  const off = server.data?.record === false;
   return (
     <AdvancedBlock title={t("newTest.options")} className="shrink-0">
       <FormRow label={t("newTest.name")}>
@@ -84,9 +90,13 @@ export function OptionsBlock({
           ]}
         />
       </FormRow>
-      <FormRow label={t("newTest.record")}>
+      <FormRow
+        label={t("newTest.record")}
+        hint={off ? t("newTest.recordOff") : undefined}
+      >
         <Switch
-          checked={options.record}
+          checked={options.record && !off}
+          disabled={off}
           onCheckedChange={(record) => set({ record })}
         />
       </FormRow>

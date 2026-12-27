@@ -23,6 +23,7 @@ import {
   PlusIcon,
   StopIcon,
   SyncIcon,
+  TrashIcon,
 } from "@/components/icons";
 import { Input } from "@/components/input";
 import { useConfirm } from "@/components/surface/surface-hooks";
@@ -168,6 +169,21 @@ export function TestTools({
     setDoing(null);
   };
 
+  const remove = async () => {
+    const yes = await confirm({
+      title: t("results.deleteTitle", { name: test.name }),
+      description: t("results.deleteHint"),
+      confirmLabel: t("common.delete"),
+    });
+    if (!yes) return;
+    try {
+      await send("DELETE", `/tests/${test.id}`);
+      navigate("/results", { replace: true });
+    } catch (problem) {
+      toast.error(errorText(t, problem));
+    }
+  };
+
   if (!member) return null;
   return (
     <>
@@ -208,6 +224,12 @@ export function TestTools({
               <DropdownMenuItem onSelect={() => void end()}>
                 <StopIcon />
                 {t("tests.end")}
+              </DropdownMenuItem>
+            )}
+            {canChange && !isOpen && (
+              <DropdownMenuItem variant="danger" onSelect={() => void remove()}>
+                <TrashIcon />
+                {t("results.delete")}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>

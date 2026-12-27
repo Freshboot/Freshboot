@@ -26,14 +26,14 @@ it("sends every option the way the server takes it", () => {
     sizes: { "debian-13": 1 },
     network: "slow3g",
     minutes: 30,
-    record: true,
+    record: false,
     private: true,
   });
   expect(body).toMatchObject({
     systems: [{ size: sizes[1] }],
     network: { conditions: networkPresets.slow3g },
     lifetimeSeconds: 1800,
-    record: true,
+    record: false,
     private: true,
   });
   expect(body.name).toHaveLength(100);

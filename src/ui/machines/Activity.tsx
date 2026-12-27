@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/components/button";
 import { ErrorLine } from "@/components/form-row";
 import { StatusDot, type StatusTone } from "@/components/status";
 import { formatDuration, formatTime } from "@/lib/format";
@@ -65,7 +66,14 @@ const doubled = ({ state }: TimelineEntry) =>
   state !== null && ["copying", "installing", "opening"].includes(state.state);
 
 /** Everything that happened to a machine, with real times. */
-export function Activity({ machine }: { machine: Machine }) {
+export function Activity({
+  machine,
+  onPick,
+}: {
+  machine: Machine;
+  /** Shows that moment in the video and the log of a closed machine. */
+  onPick?: (at: string) => void;
+}) {
   const { t } = useTranslation();
   const { entries, error } = useTimeline(machine.test, machine.id);
   if (!entries) return <Waiting error={error} />;
@@ -106,12 +114,25 @@ export function Activity({ machine }: { machine: Machine }) {
                   <p className="text-small text-fg-dim">{extra.join(" | ")}</p>
                 )}
               </div>
-              <time
-                dateTime={entry.at}
-                className="shrink-0 text-small tabular-nums text-fg-dim"
-              >
-                {formatTime(entry.at)}
-              </time>
+              {onPick ? (
+                <Button
+                  variant="link"
+                  aria-label={t("activity.jump", {
+                    time: formatTime(entry.at),
+                  })}
+                  onClick={() => onPick(entry.at)}
+                  className="shrink-0 self-start text-small tabular-nums"
+                >
+                  {formatTime(entry.at)}
+                </Button>
+              ) : (
+                <time
+                  dateTime={entry.at}
+                  className="shrink-0 text-small tabular-nums text-fg-dim"
+                >
+                  {formatTime(entry.at)}
+                </time>
+              )}
             </li>
           );
         })}

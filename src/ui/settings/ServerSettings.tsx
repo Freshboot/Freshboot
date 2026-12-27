@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { ErrorLine, FormRow } from "@/components/form-row";
 import { SectionCard } from "@/components/section-card";
 import { Select } from "@/components/select";
+import { Switch } from "@/components/switch";
 import { useLoad } from "@/data/use-load";
 import { ask } from "@/lib/api";
 import { DraftField } from "@/settings/DraftField";
@@ -42,6 +43,8 @@ type NumberKey =
   | "machines.idleMinutes"
   | "apps.maxFileMb"
   | "apps.maxStorageGb"
+  | "results.keepDays"
+  | "results.maxStorageGb"
   | "sessions.idleDays"
   | "sessions.maxDays";
 
@@ -76,42 +79,67 @@ export function LimitsSettings() {
   if (!settings) return <Loading error={error} />;
   const row = { settings, save };
   return (
-    <SectionCard title={t("settings.sections.limits")}>
-      <NumberRow
-        {...row}
-        name="machines.perPerson"
-        label={t("settings.limits.perPerson")}
-        hint={t("settings.limits.queueHint")}
-      />
-      <NumberRow
-        {...row}
-        name="machines.total"
-        label={t("settings.limits.total")}
-      />
-      <NumberRow
-        {...row}
-        name="machines.maxMinutes"
-        label={t("settings.limits.maxMinutes")}
-        hint={t("settings.limits.maxMinutesHint")}
-      />
-      <NumberRow
-        {...row}
-        name="machines.idleMinutes"
-        label={t("settings.limits.idleMinutes")}
-        hint={t("settings.limits.idleMinutesHint")}
-      />
-      <NumberRow
-        {...row}
-        name="apps.maxFileMb"
-        label={t("settings.limits.maxFileMb")}
-      />
-      <NumberRow
-        {...row}
-        name="apps.maxStorageGb"
-        label={t("settings.limits.maxStorageGb")}
-        hint={t("settings.limits.maxStorageHint")}
-      />
-    </SectionCard>
+    <>
+      <SectionCard title={t("settings.sections.limits")}>
+        <NumberRow
+          {...row}
+          name="machines.perPerson"
+          label={t("settings.limits.perPerson")}
+          hint={t("settings.limits.queueHint")}
+        />
+        <NumberRow
+          {...row}
+          name="machines.total"
+          label={t("settings.limits.total")}
+        />
+        <NumberRow
+          {...row}
+          name="machines.maxMinutes"
+          label={t("settings.limits.maxMinutes")}
+          hint={t("settings.limits.maxMinutesHint")}
+        />
+        <NumberRow
+          {...row}
+          name="machines.idleMinutes"
+          label={t("settings.limits.idleMinutes")}
+          hint={t("settings.limits.idleMinutesHint")}
+        />
+        <NumberRow
+          {...row}
+          name="apps.maxFileMb"
+          label={t("settings.limits.maxFileMb")}
+        />
+        <NumberRow
+          {...row}
+          name="apps.maxStorageGb"
+          label={t("settings.limits.maxStorageGb")}
+          hint={t("settings.limits.maxStorageHint")}
+        />
+      </SectionCard>
+      <SectionCard title={t("settings.results.title")}>
+        <FormRow
+          label={t("settings.results.record")}
+          hint={t("settings.results.recordHint")}
+        >
+          <Switch
+            checked={settings["results.record"]}
+            onCheckedChange={(on) => void save({ "results.record": on })}
+          />
+        </FormRow>
+        <NumberRow
+          {...row}
+          name="results.keepDays"
+          label={t("settings.results.keepDays")}
+          hint={t("settings.results.keepHint")}
+        />
+        <NumberRow
+          {...row}
+          name="results.maxStorageGb"
+          label={t("settings.results.maxStorageGb")}
+          hint={t("settings.results.storageHint")}
+        />
+      </SectionCard>
+    </>
   );
 }
 

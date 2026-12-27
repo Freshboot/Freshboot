@@ -31,6 +31,8 @@ import {
 import { navigate } from "@/lib/router";
 import { MachineScreen } from "@/machine-screen/MachineScreen";
 import { Page } from "@/shell/Page";
+import { ClosedMachine } from "@/results/ClosedMachine";
+import { MarkButton } from "@/results/Mark";
 import type { Machine, Test } from "@/types/tests";
 import { details, showDetails } from "./details";
 import { MachineDetails } from "./MachineDetails";
@@ -38,7 +40,6 @@ import { ClosingSoon, MachineStateLine } from "./MachineState";
 import { machineNames } from "./names";
 import { useSendFiles } from "./SendFiles";
 import { useMachineActions } from "./use-machine-actions";
-import { useTimeline } from "./use-timeline";
 
 /** Goes through the open machines with Ctrl+Shift and an arrow key. */
 function useSwitchKeys(machines: Machine[], current: string) {
@@ -119,19 +120,11 @@ function NoScreen({
   onClose?: () => void;
 }) {
   const { t } = useTranslation();
-  const { entries } = useTimeline(test.id, machine.id);
-  const { state } = machine;
-  const over = state.state === "closed";
-  const ending = entries?.findLast(({ state }) => state?.state === "closing");
-  const why =
-    machineReason(t, machine) ??
-    (over && ending?.state?.state === "closing"
-      ? t(`machine.closes.${ending.state.reason}`)
-      : undefined);
+  const why = machineReason(t, machine) ?? undefined;
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto">
       <EmptyState
-        title={over ? t("machine.closedTitle") : machineText(t, machine)}
+        title={machineText(t, machine)}
         hint={why}
         action={
           <div className="flex flex-wrap justify-center gap-2">
@@ -197,6 +190,12 @@ export function MachineView({
       tools={
         <>
           {!band && screen && <MachineStateLine machine={machine} />}
+          <MarkButton
+            path={`/machines/${machine.id}/mark`}
+            mark={machine.mark}
+            name={name}
+            canChange={canChange}
+          />
           <Switcher test={test} machine={machine} />
           <IconButton
             label={t("machine.details")}
@@ -256,7 +255,14 @@ export function MachineView({
           edge={band ? "top" : "none"}
           className="relative flex min-h-0 flex-1 flex-col"
         >
-          {screen ? (
+          {state.state === "closed" ? (
+            <ClosedMachine
+              key={machine.id}
+              test={test}
+              machine={machine}
+              canChange={canChange}
+            />
+          ) : screen ? (
             <MachineScreen
               key={machine.id}
               machine={machine}

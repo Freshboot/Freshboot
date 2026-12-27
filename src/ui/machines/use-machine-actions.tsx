@@ -101,7 +101,7 @@ export function useMachineActions(
   const open = () => navigate(`/tests/${machine.test}/${id}`);
 
   const menu: RowAction[] = [
-    ...(hasScreen(machine)
+    ...(hasScreen(machine) || machine.state.state === "closed"
       ? [
           {
             id: "open",

@@ -40,6 +40,7 @@ async function request(
   path: string,
   body?: unknown,
   signal?: AbortSignal,
+  contentType = "application/octet-stream",
 ): Promise<Response> {
   const raw = body instanceof Blob;
   const response = await fetch(`/api/v1${path}`, {
@@ -48,11 +49,7 @@ async function request(
     headers:
       body === undefined
         ? undefined
-        : {
-            "Content-Type": raw
-              ? "application/octet-stream"
-              : "application/json",
-          },
+        : { "Content-Type": raw ? contentType : "application/json" },
     body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
   });
   if (response.ok) return response;
@@ -85,14 +82,18 @@ export async function send(
   await request(method, path, body);
 }
 
-/** A change that answers with something, checked like `get`. A Blob goes as it is. */
+/**
+ * A change that answers with something, checked like `get`. A Blob goes as it
+ * is, as plain bytes unless a content type is given.
+ */
 export async function ask<T extends z.ZodType>(
   method: "POST" | "PUT" | "PATCH",
   path: string,
   body: unknown,
   type: T,
+  contentType?: string,
 ): Promise<z.output<T>> {
-  const response = await request(method, path, body);
+  const response = await request(method, path, body, undefined, contentType);
   return type.parse(await response.json());
 }
 

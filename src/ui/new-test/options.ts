@@ -12,6 +12,7 @@ export interface Options {
   /** Which size by system. Missing is the default. */
   sizes: Record<string, number>;
   network: NetworkChoice;
+  /** Off asks the server not to record, on leaves it to the server. */
   record: boolean;
   /** Zero is the longest the server allows. */
   minutes: number;
@@ -22,7 +23,7 @@ export const noOptions: Options = {
   name: "",
   sizes: {},
   network: "default",
-  record: false,
+  record: true,
   minutes: 0,
   private: false,
 };
@@ -51,7 +52,7 @@ export function newTestOf(
         : network === "off"
           ? { mode: "off" }
           : { conditions: networkPresets[network] },
-    record,
+    record: record ? undefined : false,
     lifetimeSeconds: minutes ? minutes * 60 : undefined,
     private: options.private,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,

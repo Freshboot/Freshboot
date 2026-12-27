@@ -10,5 +10,5 @@
     "e2e/**/*.spec.ts"
   ],
   "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.{mjs,ts}", "e2e/**/*.ts"],
-  "ignoreBinaries": ["go", "gofmt", "golangci-lint"]
+  "ignoreBinaries": ["go", "gofmt", "golangci-lint", "ffmpeg", "ffprobe"]
 }

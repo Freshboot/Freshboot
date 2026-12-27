@@ -18,8 +18,10 @@ import { MissingPage } from "@/pages/MissingPage";
 import { NewTestPage } from "@/new-test/NewTestPage";
 import { useNewTestKeys } from "@/new-test/keys";
 import { SystemsPage } from "@/pages/SystemsPage";
-import { ResultsPage, TestsPage } from "@/pages/TestListPages";
+import { TestsPage } from "@/pages/TestListPages";
 import { MachinePage, StartPage, TestPage } from "@/pages/TestPages";
+import { ComparePage } from "@/results/ComparePage";
+import { ResultsPage } from "@/results/ResultsPage";
 import { AppShell } from "@/shell/AppShell";
 
 const RETRY_MS = 3000;
@@ -43,6 +45,10 @@ function pageFor(route: Route) {
       return <AppPage key={route.app} id={route.app} />;
     case "results":
       return <ResultsPage />;
+    case "compare":
+      return (
+        <ComparePage key={`${route.a}:${route.b}`} a={route.a} b={route.b} />
+      );
     case "systems":
       return <SystemsPage />;
     case "settings":

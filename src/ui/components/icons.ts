@@ -46,6 +46,7 @@ export {
   PencilIcon,
   PeopleIcon,
   PersonIcon,
+  PinIcon,
   PlusIcon,
   PulseIcon,
   QuestionIcon,

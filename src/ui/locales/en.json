@@ -175,7 +175,25 @@
   },
   "results": {
     "empty": "No results yet",
-    "emptyHint": "A test stays here after its machines close"
+    "emptyHint": "A test stays here after its machines close",
+    "show": "Show",
+    "search": "Search tests and apps",
+    "anyMark": "Any mark",
+    "anySystem": "Any system",
+    "systems": "Systems",
+    "system": "{{name}} | {{result}}",
+    "failed": "Failed",
+    "finished": "Finished",
+    "kept": "Removed on",
+    "pinned": "Pinned",
+    "more": "Load more",
+    "pin": "Keep for good",
+    "pinnedHint": "Kept until you delete it",
+    "until": "Kept until {{date}}",
+    "download": "Download all",
+    "delete": "Delete results",
+    "deleteTitle": "Delete the results of {{name}}?",
+    "deleteHint": "Screenshots, videos, logs and notes are deleted for good"
   },
   "apps": {
     "empty": "No apps yet",
@@ -340,7 +358,8 @@
     "timeLongest": "The longest the server allows",
     "minutes_one": "{{count}} minute",
     "minutes_other": "{{count}} minutes",
-    "private": "Only I and admins can see it"
+    "private": "Only I and admins can see it",
+    "recordOff": "An admin turned recording off"
   },
   "missing": {
     "title": "Page not found",
@@ -553,6 +572,15 @@
       "saved": "A token is saved",
       "remove": "Remove token",
       "removed": "Token removed"
+    },
+    "results": {
+      "title": "Results",
+      "record": "Record screens",
+      "recordHint": "Off stops new recordings for everyone",
+      "keepDays": "Keep results for days",
+      "keepHint": "Older tests are removed with their files. Pinned ones stay",
+      "maxStorageGb": "Room for results in GB",
+      "storageHint": "The oldest tests are removed when it is full. Pinned ones stay"
     }
   },
   "people": {
@@ -882,7 +910,9 @@
       "activity": "Activity",
       "files": "Files",
       "logs": "Logs",
-      "app": "App"
+      "app": "App",
+      "notes": "Notes",
+      "about": "About"
     }
   },
   "activity": {
@@ -904,7 +934,8 @@
       "logs": "Collect logs"
     },
     "window": "Window: {{title}}",
-    "note": "Note"
+    "note": "Note",
+    "jump": "Show {{time}} in the video and log"
   },
   "operations": {
     "running": "Running",
@@ -946,7 +977,14 @@
     "download": "Download logs",
     "empty": "Nothing to show",
     "label": "Logs of {{name}}",
-    "onlyLast": "The last {{count}} lines"
+    "search": "Search the log",
+    "errors": "Errors",
+    "source": "Source",
+    "allSources": "All sources",
+    "which": "Which log",
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines",
+    "cut": "Only the start is shown, the download has all of it"
   },
   "machineApp": {
     "none": "No app was installed",
@@ -1008,5 +1046,122 @@
     "save": "Save webhook",
     "remove": "Remove webhook",
     "removed": "Webhook removed"
+  },
+  "compare": {
+    "action": "Compare",
+    "hint": "Pick two tests of one app to compare them",
+    "title": "Compare",
+    "open": "Open machine",
+    "notTested": "Not tested",
+    "noPicture": "No screenshot"
+  },
+  "mark": {
+    "title": "Mark",
+    "comment": "Comment",
+    "set": "Set mark",
+    "change": "Mark of {{name}}: {{verdict}}",
+    "dialog": "How did {{name}} go?",
+    "hint": "Only people set a mark. It is kept with the results",
+    "by": "Set by {{name}}, {{time}}",
+    "gone": "a deleted account",
+    "verdict": {
+      "works": "Works",
+      "problem": "Problem",
+      "unchecked": "Not checked"
+    }
+  },
+  "shots": {
+    "moment": {
+      "opened": "App opened",
+      "no_window": "No window seen",
+      "unverified": "App not checked",
+      "failed": "Something failed",
+      "closing": "Before closing"
+    },
+    "byHand": "Taken by hand",
+    "byHandNumber": "Screenshot {{number}}",
+    "edited": "Edited",
+    "of": "{{name}}, {{moment}}",
+    "none": "No screenshots",
+    "noneHint": "Take one while a machine runs. Freshboot also takes them when the app opens, when something fails and before closing",
+    "downloadAll": "Download all screenshots",
+    "edit": "Draw on a copy",
+    "editTitle": "Edit a copy | {{name}}",
+    "tool": "Tool",
+    "tools": {
+      "box": "Box",
+      "arrow": "Arrow",
+      "text": "Text",
+      "blur": "Blur"
+    },
+    "text": "Text to place",
+    "undo": "Undo",
+    "save": "Save copy",
+    "saved": "Copy saved",
+    "editHint": "Drag, or click two corners. With the keyboard, move with the arrows and press Enter",
+    "editFailed": "The picture could not be edited",
+    "typeFirst": "Type the text first",
+    "canvas": "Picture of {{name}} to draw on"
+  },
+  "video": {
+    "label": "Recording of {{name}}",
+    "incomplete": "Recording incomplete. The end is missing",
+    "recording": "Still recording. This is what has arrived so far",
+    "arriving": "The rest of the recording is still arriving",
+    "speed": "Speed",
+    "download": "Download video",
+    "markers": "Jump to",
+    "clipStart": "Clip starts here",
+    "clipEnd": "Clip ends here",
+    "clip": "Download clip",
+    "from": "From {{time}}",
+    "to": "to {{time}}",
+    "which": "Recording",
+    "at": "Started {{time}}",
+    "none": "No recording",
+    "noneHint": "Recording was off, or the screen never showed a picture"
+  },
+  "closed": {
+    "show": "Show",
+    "video": "Video",
+    "screenshots": "Screenshots",
+    "logs": "Logs",
+    "noPicture": "No picture was kept",
+    "lastPicture": "The last picture of {{name}}"
+  },
+  "notes": {
+    "new": "Write a note",
+    "add": "Add note",
+    "none": "No notes yet"
+  },
+  "about": {
+    "app": "App",
+    "version": "Version",
+    "build": "Build",
+    "file": "File",
+    "size": "Size",
+    "sha256": "SHA-256",
+    "url": "Address",
+    "system": "System",
+    "systemVersion": "System version",
+    "built": "System built",
+    "host": "Host",
+    "hardware": "Hardware",
+    "cores_one": "{{count}} core, {{memory}} memory",
+    "cores_other": "{{count}} cores, {{memory}} memory",
+    "networkTitle": "Network",
+    "network": {
+      "internet": "Internet",
+      "off": "No network"
+    },
+    "delay": "{{ms}} ms delay",
+    "down": "{{kbps}} kbit/s down",
+    "up": "{{kbps}} kbit/s up",
+    "loss": "{{percent}}% loss",
+    "person": "Person",
+    "opened": "Opened",
+    "closed": "Closed",
+    "comment": "Comment",
+    "unknown": "Unknown"
   }
 }

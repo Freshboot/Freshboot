@@ -8,7 +8,7 @@ import type {
 } from "../../types/tests.ts";
 import { visible } from "../../types/text.ts";
 
-export interface ReportFile {
+interface ReportFile {
   kept: KeptFile;
   /** Where it is in the zip, from the report. */
   name: string;
@@ -37,7 +37,7 @@ code, .wrap { overflow-wrap: anywhere; }
 .wrap { white-space: pre-wrap; }
 `;
 
-export function escape(text: string): string {
+function escape(text: string): string {
   return visible(text)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -65,7 +65,7 @@ const moments = {
   closing: "Right before closing",
 };
 
-export function caption({ moment, copyOf, at }: KeptFile): string {
+function caption({ moment, copyOf, at }: KeptFile): string {
   const why = copyOf ? "Edited copy" : moment ? moments[moment] : "By a person";
   return `${why}, ${time(at)}`;
 }

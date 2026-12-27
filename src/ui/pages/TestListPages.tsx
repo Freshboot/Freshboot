@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { AddButton } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
-import { BeakerIcon, ChecklistIcon } from "@/components/icons";
+import { BeakerIcon } from "@/components/icons";
 import { TableLayout } from "@/components/layouts/layouts";
 import { live } from "@/data/live";
 import { useCan } from "@/data/session";
@@ -40,28 +40,6 @@ export function TestsPage() {
             <Waiting error={error} />
           )}
         </TableLayout>
-      )}
-    </Page>
-  );
-}
-
-export function ResultsPage() {
-  const { t } = useTranslation();
-  const all = live.use((state) => state.tests);
-  const error = live.use((state) => state.error);
-  const tests = all?.filter((test) => test.state === "finished");
-  return (
-    <Page crumbs={[{ label: t("nav.results"), icon: <ChecklistIcon /> }]}>
-      {!tests ? (
-        <Waiting error={error} />
-      ) : tests.length === 0 ? (
-        <EmptyState
-          icon={ChecklistIcon}
-          title={t("results.empty")}
-          hint={t("results.emptyHint")}
-        />
-      ) : (
-        <TestsTable tests={tests} label={t("nav.results")} />
       )}
     </Page>
   );

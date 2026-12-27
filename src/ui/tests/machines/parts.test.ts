@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { childOf, parentOf } from "@/machines/guest-path";
-import { readLog } from "@/machines/log-lines";
+import { readLog } from "@/results/log-lines";
 import { machineNames } from "@/machines/names";
 import type { Machine } from "@/types/tests";
 

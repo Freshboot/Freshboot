@@ -9,10 +9,41 @@ import { RowContextMenu, RowMenuButton } from "@/components/row-actions";
 import { SystemIcon } from "@/components/system-icon";
 import { hasScreen, machineReason, machineText } from "@/lib/machines";
 import { MachineThumbnail } from "@/machine-screen/MachineThumbnail";
-import type { Machine } from "@/types/tests";
+import { MarkBadge } from "@/results/Mark";
+import type { KeptFile, Machine } from "@/types/tests";
 import { showDetails } from "./details";
 import { ClosingSoon, MachineStateLine } from "./MachineState";
-import { useMachineActions } from "./use-machine-actions";
+import { artifactUrl, useMachineActions } from "./use-machine-actions";
+
+/** What a closed machine shows in place of its screen. */
+function Kept({ name, files }: { name: string; files: KeptFile[] }) {
+  const { t } = useTranslation();
+  const shot = files.findLast(({ kind }) => kind === "screenshot");
+  const video = files.findLast(({ kind }) => kind === "recording");
+  if (shot) {
+    return (
+      <img
+        src={artifactUrl(shot.id)}
+        alt={t("closed.lastPicture", { name })}
+        loading="lazy"
+        className="h-full w-full object-contain"
+      />
+    );
+  }
+  if (video) {
+    return (
+      <video
+        src={artifactUrl(video.id)}
+        preload="metadata"
+        muted
+        aria-hidden
+        tabIndex={-1}
+        className="pointer-events-none h-full w-full object-contain"
+      />
+    );
+  }
+  return <span className="p-3 text-fg-dim">{t("closed.noPicture")}</span>;
+}
 
 /** One machine on the wall: its live picture, its state and what to do. */
 export function MachineCard({
@@ -20,6 +51,7 @@ export function MachineCard({
   name,
   canChange,
   onFiles,
+  files,
   width,
   height,
 }: {
@@ -28,9 +60,10 @@ export function MachineCard({
   name: string;
   canChange: boolean;
   onFiles: (machine: Machine, files: File[]) => void;
+  /** What is kept of this machine, oldest first. */
+  files: KeptFile[];
   width?: number;
-  /** Missing for a closed machine, which has no picture. */
-  height?: number;
+  height: number;
 }) {
   const { t } = useTranslation();
   const actions = useMachineActions(machine, { canChange, onFiles });
@@ -38,6 +71,7 @@ export function MachineCard({
   const { state, progress } = machine;
   const reason = machineReason(t, machine);
   const failed = state.state === "failed" || state.state === "no_window";
+  const closed = state.state === "closed";
   // A narrow card, and any card on a phone, keeps its buttons in the menu.
   const wide = width !== undefined && width >= 340;
   // A large card gets a sharper picture. It is a new connection each time.
@@ -93,40 +127,43 @@ export function MachineCard({
           </>
         }
       >
-        {height !== undefined && (
-          <Pane className="flex flex-1 flex-col">
-            <DropZone
-              onFiles={usable ? (files) => onFiles(machine, files) : undefined}
-              className="flex min-h-0 flex-1 flex-col"
+        <Pane className="flex flex-1 flex-col">
+          <DropZone
+            onFiles={usable ? (files) => onFiles(machine, files) : undefined}
+            className="flex min-h-0 flex-1 flex-col"
+          >
+            <button
+              type="button"
+              aria-label={t("machine.openNamed", { name })}
+              onClick={actions.open}
+              className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
             >
-              <button
-                type="button"
-                aria-label={t("machine.openNamed", { name })}
-                onClick={actions.open}
-                className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
-              >
-                {hasScreen(machine) ? (
-                  <MachineThumbnail
-                    key={sharpness}
-                    machine={machine.id}
-                    name={name}
-                    width={sharpness}
-                  />
-                ) : (
-                  <span className="p-3 text-fg-dim">
-                    {machineText(t, machine)}
-                  </span>
-                )}
-              </button>
-            </DropZone>
-          </Pane>
-        )}
+              {hasScreen(machine) ? (
+                <MachineThumbnail
+                  key={sharpness}
+                  machine={machine.id}
+                  name={name}
+                  width={sharpness}
+                />
+              ) : closed ? (
+                <Kept name={name} files={files} />
+              ) : (
+                <span className="p-3 text-fg-dim">
+                  {machineText(t, machine)}
+                </span>
+              )}
+            </button>
+          </DropZone>
+        </Pane>
         <Pane
           area="frame"
-          edge={height === undefined ? "none" : "top"}
+          edge="top"
           className="flex shrink-0 flex-col gap-1 px-3 py-1"
         >
-          <MachineStateLine machine={machine} />
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <MachineStateLine machine={machine} />
+            {(closed || machine.mark) && <MarkBadge mark={machine.mark} />}
+          </div>
           {progress?.percent !== undefined && (
             <Meter percent={progress.percent} fill="accent" />
           )}

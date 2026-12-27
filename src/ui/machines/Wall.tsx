@@ -1,8 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { isOpen } from "@/lib/machines";
-import type { Machine } from "@/types/tests";
+import type { KeptFile, Machine } from "@/types/tests";
 import { MachineCard } from "./MachineCard";
 import { machineNames } from "./names";
 import { arrange, cardWidth, type WallSpace } from "./wall-layout";
@@ -15,18 +14,21 @@ const CHROME = 84;
 const GAP = 12;
 const MIN_CARD = 248;
 const MIN_PICTURE = 160;
-/** The card of a closed machine, which has no picture. */
-const CLOSED = 132;
-
-/** Every machine of a test side by side, as large as the page allows. */
+/**
+ * Every machine of a test side by side, as large as the page allows. A closed
+ * one stays in its place with the last thing seen of it.
+ */
 export function Wall({
   machines,
   canChange,
   onFiles,
+  files,
 }: {
   machines: Machine[];
   canChange: boolean;
   onFiles: (machine: Machine, files: File[]) => void;
+  /** What is kept of the test. */
+  files: KeptFile[];
 }) {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
@@ -52,34 +54,29 @@ export function Wall({
   }, []);
 
   const names = machineNames(machines);
-  const places = machines.map((_, at) => at);
-  const open = places.filter((at) => isOpen(machines[at]!));
-  const closed = places.filter((at) => !isOpen(machines[at]!));
-  const shapes = open.map((at) => SHAPES[machines[at]!.system.form]);
-  const across = size
-    ? Math.max(1, Math.floor((size.width + GAP) / (MIN_CARD + GAP)))
-    : 1;
+  const shapes = machines.map((machine) => SHAPES[machine.system.form]);
   const space: WallSpace | null = size && {
     width: size.width,
-    height: size.height - Math.ceil(closed.length / across) * (CLOSED + GAP),
+    height: size.height,
     gap: GAP,
     chrome: CHROME,
     minCard: MIN_CARD,
     minPicture: MIN_PICTURE,
   };
-  const card = (at: number, height?: number, width?: number) => (
+  const card = (at: number, height: number, width?: number) => (
     <MachineCard
       key={machines[at]!.id}
       machine={machines[at]!}
       name={names[at]!}
       canChange={canChange}
       onFiles={onFiles}
+      files={files.filter((file) => file.machine === machines[at]!.id)}
       width={width}
       height={height}
     />
   );
   const placed =
-    space && !isMobile && open.length ? arrange(shapes, space) : null;
+    space && !isMobile && machines.length ? arrange(shapes, space) : null;
   return (
     <div
       ref={box}
@@ -94,7 +91,7 @@ export function Wall({
               <div key={row[0]} className="flex shrink-0 justify-center gap-3">
                 {row.map((at) =>
                   card(
-                    open[at]!,
+                    at,
                     placed.picture + CHROME,
                     cardWidth(shapes[at]!, placed.picture, space),
                   ),
@@ -102,20 +99,13 @@ export function Wall({
               </div>
             ))
           : // One below the other. A phone gets most of the page, not all.
-            open.map((machine, at) =>
+            machines.map((_, at) =>
               card(
-                machine,
+                at,
                 CHROME +
                   Math.min(space.width / shapes[at]!, space.height * 0.6),
               ),
             ))}
-      {space && closed.length > 0 && (
-        <div className="flex shrink-0 flex-wrap justify-center gap-3">
-          {closed.map((at) =>
-            card(at, undefined, isMobile ? undefined : MIN_CARD),
-          )}
-        </div>
-      )}
     </div>
   );
 }

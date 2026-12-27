@@ -34,6 +34,7 @@ export type Route =
   | { page: "tests" | "new-test" | "apps" | "results" | "systems" | "missing" }
   | { page: "app"; app: string }
   | { page: "test"; test: string }
+  | { page: "compare"; a: string; b: string }
   | { page: "machine"; test: string; machine: string }
   | { page: "settings"; section: string | null };
 
@@ -54,6 +55,9 @@ export function routeOf(path: string): Route {
       return { page: "machine", test: second, machine: third };
     }
     return { page: "missing" };
+  }
+  if (first === "results" && second && third && ID.test(third)) {
+    return { page: "compare", a: second, b: third };
   }
   if (third) return { page: "missing" };
   if (first === "settings") {

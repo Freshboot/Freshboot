@@ -1,10 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCanChange } from "@/apps/actions";
-import { Badge } from "@/components/badge";
 import { Button } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
 import { BeakerIcon } from "@/components/icons";
+import { Pane } from "@/components/pane";
 import { live } from "@/data/live";
 import { useLoad } from "@/data/use-load";
 import { MachineView } from "@/machines/MachineView";
@@ -14,13 +14,19 @@ import { Wall } from "@/machines/Wall";
 import { isOpen } from "@/lib/machines";
 import { navigate } from "@/lib/router";
 import { Waiting } from "@/pages/Waiting";
+import { useFiles } from "@/results/files";
+import { Screenshots } from "@/results/Screenshots";
+import { TestBar, type TestView } from "@/results/TestBar";
 import { Page } from "@/shell/Page";
 import { Test } from "@/types/tests";
 
 /** One test from what is kept current, or asked for when it is an old one. */
 function useTest(id: string) {
   const known = live.use((state) => state.tests?.find((one) => one.id === id));
-  const { data, error } = useLoad(`/tests/${id}`, Test);
+  const { data, error } = useLoad(`/tests/${id}`, Test, [
+    "test.changed",
+    "machine.changed",
+  ]);
   return { test: known ?? data, error };
 }
 
@@ -42,6 +48,8 @@ function TestWall({ test }: { test: Test }) {
   const { t } = useTranslation();
   const canChange = useCanChange()(test);
   const files = useSendFiles();
+  const kept = useFiles(test.id);
+  const [view, setView] = useState<TestView>("machines");
   const closed = !test.machines.some(isOpen);
   return (
     <Page
@@ -52,16 +60,31 @@ function TestWall({ test }: { test: Test }) {
       tools={<TestTools test={test} canChange={canChange} />}
     >
       {files.dialog}
-      {closed && (
-        <p className="shrink-0 px-3 pt-3 text-fg-dim">
-          <Badge>{t("tests.state.finished")}</Badge> {t("tests.allClosed")}
-        </p>
-      )}
-      <Wall
-        machines={test.machines}
+      <TestBar
+        test={test}
+        view={view}
+        onView={setView}
+        closed={closed}
         canChange={canChange}
-        onFiles={files.send}
       />
+      <Pane edge="top" className="flex min-h-0 flex-1 flex-col">
+        {view === "machines" ? (
+          <Wall
+            machines={test.machines}
+            canChange={canChange}
+            onFiles={files.send}
+            files={kept.files ?? []}
+          />
+        ) : (
+          <Screenshots
+            test={test}
+            machines={test.machines}
+            files={kept.files}
+            canChange={canChange}
+            downloadAll
+          />
+        )}
+      </Pane>
     </Page>
   );
 }
@@ -70,7 +93,7 @@ export function TestPage({ id }: { id: string }) {
   const { t } = useTranslation();
   const { test, error } = useTest(id);
   if (!test) return <NotThere title={t("tests.one")} error={error} />;
-  return <TestWall test={test} />;
+  return <TestWall key={test.id} test={test} />;
 }
 
 export function MachinePage({ id, machine }: { id: string; machine: string }) {

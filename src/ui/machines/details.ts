@@ -1,6 +1,7 @@
 import { createStore } from "@/data/store";
 
-export type DetailsTab = "activity" | "files" | "logs" | "app";
+export type DetailsTab =
+  "activity" | "files" | "logs" | "app" | "notes" | "about";
 
 /** The side list of the machine view. It stays as it is between machines. */
 export const details = createStore<{ open: boolean; tab: DetailsTab }>({
