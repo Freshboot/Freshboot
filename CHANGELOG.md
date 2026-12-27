@@ -99,3 +99,12 @@
 - Links end on their own, can have a password and a QR code, and can be ended at once for everyone who has them open
 - See who is watching a machine, ask for control, give it and take it back
 - Admins choose if people without an account can open links and how long links can last
+- Two step codes from an authenticator app, with 10 backup codes. Admins can require them for a role and reset them for a person
+- Single sign on with OpenID Connect, like Keycloak, Authentik, Entra ID or Google, with roles from groups and allowed email domains
+- Link your account to single sign on. Once an admin signed in that way, passwords can be turned off, and a command on the server brings them back
+- A page for each person with their last visit, two step codes, linked accounts, sessions, API keys and shared links
+- Choose what happens to the apps and tests of a person you remove: keep them, give them to somebody or delete them
+- Filter the audit log by person, action and day, export it as CSV or JSON lines, and choose how long to keep it
+- Limits for everyone but admins: machines at once, longest time, largest machine, Windows, apps from links and sharing outside
+- Version, uptime and disk use of the server, and a diagnostics file for bug reports without names, addresses and secrets
+- Metrics for Prometheus at `/metrics`, off until you make a token

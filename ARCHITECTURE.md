@@ -26,7 +26,7 @@ browser  -- /api/v1, /ws/v1 -->  server  <-- /host/v1 --  freshboot-host  -- ser
 
 ### Server folders
 
-`src/backend/<area>/` holds one topic: `auth`, `users`, `hosts`, `machines` (with the tests they belong to), `files`, `apps`, `results`, `share`, `settings`, `audit`, `http`, `db` and `events`. A folder appears with its first code.
+`src/backend/<area>/` holds one topic: `auth`, `sso`, `users`, `hosts`, `machines` (with the tests they belong to), `files`, `apps`, `results`, `share`, `settings`, `audit`, `metrics`, `server-info`, `http`, `db` and `events`. A folder appears with its first code.
 
 - Routes are in `<area>/routes/` and stay thin: read the input, call the area, return the answer.
 - `services.ts` makes one object of each area at the start. Routes get it as an argument. There are no global objects.
@@ -686,6 +686,8 @@ Everything is under `/api/v1`. The UI has no other way in, so whatever the UI ca
 | Member | See and share         | Nothing                  | See, share and change |
 | Admin  | See, share and change | See, share and change    | See, share and change |
 
+`limitsFor` in `auth/limits.ts` says how much a role may do: machines at once, longest time, largest machine, Windows, apps from links and links for people without an account. Admins only have the limits that count for everyone, the `members.*` settings add to them for all others. It is asked on every use, so a new limit also counts for links that are out there.
+
 `FRESHBOOT_DEV=1` makes everyone who is not signed in the admin `dev`.
 
 ### Live news
@@ -708,9 +710,32 @@ Everything is under `/api/v1`. The UI has no other way in, so whatever the UI ca
 - An API key starts with `fbk_` and is sent as `Authorization: Bearer`. It has a role of its own, but never more than its owner has right now.
 - Invites and links for a new password work once. The token is after the `#`, so it is not in the log of a proxy.
 - The database only has hashes of tokens and keys.
-- `startSession` in `auth/routes/auth.ts` is the only place that starts a session. A second step or another way to sign in goes before it, and `SignInResult` has room for more kinds of answers.
+- `arrive` in `auth/arrivals.ts` is where every way to sign in ends. It starts the session, or says that a code is missing. Until that comes, a sealed cookie that lasts 10 minutes knows who it is. A new password makes it worthless.
+- Turning on codes, linking an account and the like ask for the password again, so a browser left open is not enough.
+- Removing a person removes their sessions, keys and links. Their apps and tests stay without an owner, go to somebody else or are deleted, see `users/leaving.ts`.
 
 `Gate` in `auth/gate.ts` answers for every request who it is and where it comes from. It also watches what stays open: a socket or event stream ends at once when its session or key does, and within 15 seconds when the time is up or a command ended it.
+
+### Two step codes
+
+`auth/second-step.ts`, with the codes of RFC 6238 in `totp.ts`.
+
+- The secret, the hashes of the 10 backup codes and the time of the last used code are sealed together in the account. Each code works once.
+- Wrong codes make the next try wait. Only somebody with the password gets that far, so nobody else can lock the person out.
+- `auth.codeRoles` names the roles that need codes. People set them up at their next sign in, sessions that are there go on. Whoever comes from single sign on is not asked, unless `auth.codeAfterSso` is on. API keys never are.
+- A link for a new password does not take the codes away. An admin does that, or `reset-codes` on the server.
+
+### Single sign on
+
+`src/backend/sso`, OpenID Connect with `openid-client`: the code flow with PKCE, state and nonce. What has to come back is in a sealed cookie, and each state works once.
+
+- An account at a provider is found by the provider and its subject, never by email. An email that is not confirmed there is not stored. When a confirmed one belongs to an account here, the sign in is refused, and the person links the two while signed in.
+- With roles from groups, the groups decide at every sign in, the highest role counts and without a match it is the default role. The last admin stays one.
+- The issuer can't change while accounts use the provider, and the saved secret is never sent to a new issuer.
+- A provider may be on a private network, but never at a link local address, where clouds have their secrets.
+- Why a sign in failed is in the audit log. The person gets one of `ssoProblems` and no details.
+- `auth.passwords` can only be off when an admin who may sign in has done so with single sign on. After that nothing can take away the last such way in. `allow-passwords` on the server turns passwords on again.
+- `tests/lib/provider.ts` is a small provider that tests can make lie.
 
 ### What protects the browser
 
@@ -724,20 +749,28 @@ Everything is under `/api/v1`. The UI has no other way in, so whatever the UI ca
 
 Every change by a person is an entry: `audit.write(context, …)` with an action from `src/types/audit.ts`. Triggers in the database refuse to change or delete entries. Each entry has a hash over itself and the one before, and the newest hash is kept too, so `GET /api/v1/audit/check` finds a change made around that. Someone with the database file could write a whole new log, so keep the head elsewhere if that matters. Secrets never go in.
 
+Entries older than `audit.keepDays` are removed from the start of the log only, and the hash where the rest begins is kept, so the check still works. An export has everything that fits the filter, oldest first, and is an entry itself. Cells of a CSV that a spreadsheet would run get a `'` in front.
+
 ### Settings
 
 `src/types/settings.ts` has each setting with its type and default. The table only has what was changed. Secrets are not settings: `vault.seal(context, value)` seals them with the key in `/data/keys/vault-key`, and they go in the table of what they belong to.
 
 ### Commands on the server
 
-`freshboot-server list-users` and `freshboot-server reset-password <user>` work without signing in, also while the server runs. They are `node main.js` with arguments and need `FRESHBOOT_DATA`. In the container they run as the user of the server on their own: `docker exec freshboot freshboot-server list-users`.
+`freshboot-server list-users`, `reset-password <user>`, `reset-codes <user>` and `allow-passwords` work without signing in, also while the server runs. So whoever has the server always gets in again. They are `node main.js` with arguments and need `FRESHBOOT_DATA`. In the container they run as the user of the server on their own: `docker exec freshboot freshboot-server list-users`.
+
+### Diagnostics and metrics
+
+`GET /api/v1/server/diagnostics` is a file for bug reports: versions, checks, facts about hosts, settings that are not private and the last errors. `server-info/scrub.ts` takes out tokens, addresses, emails and every name people gave something here. A test plants such things and looks for them in the file. Something new in the file has to be safe without the scrubber too.
+
+`/metrics` has numbers for Prometheus: machines by state and system, start times, failures and the memory of hosts. It answers 404 until an admin makes a token. The database has only its hash. The counters begin at zero with every start of the server.
 
 ## Web UI
 
 `src/ui`. The shared parts are in `components/` (see its README). The rest:
 
 - `shell/`: the frame with the sidebar, the tool row and the status bar, and the sheet on a phone. `Page` gives a page its tool row, heading and window title.
-- `lib/router.ts`: a few lines of our own instead of a router library. Every place has an address, like `/tests/:id/:machine` or `/settings/:section`, so reload and back work. There are no tabs inside the app.
+- `lib/router.ts`: a few lines of our own instead of a router library. Every place has an address, like `/tests/:id/:machine` or `/settings/:section/:item`, so reload and back work. There are no tabs inside the app.
 - `data/`: `session.ts` knows who is signed in. `live.ts` holds the one event stream of the app, with open tests, systems, hosts and jobs. A page loads the rest with `useLoad`, which loads again on an event or `reset`.
 - `find/`: the Find box. What it can find comes from sources added with `registerFindSource`.
 - `first-run/`: the page after the first account. It shows what the host found about its server and builds the first system. Without a host it leads to adding one.
