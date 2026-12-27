@@ -12,12 +12,18 @@ export type Db = BetterSQLite3Database & { $client: Sqlite.Database };
 const WAIT_MS = 5000;
 
 /**
+ * Locks this process holds. Without this the garbage collector could close one
+ * that nothing else points at, and the lock would be gone.
+ */
+const held = new Set<Sqlite.Database>();
+
+/**
  * Makes sure only one server uses a database. The lock is on a file of its
  * own, so commands can still open the database, and the kernel lets go of it
  * when the process dies.
  */
-function lock(dir: string): Sqlite.Database {
-  const file = new Sqlite(path.join(dir, "server.lock"), { timeout: WAIT_MS });
+function lock(dir: string, waitMs: number): Sqlite.Database {
+  const file = new Sqlite(path.join(dir, "server.lock"), { timeout: waitMs });
   try {
     file.exec("BEGIN EXCLUSIVE");
   } catch (error) {
@@ -27,6 +33,7 @@ function lock(dir: string): Sqlite.Database {
       cause: error,
     });
   }
+  held.add(file);
   return file;
 }
 
@@ -46,13 +53,17 @@ export interface OpenDatabase {
   close(): void;
 }
 
-/** Opens the database for the server and brings it up to date. */
-export function openDatabase(dir: string): OpenDatabase {
-  const held = lock(dir);
+/**
+ * Opens the database for the server and brings it up to date. It waits a
+ * moment for a server that is just stopping.
+ */
+export function openDatabase(dir: string, waitMs = WAIT_MS): OpenDatabase {
+  const file = lock(dir, waitMs);
   let sqlite: Sqlite.Database | undefined;
   const close = () => {
     sqlite?.close();
-    held.close();
+    file.close();
+    held.delete(file);
   };
   try {
     sqlite = open(dir, false);

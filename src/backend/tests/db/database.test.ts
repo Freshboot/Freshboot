@@ -135,17 +135,24 @@ it("lets one server use a database, until it dies", async () => {
   const other = spawn(
     process.execPath,
     [
+      "--expose-gc",
       "--input-type=module",
       "-e",
       `import { openDatabase } from ${JSON.stringify(path.join(backend, "db/database.ts"))};
        openDatabase(${JSON.stringify(dir)});
+       // Nothing points at it now, and it has to hold anyway.
+       for (let i = 0; i < 3; i++) {
+         globalThis.gc();
+         await new Promise((done) => setTimeout(done, 20));
+       }
        console.log("open");
        setInterval(() => {}, 1000);`,
     ],
     { stdio: ["ignore", "pipe", "inherit"] },
   );
+  onTestFinished(() => void other.kill("SIGKILL"));
   await once(other.stdout, "data");
-  expect(() => openDatabase(dir)).toThrow("Another Freshboot server");
+  expect(() => openDatabase(dir, 100)).toThrow("Another Freshboot server");
   other.kill("SIGKILL");
   await once(other, "exit");
   const { db, close } = openDatabase(dir);
