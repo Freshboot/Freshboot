@@ -9,14 +9,12 @@
 // Fails on any serious or critical finding that exceptions.json does not
 // explain, and on a Tab stop that is hidden or shows no focus.
 
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
-import { startServer } from "../../src/backend/server.ts";
+import { openApp, openView } from "../lib/app.mjs";
 import { runAxe } from "./axe.mjs";
 import { explain } from "./findings.mjs";
 import { walkFocus } from "./keyboard.mjs";
@@ -66,58 +64,6 @@ async function pool(jobs, work) {
   );
 }
 
-/** The real server with a fake host, serving the built UI. */
-async function startApp() {
-  const dataDir = fs.mkdtempSync(
-    path.join(os.tmpdir(), "freshboot-a11y-data-"),
-  );
-  const server = await startServer({
-    port: 0,
-    bind: "127.0.0.1",
-    dataDir,
-    trustProxy: [],
-    dev: true,
-  });
-  const url = `http://127.0.0.1:${server.port}`;
-  const connected = once(server.services.hosts.news, "settled");
-  const host = spawn(
-    path.join(root, "go/bin/freshboot-host"),
-    [
-      "--fake",
-      `--server=${url}`,
-      `--token-file=${path.join(dataDir, "keys/host-token")}`,
-    ],
-    { stdio: "ignore" },
-  );
-  const ended = once(host, "exit");
-  const stop = async () => {
-    host.kill();
-    await ended;
-    await server.close();
-    fs.rmSync(dataDir, { recursive: true });
-  };
-  await Promise.race([
-    connected,
-    ended.then(() => {
-      throw new Error("the fake host stopped, run npm run build:go first");
-    }),
-  ]);
-  return { url, stop };
-}
-
-/** One page in one look and size. `look` is the color scheme for the app. */
-async function openView(browser, view) {
-  const context = await browser.newContext({
-    ...screenOptions(view.size),
-    colorScheme: view.scheme,
-  });
-  const page = await context.newPage();
-  await page.goto(view.url);
-  await page.waitForSelector(view.ready);
-  await page.waitForTimeout(500);
-  return { context, page };
-}
-
 async function checkViews(browser, views) {
   const results = [];
   await pool(views, async (view) => {
@@ -125,7 +71,7 @@ async function checkViews(browser, views) {
     results.push(result);
     let context;
     try {
-      const opened = await openView(browser, view);
+      const opened = await open(browser, view);
       context = opened.context;
       result.findings = await runAxe(opened.page);
       await opened.page.screenshot({
@@ -139,18 +85,20 @@ async function checkViews(browser, views) {
   return results;
 }
 
-function appViews(app) {
-  return ["dark", "light"].flatMap((look) =>
-    SIZES.map((size) => ({
-      screen: "hosts",
-      look,
-      scheme: look,
-      size,
-      url: app.url,
-      ready: "main li",
-    })),
+const appViews = (views) =>
+  ["dark", "light"].flatMap((look) =>
+    SIZES.flatMap((size) =>
+      views
+        .filter((view) => !view.phoneOnly || screenOptions(size).isMobile)
+        .map((view) => ({ ...view, look, scheme: look, size })),
+    ),
   );
-}
+
+const open = (browser, view) =>
+  openView(browser, view, {
+    ...screenOptions(view.size),
+    colorScheme: view.scheme,
+  });
 
 function galleryViews(base) {
   const view = (look, size, open, state) => ({
@@ -173,7 +121,7 @@ function galleryViews(base) {
 async function keyboardPart(browser, views) {
   let ok = true;
   for (const view of views) {
-    const { context, page } = await openView(browser, view);
+    const { context, page } = await open(browser, view);
     const { stops, faults } = await walkFocus(page);
     console.log(
       `${faults.length ? "FAIL" : "ok  "}  keyboard: ${view.screen}, ${stops} stops`,
@@ -191,8 +139,6 @@ async function main() {
   const results = [];
   let ok = true;
   try {
-    const app = await startApp();
-    stops.push(app.stop);
     // The gallery is only in the dev server.
     const vite = await createServer({
       root,
@@ -204,8 +150,11 @@ async function main() {
     const gallery = `http://127.0.0.1:${vite.httpServer.address().port}`;
     const browser = await chromium.launch();
     stops.push(() => browser.close());
-    if (PARTS.includes("app"))
-      results.push(...(await checkViews(browser, appViews(app))));
+    if (PARTS.includes("app")) {
+      const app = await openApp(browser);
+      stops.push(app.stop);
+      results.push(...(await checkViews(browser, appViews(app.views))));
+    }
     if (PARTS.includes("gallery"))
       results.push(...(await checkViews(browser, galleryViews(gallery))));
     if (PARTS.includes("keyboard"))

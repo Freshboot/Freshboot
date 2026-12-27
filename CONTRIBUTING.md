@@ -21,7 +21,7 @@ Open http://localhost:5190. The server restarts when you change it, and the fake
 
 ## Checks
 
-CI runs all of these.
+CI runs all of these but the last two, run those after a UI change.
 
 | Command                                | What it does                                                                 |
 | -------------------------------------- | ---------------------------------------------------------------------------- |
@@ -36,6 +36,7 @@ CI runs all of these.
 | `npm run build` and `npm run build:go` | The server with the UI, and the Go programs                                  |
 | `npm run test:e2e`                     | Browser tests. Needs `npm run build:go`, ffmpeg and `npx playwright install` |
 | `npm run test:a11y`                    | Accessibility checks on the app and the UI gallery. Needs both builds        |
+| `node scripts/check-borders.mjs --app` | Lines and backgrounds of every app screen. Needs both builds                 |
 
 To test real machines you need Linux with KVM, Docker and genisoimage:
 

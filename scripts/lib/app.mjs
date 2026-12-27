@@ -1,0 +1,211 @@
+// The built app on a throwaway server with the fake host, and every screen of
+// it, for the accessibility and border checks. A new screen goes in here.
+
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { startServer } from "../../src/backend/server.ts";
+
+const root = path.resolve(import.meta.dirname, "../..");
+const PASSWORD = "correct horse battery staple";
+
+async function startApp(dev) {
+  const dataDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), "freshboot-check-data-"),
+  );
+  const server = await startServer({
+    port: 0,
+    bind: "127.0.0.1",
+    dataDir,
+    trustProxy: [],
+    dev,
+  });
+  const url = `http://127.0.0.1:${server.port}`;
+  const connected = once(server.services.hosts.news, "settled");
+  const host = spawn(
+    path.join(root, "go/bin/freshboot-host"),
+    [
+      "--fake",
+      `--server=${url}`,
+      `--token-file=${path.join(dataDir, "keys/host-token")}`,
+    ],
+    { stdio: "ignore" },
+  );
+  const ended = once(host, "exit");
+  const stop = async () => {
+    host.kill();
+    await ended;
+    await server.close();
+    fs.rmSync(dataDir, { recursive: true });
+  };
+  await Promise.race([
+    connected,
+    ended.then(() => {
+      throw new Error("the fake host stopped, run npm run build:go first");
+    }),
+  ]);
+  return { url, stop };
+}
+
+/** One call of the API with the cookies of the context. */
+async function call(context, url, method, route, data) {
+  const response = await context.request.fetch(`${url}/api/v1${route}`, {
+    method,
+    data,
+  });
+  if (!response.ok()) {
+    throw new Error(`${method} ${route} answered ${response.status()}`);
+  }
+  return response.status() === 204 ? undefined : response.json();
+}
+
+/** Something to show: an open test, a closed one, an invite and a key. */
+async function seed(context, url) {
+  const api = (method, route, data) => call(context, url, method, route, data);
+  const { items } = await api("GET", "/systems");
+  const systems = items.slice(0, 2).map(({ id }) => ({ system: id }));
+  const open = await api("POST", "/tests", { name: "Release check", systems });
+  const closed = await api("POST", "/tests", {
+    name: "Yesterday",
+    systems: systems.slice(0, 1),
+  });
+  await api("POST", `/tests/${closed.id}/close`);
+  await api("POST", "/invites", { role: "member" });
+  await api("POST", "/keys", { name: "build server", role: "member" });
+  const test = await api("GET", `/tests/${open.id}`);
+  return { test: test.id, machine: test.machines[0].id };
+}
+
+/**
+ * Starts two servers and gives every screen. A view is { screen, url, ready },
+ * with `storageState` when it needs a session and `prepare(page, context)`
+ * when more than an address leads there.
+ */
+export async function openApp(browser) {
+  const stops = [];
+  const stop = async () => {
+    for (const end of stops.reverse()) await end();
+  };
+  try {
+    const own = await startApp(true);
+    stops.push(own.stop);
+    const fresh = await startApp(false);
+    stops.push(fresh.stop);
+    // The second one stays without an account.
+    const empty = await startApp(false);
+    stops.push(empty.stop);
+
+    const seeded = await browser.newContext();
+    const ids = await seed(seeded, own.url);
+    await seeded.close();
+
+    const account = await browser.newContext();
+    await call(account, fresh.url, "POST", "/auth/setup", {
+      username: "alex",
+      password: PASSWORD,
+    });
+    const { link } = await call(account, fresh.url, "POST", "/invites", {
+      role: "member",
+    });
+    const storageState = await account.storageState();
+    await account.close();
+
+    const signedIn = (screen, route, more) => ({
+      screen,
+      url: `${own.url}${route}`,
+      ready: "main h1",
+      ...more,
+    });
+    const signedOut = (screen, url) => ({ screen, url, ready: "h1" });
+    const test = `/tests/${ids.test}`;
+
+    const views = [
+      signedOut("first-account", empty.url),
+      signedOut("sign-in", fresh.url),
+      signedOut("invite", new URL(link, fresh.url).href),
+      signedOut("link-not-valid", `${fresh.url}/invite#nothing`),
+      {
+        screen: "session-ended",
+        url: fresh.url,
+        ready: "h1",
+        async prepare(page, context) {
+          await call(context, fresh.url, "POST", "/auth/sign-in", {
+            username: "alex",
+            password: PASSWORD,
+          });
+          await page.goto(fresh.url);
+          await page.waitForSelector("main h1", { state: "attached" });
+          await call(context, fresh.url, "POST", "/auth/sign-out");
+          await page.getByRole("heading", { name: /session ended/i }).waitFor();
+        },
+      },
+      signedIn("tests", "/tests"),
+      signedIn("test", test),
+      signedIn("machine", `${test}/${ids.machine}`),
+      signedIn("apps", "/apps"),
+      signedIn("results", "/results"),
+      signedIn("systems", "/systems"),
+      signedIn("new-test", "/tests/new"),
+      signedIn("missing", "/nothing-here"),
+      signedIn("settings", "/settings"),
+      signedIn("settings-profile", "/settings/profile"),
+      signedIn("settings-keys", "/settings/keys"),
+      signedIn("settings-look", "/settings/look"),
+      signedIn("settings-people", "/settings/people"),
+      signedIn("settings-limits", "/settings/limits"),
+      signedIn("settings-network", "/settings/network"),
+      signedIn("settings-server", "/settings/server"),
+      signedIn("settings-audit", "/settings/audit"),
+      {
+        screen: "settings-password",
+        url: `${fresh.url}/settings/password`,
+        ready: "main h1",
+        storageState,
+      },
+      {
+        screen: "settings-sessions",
+        url: `${fresh.url}/settings/sessions`,
+        ready: "main h1",
+        storageState,
+      },
+      signedIn("find", "/tests", {
+        async prepare(page) {
+          await page.goto(`${own.url}/tests`);
+          await page.waitForSelector("main h1", { state: "attached" });
+          await page.keyboard.press("Control+k");
+          await page.getByRole("combobox").waitFor();
+        },
+      }),
+      signedIn("menu", "/tests", {
+        phoneOnly: true,
+        async prepare(page) {
+          await page.goto(`${own.url}/tests`);
+          await page.getByRole("button", { name: "Menu" }).click();
+          await page.getByRole("dialog").waitFor();
+        },
+      }),
+    ];
+    return { views, stop };
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+}
+
+/** Opens a view in a new context and waits until it is drawn. */
+export async function openView(browser, view, options) {
+  const context = await browser.newContext({
+    ...options,
+    storageState: view.storageState,
+  });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  if (view.prepare) await view.prepare(page, context);
+  else await page.goto(view.url);
+  await page.waitForSelector(view.ready, { state: "attached" });
+  await page.waitForTimeout(500);
+  return { context, page, errors };
+}

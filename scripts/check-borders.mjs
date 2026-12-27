@@ -11,8 +11,11 @@
  *
  *   node scripts/check-borders.mjs --url <url> [--size 1440x900] [--zoom 1.25]
  *   node scripts/check-borders.mjs --gallery http://localhost:5190
+ *   node scripts/check-borders.mjs --app [--shots <dir>]
  *   node scripts/check-borders.mjs --self-test
  *
+ * --app runs every screen of scripts/lib/app.mjs in dark and light at the
+ * three sizes, against the built app (npm run build && npm run build:go).
  * Options: --scroll walks the page's main scroll box from top to bottom,
  * --shots <dir> saves a picture of each page checked, --dark or --light
  * sets the color scheme the browser reports, --match <text> runs only the
@@ -290,12 +293,55 @@ async function selfTest(browser) {
   return ok;
 }
 
+/** Every app screen in dark and light at the three sizes. */
+async function appRuns(browser, shots, match) {
+  const { openApp, openView } = await import("./lib/app.mjs");
+  const app = await openApp(browser);
+  let ok = true;
+  try {
+    for (const scheme of ["dark", "light"]) {
+      for (const size of GALLERY_SIZES) {
+        for (const view of app.views) {
+          const viewport = parseSize(size);
+          const phone = viewport.width < 768;
+          const label = `${view.screen} ${scheme} ${size}`;
+          if (view.phoneOnly && !phone) continue;
+          if (match && !label.includes(match)) continue;
+          const { context, page, errors } = await openView(browser, view, {
+            viewport,
+            hasTouch: phone,
+            isMobile: phone,
+            colorScheme: scheme,
+          });
+          await settle(page);
+          const shot =
+            shots && path.join(shots, `${label.replace(/ /g, "_")}.png`);
+          const faults = await checkPage(page, { shot, scroll: true });
+          for (const message of errors) {
+            faults.push({ kind: "page-error", message });
+          }
+          await context.close();
+          report(label, faults);
+          if (faults.length) ok = false;
+        }
+      }
+    }
+  } finally {
+    await app.stop();
+  }
+  return ok;
+}
+
 async function main() {
   const browser = await chromium.launch();
   let failed = false;
   try {
     if (flag("--self-test")) {
       failed = !(await selfTest(browser));
+    } else if (flag("--app")) {
+      const shots = arg("--shots");
+      if (shots) fs.mkdirSync(shots, { recursive: true });
+      failed = !(await appRuns(browser, shots, arg("--match")));
     } else {
       const shots = arg("--shots");
       if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -320,7 +366,7 @@ async function main() {
             },
           ];
       if (!runs[0]?.url)
-        throw new Error("give --url, --gallery or --self-test");
+        throw new Error("give --url, --gallery, --app or --self-test");
       for (const run of runs) {
         const shot = shots
           ? path.join(shots, `${run.label.replace(/[^\w.=-]+/g, "_")}.png`)
