@@ -20,12 +20,16 @@ import (
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
-const (
-	dialTimeout  = 15 * time.Second
+// Variables so a test does not have to wait for them.
+var (
 	writeTimeout = 10 * time.Second
 	pingEvery    = 15 * time.Second
-	firstWait    = 500 * time.Millisecond
-	longestWait  = 30 * time.Second
+)
+
+const (
+	dialTimeout = 15 * time.Second
+	firstWait   = 500 * time.Millisecond
+	longestWait = 30 * time.Second
 	// outbox is how many messages may wait for a slow connection. A fuller one
 	// is cut, and the lists after the next hello put things right.
 	outbox = 4096
@@ -220,15 +224,19 @@ func (l *Link) write(ctx context.Context, conn *websocket.Conn, out <-chan []byt
 	ping := time.NewTicker(pingEvery)
 	defer ping.Stop()
 	for {
-		var err error
-		limited, cancel := context.WithTimeout(ctx, writeTimeout)
+		var data []byte
 		select {
 		case <-ctx.Done():
-			cancel()
 			return
-		case data := <-out:
-			err = conn.Write(limited, websocket.MessageText, data)
+		case data = <-out:
 		case <-ping.C:
+		}
+		// The time limit is for the write, not for the wait before it.
+		limited, cancel := context.WithTimeout(ctx, writeTimeout)
+		var err error
+		if data != nil {
+			err = conn.Write(limited, websocket.MessageText, data)
+		} else {
 			err = conn.Ping(limited)
 		}
 		cancel()

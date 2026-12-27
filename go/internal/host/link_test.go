@@ -125,6 +125,36 @@ func TestAnswersSurviveALostConnection(t *testing.T) {
 	}
 }
 
+func TestAQuietConnectionStays(t *testing.T) {
+	timeout, every := writeTimeout, pingEvery
+	writeTimeout, pingEvery = 200*time.Millisecond, 500*time.Millisecond
+	// Registered before the link, so it runs after the link has stopped.
+	t.Cleanup(func() { writeTimeout, pingEvery = timeout, every })
+	conns := startLink(t, &slowBackend{finish: make(chan struct{}), send: make(chan func(protocol.Event), 1)})
+
+	conn := <-conns
+	welcome(t, conn)
+	// Reading is what answers the pings.
+	messages := make(chan protocol.Envelope, 1)
+	go func() {
+		for {
+			message, err := receive(t.Context(), conn)
+			if err != nil {
+				close(messages)
+				return
+			}
+			messages <- message
+		}
+	}()
+	select {
+	case <-conns:
+		t.Fatal("the host connected again while nothing was wrong")
+	case <-messages:
+		t.Fatal("the connection ended")
+	case <-time.After(1700 * time.Millisecond):
+	}
+}
+
 func TestBadRequestsAndCrashesAreAnswered(t *testing.T) {
 	backend := &slowBackend{send: make(chan func(protocol.Event), 1)}
 	conn := <-startLink(t, backend)
