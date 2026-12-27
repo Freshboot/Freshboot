@@ -33,6 +33,9 @@ type Config struct {
 	// Settle waits until a system that was just started is ready to be saved:
 	// signed in, quiet, with its helper waiting.
 	Settle func(ctx context.Context, image Image, machine *VM) error
+	// Rehearse does with a first copy what happens to every one when it opens.
+	// It gives a function that ends the machine, and can be nil. See touched.go.
+	Rehearse func(ctx context.Context, image Image, machine *VM) (end func(), err error)
 	// Contents names what Settle puts into a system, for each profile. A system
 	// that was saved with something else is saved again.
 	Contents map[string]string

@@ -75,6 +75,12 @@ func testConfig(data string) Config {
 			_, err := ask(ctx, v, "mount -o remount,size=300M /dev/shm; yes saved | head -c 67108864 > /dev/shm/shared && sync && sleep 5")
 			return err
 		},
+		// 16 of them are written to, so later copies have them from the start.
+		// Whether they still have the right content is seen in "clean".
+		Rehearse: func(ctx context.Context, _ Image, v *VM) (func(), error) {
+			_, err := ask(ctx, v, "yes learned | head -c 16777216 | dd of=/dev/shm/shared conv=notrunc bs=1M 2>/dev/null")
+			return func() {}, err
+		},
 	}
 }
 
@@ -198,6 +204,7 @@ func TestMachines(t *testing.T) {
 	}{
 		{"process", lab.testProcess},
 		{"sockets", lab.testSockets},
+		{"touched", lab.testTouched},
 		{"clean", lab.testClean},
 		{"identity", lab.testIdentity},
 		{"speed", lab.testSpeed},
@@ -276,6 +283,21 @@ func (l lab) save(ctx context.Context, t *testing.T) {
 		if info, err := os.Stat(path); err == nil {
 			t.Logf("%s: %d MB, %d MB on the disk", filepath.Base(path), info.Size()>>20, info.Sys().(*syscall.Stat_t).Blocks*512>>20)
 		}
+	}
+}
+
+func (l lab) testTouched(t *testing.T) {
+	v := l.open(t, "touched")
+	err := v.asUser(func() error {
+		pages, err := v.written(int64(testSize.MemoryMb) << 20)
+		t.Logf("a new copy has %d pages of its own", len(pages))
+		if len(pages) < 16<<20/pageSize {
+			t.Error("the pages of the first copy are not there")
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 

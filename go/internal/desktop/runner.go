@@ -95,7 +95,7 @@ func New(ctx context.Context, config Config) (*Runner, error) {
 	var err error
 	r.engine, err = vm.New(ctx, vm.Config{
 		Qemu: config.Qemu, Machines: filepath.Join(config.Data, "machines"), FirstUser: config.FirstUser,
-		Settle: r.settle, Contents: contents, Log: config.Log,
+		Settle: r.settle, Rehearse: r.rehearse, Contents: contents, Log: config.Log,
 	})
 	return r, err
 }
@@ -231,7 +231,7 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 	}
 	// Once before it is saved, so what the system reads and starts for this is
 	// in memory in every copy, which is faster.
-	if err := rehearse(boot, link); err != nil {
+	if err := identify(boot, link); err != nil {
 		return ended(fmt.Errorf("could not set a name: %w", err))
 	}
 	if image.Profile == protocol.Windows {
@@ -296,8 +296,31 @@ rmdir "$folder"`
 	return err
 }
 
-// rehearse gives a system an identity that each copy replaces with its own.
-func rehearse(ctx context.Context, link *helper.Link) error {
+// rehearse does what happens to every copy when it opens.
+func (r *Runner) rehearse(ctx context.Context, _ vm.Image, v *vm.VM) (end func(), err error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	m, err := r.connect(v, host.Spec{Network: internet, Log: func(protocol.Connection) {}})
+	if err != nil {
+		return nil, err
+	}
+	end = func() { _ = m.Close() }
+	err = m.Warm(ctx)
+	if err == nil {
+		err = m.Ready(ctx, host.Setup{Name: "FB-0001", Display: savedDisplay})
+	}
+	if err == nil {
+		err = pause(ctx, time.Second)
+	}
+	if err != nil {
+		end()
+		return nil, err
+	}
+	return end, nil
+}
+
+// identify gives a system an identity that each copy replaces with its own.
+func identify(ctx context.Context, link *helper.Link) error {
 	seed := make([]byte, 32)
 	if _, err := rand.Read(seed); err != nil {
 		return err

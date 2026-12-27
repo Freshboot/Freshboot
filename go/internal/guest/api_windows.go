@@ -30,14 +30,13 @@ var (
 	procEnumDisplaySettings  = user32.NewProc("EnumDisplaySettingsW")
 	procChangeDisplaySetting = user32.NewProc("ChangeDisplaySettingsExW")
 
-	procGlobalAlloc       = kernel32.NewProc("GlobalAlloc")
-	procGlobalFree        = kernel32.NewProc("GlobalFree")
-	procGlobalLock        = kernel32.NewProc("GlobalLock")
-	procGlobalUnlock      = kernel32.NewProc("GlobalUnlock")
-	procGlobalSize        = kernel32.NewProc("GlobalSize")
-	procSetSystemTime     = kernel32.NewProc("SetSystemTime")
-	procSetComputerNameEx = kernel32.NewProc("SetComputerNameExW")
-	procSetDynamicZone    = kernel32.NewProc("SetDynamicTimeZoneInformation")
+	procGlobalAlloc    = kernel32.NewProc("GlobalAlloc")
+	procGlobalFree     = kernel32.NewProc("GlobalFree")
+	procGlobalLock     = kernel32.NewProc("GlobalLock")
+	procGlobalUnlock   = kernel32.NewProc("GlobalUnlock")
+	procGlobalSize     = kernel32.NewProc("GlobalSize")
+	procSetSystemTime  = kernel32.NewProc("SetSystemTime")
+	procSetDynamicZone = kernel32.NewProc("SetDynamicTimeZoneInformation")
 
 	procEnumDynamicZone = advapi32.NewProc("EnumDynamicTimeZoneInformation")
 

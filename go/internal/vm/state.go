@@ -16,6 +16,9 @@ import (
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
+// savedDisplay is the screen of every saved system.
+var savedDisplay = protocol.Display{Width: 1280, Height: 800}
+
 // ErrNotSaved means a system was installed but never saved in this size.
 var ErrNotSaved = errors.New("the system was not saved yet")
 
@@ -148,6 +151,12 @@ func (e *Engine) save(ctx context.Context, image Image, size protocol.MachineSiz
 	if err := e.saveTo(ctx, image, size, fresh); err != nil {
 		return fmt.Errorf("could not save %s: %w", image.System, err)
 	}
+	if err := e.learn(ctx, image, size, fresh); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		e.config.Log.Warn("Machines of this system open slower", "system", image.System, "why", err)
+	}
 	s.files.Lock()
 	defer s.files.Unlock()
 	if err := errors.Join(os.RemoveAll(dir), os.Rename(fresh, dir)); err != nil {
@@ -175,7 +184,7 @@ func (e *Engine) saveTo(ctx context.Context, image Image, size protocol.MachineS
 	}
 
 	name := protocol.ID(fmt.Sprintf("save-%s-%dx%d", image.System, size.CPUs, size.MemoryMb))
-	spec := Spec{Machine: name, Size: size, Display: protocol.Display{Width: 1280, Height: 800}}
+	spec := Spec{Machine: name, Size: size, Display: savedDisplay}
 	v, err := e.start(ctx, string(name), spec, func(dir string, h *hardware, f *files) error {
 		h.Profile, h.Keep = profile, true
 		number, err := unix.FcntlInt(memory.Fd(), unix.F_DUPFD_CLOEXEC, 3)
@@ -276,7 +285,15 @@ func (e *Engine) Open(ctx context.Context, image Image, spec Spec) (*VM, error) 
 	s := e.state(dir)
 	s.files.RLock()
 	defer s.files.RUnlock()
+	return e.openFrom(ctx, dir, image, spec)
+}
+
+func (e *Engine) openFrom(ctx context.Context, dir string, image Image, spec Spec) (*VM, error) {
 	spec.Media = nil
+	touched, err := os.ReadFile(filepath.Join(dir, touchedFile))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
 	var devices string
 	v, err := e.start(ctx, string(spec.Machine), spec, func(own string, h *hardware, f *files) error {
 		h.Profile, h.incoming = profiles[image.Profile], true
@@ -292,6 +309,9 @@ func (e *Engine) Open(ctx context.Context, image Image, spec Spec) (*VM, error) 
 	})
 	if err != nil {
 		return nil, err
+	}
+	if err := v.touch(touched, int64(spec.Size.MemoryMb)<<20); err != nil {
+		e.config.Log.Warn("A machine opens slower", "machine", spec.Machine, "why", err)
 	}
 	if err := v.migrate(ctx, "migrate-incoming", devices); err != nil {
 		return nil, errors.Join(err, v.Close())

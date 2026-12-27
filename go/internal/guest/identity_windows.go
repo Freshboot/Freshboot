@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 	"unsafe"
 
@@ -17,17 +18,24 @@ import (
 
 // setIdentity uses only direct calls. Starting PowerShell alone takes longer
 // than everything here. The random numbers of Windows get new data from the
-// virtual hardware (vmgenid), no program may add some.
+// virtual hardware (vmgenid), no program may add some. The time comes last,
+// because the whole desktop starts to work when it changes.
 func setIdentity(identity helper.Identity, now func() time.Time) error {
 	if err := errors.Join(allow("SeSystemtimePrivilege"), allow("SeTimeZonePrivilege")); err != nil {
 		return err
 	}
-	return errors.Join(
-		setTimeZone(identity.TimeZone),
-		setTime(now()),
-		setName(identity.Name),
-		setMachineID(identity.Seed),
-	)
+	named := make(chan error, 1)
+	go func() {
+		named <- errors.Join(setName(identity.Name), setMachineID(identity.Seed))
+	}()
+	zone, err := timeZone(identity.TimeZone)
+	if err := errors.Join(err, <-named); err != nil {
+		return err
+	}
+	if _, err := ask(procSetDynamicZone, pointer(&zone)); err != nil {
+		return fmt.Errorf("set the time zone: %w", err)
+	}
+	return setTime(now())
 }
 
 func afterIdentity() {}
@@ -68,40 +76,45 @@ type dynamicTimeZone struct {
 	_               [3]byte
 }
 
-// setTimeZone lets the ICU of Windows translate the name, so there is no table
-// to keep up to date.
-func setTimeZone(zone string) error {
+// timeZones are all that Windows knows, by their names. Reading them takes long
+// in a new copy, and is done before the system is saved.
+var timeZones = sync.OnceValue(func() map[string]dynamicTimeZone {
+	all := map[string]dynamicTimeZone{}
+	for index := uintptr(0); ; index++ {
+		var info dynamicTimeZone
+		if result, _, _ := procEnumDynamicZone.Call(index, pointer(&info)); result != 0 {
+			return all
+		}
+		all[windows.UTF16ToString(info.key[:])] = info
+	}
+})
+
+// timeZone lets the ICU of Windows translate the name, so there is no table to
+// keep up to date.
+func timeZone(zone string) (dynamicTimeZone, error) {
 	unknown := protocol.Errorf(protocol.CodeBadRequest, "This system does not know the time zone %s", zone)
 	if err := procZoneByName.Find(); err != nil {
-		return err
+		return dynamicTimeZone{}, err
 	}
 	name := make([]uint16, 128)
 	problem := int32(0)
 	size, _, _ := procZoneByName.Call(pointer(wide(zone)), ^uintptr(0), pointer(&name[0]), uintptr(len(name)), pointer(&problem))
 	if problem > 0 {
-		return unknown
+		return dynamicTimeZone{}, unknown
 	}
 	wanted := windows.UTF16ToString(name)
 	if int32(size) <= 0 {
 		// Some names for UTC have no partner in ICU.
 		if zone != "UTC" && zone != "Etc/UTC" {
-			return unknown
+			return dynamicTimeZone{}, unknown
 		}
 		wanted = "UTC"
 	}
-	for index := uintptr(0); ; index++ {
-		var info dynamicTimeZone
-		if result, _, _ := procEnumDynamicZone.Call(index, pointer(&info)); result != 0 {
-			return unknown
-		}
-		if windows.UTF16ToString(info.key[:]) != wanted {
-			continue
-		}
-		if _, err := ask(procSetDynamicZone, pointer(&info)); err != nil {
-			return fmt.Errorf("set the time zone: %w", err)
-		}
-		return nil
+	info, found := timeZones()[wanted]
+	if !found {
+		return dynamicTimeZone{}, unknown
 	}
+	return info, nil
 }
 
 const activeNameKey = `SYSTEM\CurrentControlSet\Control\ComputerName\ActiveComputerName`
@@ -116,19 +129,21 @@ func activeName() string {
 	return name
 }
 
-// setName renames the computer. Windows takes the name over when it starts.
-// These keys are what programs get when they ask, so they see the new one at
-// once. ARCHITECTURE.md says what stays old until a restart.
+// setName renames the computer. The first two are what Windows takes over when
+// it starts, and what SetComputerNameEx writes. That takes ten times as long,
+// since it asks other services. The last two are what programs get when they
+// ask, so they see the new name at once. ARCHITECTURE.md says what stays old
+// until a restart.
 func setName(name string) error {
-	const physicalHostname = 5
-	if _, err := ask(procSetComputerNameEx, physicalHostname, pointer(wide(name))); err != nil {
-		return fmt.Errorf("set the name: %w", err)
-	}
-	const network = `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters`
+	const (
+		names   = `SYSTEM\CurrentControlSet\Control\ComputerName\ComputerName`
+		network = `SYSTEM\CurrentControlSet\Services\Tcpip\Parameters`
+	)
 	return errors.Join(
+		setValue(names, "ComputerName", strings.ToUpper(name)),
+		setValue(network, "NV Hostname", name),
 		setValue(activeNameKey, "ComputerName", strings.ToUpper(name)),
 		setValue(network, "Hostname", name),
-		setValue(network, "NV Hostname", name),
 	)
 }
 
