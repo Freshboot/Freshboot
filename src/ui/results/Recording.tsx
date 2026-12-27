@@ -178,6 +178,7 @@ function Video({
       />
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Select
+          className="w-auto"
           aria-label={t("video.speed")}
           value={speed}
           onValueChange={setSpeed}
@@ -236,7 +237,7 @@ export function Recording({
     <div className="flex h-full min-h-0 flex-col gap-2 p-3">
       {recordings.length > 1 && (
         <Select
-          className="shrink-0 self-start"
+          className="w-auto shrink-0 self-start"
           aria-label={t("video.which")}
           value={recording.id}
           onValueChange={setChosen}

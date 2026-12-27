@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
 import { ErrorLine } from "@/components/form-row";
@@ -63,6 +64,7 @@ export function ResultsPage() {
   const [system, setSystem] = useState("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const systems = live.use((state) => state.systems);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     const soon = setTimeout(() => setQ(typed.trim()), 250);
@@ -82,6 +84,43 @@ export function ResultsPage() {
     picked.length === 2 && apps[0] !== undefined && apps[0] === apps[1];
 
   const crumbs = [{ label: t("nav.results"), icon: <ChecklistIcon /> }];
+  const filters = (
+    <>
+      <SearchBox
+        className={isMobile ? "w-full" : "w-list min-w-0"}
+        value={typed}
+        onChange={setTyped}
+        label={t("results.search")}
+        placeholder={t("results.search")}
+      />
+      <Select
+        className="w-auto shrink-0"
+        aria-label={t("mark.title")}
+        value={mark}
+        onValueChange={setMark}
+        options={[
+          { value: "all", label: t("results.anyMark") },
+          ...Verdict.options.map((value) => ({
+            value,
+            label: t(`mark.verdict.${value}`),
+          })),
+        ]}
+      />
+      <Select
+        className="w-auto shrink-0"
+        aria-label={t("about.system")}
+        value={system}
+        onValueChange={setSystem}
+        options={[
+          { value: "all", label: t("results.anySystem") },
+          ...(systems ?? []).map((one) => ({
+            value: one.id,
+            label: one.name,
+          })),
+        ]}
+      />
+    </>
+  );
   if (tests && !tests.length && !query && !typed) {
     return (
       <Page crumbs={crumbs}>
@@ -112,41 +151,9 @@ export function ResultsPage() {
             </span>
           </>
         }
-        end={
-          <>
-            <SearchBox
-              className="w-list"
-              value={typed}
-              onChange={setTyped}
-              label={t("results.search")}
-              placeholder={t("results.search")}
-            />
-            <Select
-              aria-label={t("mark.title")}
-              value={mark}
-              onValueChange={setMark}
-              options={[
-                { value: "all", label: t("results.anyMark") },
-                ...Verdict.options.map((value) => ({
-                  value,
-                  label: t(`mark.verdict.${value}`),
-                })),
-              ]}
-            />
-            <Select
-              aria-label={t("about.system")}
-              value={system}
-              onValueChange={setSystem}
-              options={[
-                { value: "all", label: t("results.anySystem") },
-                ...(systems ?? []).map((one) => ({
-                  value: one.id,
-                  label: one.name,
-                })),
-              ]}
-            />
-          </>
-        }
+        // A phone has no room beside the buttons, they get a row of their own.
+        end={isMobile ? undefined : filters}
+        band={isMobile ? filters : undefined}
       >
         {error && <ErrorLine className="p-3">{error}</ErrorLine>}
         {!tests ? (
@@ -195,27 +202,27 @@ export function ResultsPage() {
                     return app ? `${app.name} ${versionOf(app)}` : "";
                   },
                   sortValue: (test) => appOf(test)?.name,
-                  width: 170,
+                  width: 160,
                 },
                 {
                   id: "systems",
                   header: t("results.systems"),
                   cell: (test) => <Systems machines={test.machines} />,
-                  width: 300,
+                  width: 220,
                 },
                 {
                   id: "mark",
                   header: t("mark.title"),
                   cell: (test) => <MarkBadge mark={test.mark} />,
                   sortValue: (test) => test.mark?.verdict,
-                  width: 120,
+                  width: 130,
                 },
                 {
                   id: "person",
                   header: t("about.person"),
                   cell: (test) => test.ownerName ?? "",
                   sortValue: (test) => test.ownerName,
-                  width: 120,
+                  width: 100,
                 },
                 {
                   id: "time",
@@ -223,7 +230,7 @@ export function ResultsPage() {
                   cell: (test) => dateTime(test.endedAt ?? test.createdAt),
                   sortValue: (test) => test.endedAt ?? test.createdAt,
                   dim: true,
-                  width: 180,
+                  width: 200,
                 },
                 {
                   id: "kept",
@@ -242,7 +249,7 @@ export function ResultsPage() {
                   sortValue: (test) =>
                     test.pinned ? "" : (test.keptUntil ?? ""),
                   dim: true,
-                  width: 140,
+                  width: 120,
                 },
               ]}
             />

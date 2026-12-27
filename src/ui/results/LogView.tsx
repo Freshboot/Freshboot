@@ -150,6 +150,7 @@ export function LogView({
           label={t("logs.search")}
         />
         <Select
+          className="w-auto"
           aria-label={t("logs.level")}
           value={level}
           onValueChange={setLevel}
@@ -161,6 +162,7 @@ export function LogView({
         />
         {sources.length > 1 && (
           <Select
+            className="w-auto"
             aria-label={t("logs.source")}
             value={source}
             onValueChange={setSource}

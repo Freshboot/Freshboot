@@ -87,6 +87,15 @@ test("keeps everything after the machines are closed", async ({
     "src",
     `/api/v1/artifacts/${kept.id}`,
   );
+  // The browser read it through the rules of the page.
+  await expect
+    .poll(() =>
+      page.locator("video").evaluate((video: HTMLVideoElement) => ({
+        width: video.videoWidth > 0,
+        length: video.duration > 0,
+      })),
+    )
+    .toEqual({ width: true, length: true });
   await page.getByRole("tab", { name: "Logs" }).click();
   const log = page.getByRole("log");
   await expect(log).toContainText("<script>alert(2)</script>");
