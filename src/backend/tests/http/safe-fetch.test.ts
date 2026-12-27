@@ -123,6 +123,14 @@ describe("safeFetch", () => {
     ).rejects.toThrow(/not fetched/);
   });
 
+  test("points to the settings only when they can help", async () => {
+    const ask = (link: string) => safeFetch(new URL(link), rules);
+    await expect(ask("http://10.0.0.5/")).rejects.toThrow(/admin can allow/);
+    await expect(ask("http://169.254.169.254/")).rejects.toThrow(
+      /never fetched$/,
+    );
+  });
+
   test("gives up on a loop", async () => {
     const port = await redirecting(() => "/again");
     await expect(

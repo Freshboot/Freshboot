@@ -61,6 +61,9 @@ export interface FetchRules {
   resolve?: (host: string) => Promise<{ address: string }[]>;
 }
 
+/** Only for the refusals that an entry in the allow list lifts. */
+const CAN_ALLOW = ". An admin can allow it in the settings";
+
 /** Says why an address may not be fetched, or null when it may. */
 export function refusalOf(address: string, rules: FetchRules): string | null {
   const plain = plainAddress(address);
@@ -70,12 +73,12 @@ export function refusalOf(address: string, rules: FetchRules): string | null {
   const allowed = new AddressList(rules.allow);
   if (rules.own.some((own) => plainAddress(own) === plain)) {
     const exact = rules.allow.some((entry) => plainAddress(entry) === plain);
-    return exact ? null : "it leads to this server";
+    return exact ? null : `it leads to this server${CAN_ALLOW}`;
   }
   if (allowed.has(plain)) return null;
   const isPrivate =
     privateRanges.has(plain) || (family === 6 && !publicIPv6.has(plain));
-  return isPrivate ? "it leads to a private address" : null;
+  return isPrivate ? `it leads to a private address${CAN_ALLOW}` : null;
 }
 
 const bare = (host: string) => host.replace(/^\[|\]$/g, "");
@@ -101,10 +104,7 @@ async function addressOf(host: string, rules: FetchRules) {
   for (const { address } of found) {
     const why = refusalOf(address, rules);
     if (why) {
-      throw new Problem(
-        "forbidden",
-        `${name} is not fetched: ${why}. An admin can allow it in the settings`,
-      );
+      throw new Problem("forbidden", `${name} is not fetched: ${why}`);
     }
   }
   return found[0]?.address ?? name;
