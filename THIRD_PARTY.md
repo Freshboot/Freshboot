@@ -24,7 +24,7 @@ Runs the server.
 
 ## ffmpeg
 
-Makes the H.264 video of screens and recordings.
+Makes the H.264 video of screens and recordings, and cuts clips out of recordings.
 
 - Version 9.1, without changes, built by [docker/ffmpeg/Dockerfile](docker/ffmpeg/Dockerfile), which has all options and the checksum of the source
 - License: GNU General Public License version 2 or later, because it is built with x264. The text is in `ffmpeg.txt`
