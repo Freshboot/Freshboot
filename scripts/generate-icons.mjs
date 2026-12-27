@@ -86,7 +86,7 @@ async function banner(width, height) {
   const middle = viewHeight / 2;
   const mark = logoSvg({ radius: 0 }).replace(
     'width="1024" height="1024"',
-    `x="${left - (logo - ink) / 2}" y="${middle - 199}" width="${logo}" height="${logo}"`,
+    `x="${left - (logo - ink) / 2}" y="${middle - 203}" width="${logo}" height="${logo}"`,
   );
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 2560 ${viewHeight}">
 <rect width="2560" height="${viewHeight}" fill="${BG}"/>
