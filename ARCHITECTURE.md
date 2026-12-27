@@ -77,7 +77,7 @@ A build runs these steps:
 | `download` | Gets the files of the publisher, or takes them from `/data/downloads`, and checks them                    |
 | `install`  | Boots the cloud image with a small CD. All that does is to install our helper                             |
 | `setup`    | `setup.sh` makes the desktop through the helper. Then it restarts and `finish.sh` runs in the new desktop |
-| `check`    | Runs the checks of the definition, then turns the system off                                              |
+| `check`    | Runs the checks of the definition, again for a minute if one fails, then turns the system off             |
 | `compact`  | Makes the disk small. After this step a build survives a restart of the host                              |
 | `save`     | `Prepare`: boots it again, waits until it is quiet and saves it while it runs                             |
 | `test`     | Opens a copy, looks for an empty screen or open windows, runs the checks again and makes the clean list   |

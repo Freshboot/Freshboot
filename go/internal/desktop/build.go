@@ -39,7 +39,9 @@ const (
 	setupTime = 2 * time.Hour
 	offTime   = 5 * time.Minute
 	checkTime = 2 * time.Minute
-	testTime  = 10 * time.Minute
+	// startedTime is how long the checks may fail after a start.
+	startedTime = time.Minute
+	testTime    = 10 * time.Minute
 	// calmTime is how long a new desktop is watched for windows that nobody
 	// asked for.
 	calmTime = 15 * time.Second
@@ -299,7 +301,7 @@ func (b *build) restart(ctx context.Context) error {
 }
 
 func (b *build) check(ctx context.Context) error {
-	err := b.alive(ctx, testTime, func(ctx context.Context) error { return b.checks(ctx, b.helper) })
+	err := b.alive(ctx, testTime, func(ctx context.Context) error { return b.checks(ctx, b.helper, startedTime) })
 	if err != nil {
 		return err
 	}
@@ -325,27 +327,37 @@ func (b *build) check(ctx context.Context) error {
 }
 
 // checks runs the commands of the definition. It runs all of them, so one build
-// shows everything that is wrong.
-func (b *build) checks(ctx context.Context, link *helper.Link) error {
+// shows everything that is wrong. A desktop that just started gets patience, since
+// its sound and other parts may come a little later.
+func (b *build) checks(ctx context.Context, link *helper.Link, patience time.Duration) error {
 	var problems []error
+	last := time.Now().Add(patience)
 	for i, check := range b.job.Definition.Checks {
 		b.job.Progress(float64(i*100/len(b.job.Definition.Checks)), "Checking: "+check.Name)
-		var out limited
-		one, cancel := context.WithTimeout(ctx, checkTime)
-		code, err := link.Run(one, helper.Command{Line: check.Run, As: check.As, Stdout: &out, Stderr: &out})
-		cancel()
-		b.job.Logf("%s gives %d\n%s", check.Name, code, out.String())
+		err := b.try(ctx, link, check)
+		for err != nil && time.Now().Before(last) && pause(ctx, time.Second) == nil {
+			err = b.try(ctx, link, check)
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
-		}
-		if err == nil && code != 0 {
-			err = errors.New(cmp.Or(helper.Clean(out.String(), 300), "it does not work"))
 		}
 		if err != nil {
 			problems = append(problems, fmt.Errorf("%s: %w", check.Name, err))
 		}
 	}
 	return errors.Join(problems...)
+}
+
+func (b *build) try(ctx context.Context, link *helper.Link, check systems.Check) error {
+	ctx, cancel := context.WithTimeout(ctx, checkTime)
+	defer cancel()
+	var out limited
+	code, err := link.Run(ctx, helper.Command{Line: check.Run, As: check.As, Stdout: &out, Stderr: &out})
+	b.job.Logf("%s gives %d\n%s", check.Name, code, out.String())
+	if err == nil && code != 0 {
+		err = errors.New(cmp.Or(helper.Clean(out.String(), 300), "it does not work"))
+	}
+	return err
 }
 
 func (b *build) compact(ctx context.Context) error {
@@ -418,7 +430,7 @@ func (b *build) test(ctx context.Context) (err error) {
 			return fmt.Errorf("a new machine has an open window: %s (%s)", window.Title, window.Program)
 		}
 	}
-	if err := b.checks(ctx, m.helper); err != nil {
+	if err := b.checks(ctx, m.helper, 0); err != nil {
 		return err
 	}
 	b.job.Progress(-1, "Listing what a clean machine has")
