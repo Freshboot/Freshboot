@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/Freshboot/Freshboot/main/public/icon.svg" width="120" alt="Freshboot Logo" />
+
 # Freshboot
 
 Test your app on brand new computers and phones, right in your browser.
