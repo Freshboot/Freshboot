@@ -339,10 +339,11 @@ func (h *Host) usableSpare(key kind) *spare {
 	return nil
 }
 
-// fillSpares opens one more spare when there is room and nobody waits. The
+// fillSpares opens one more spare when there is room and nobody waits. That
+// takes a lot of the processor, so a machine that opens gets it first. The
 // caller holds the lock.
 func (h *Host) fillSpares() {
-	if len(h.queue) > 0 || h.problem != "" {
+	if len(h.queue) > 0 || h.opening > 0 || h.problem != "" {
 		return
 	}
 	for _, system := range h.systems {

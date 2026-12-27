@@ -81,6 +81,8 @@ type Host struct {
 	queue    []*run
 	prepared map[kind]*preparation
 	spares   []*spare
+	// opening counts the machines that are not ready yet.
+	opening int
 	// spareNumber makes the names of spares unique.
 	spareNumber int
 	logs        []*connectionLog

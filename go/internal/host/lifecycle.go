@@ -220,9 +220,14 @@ func (r *run) begin() {
 	_ = r.to(protocol.State{State: protocol.Starting})
 	began := time.Now()
 	r.began = began.Truncate(time.Millisecond)
+	h.opening++
 	h.work.Go(func() {
 		err := r.open(began, unused)
 		close(r.opened)
+		h.mu.Lock()
+		h.opening--
+		h.schedule()
+		h.mu.Unlock()
 		if err == nil {
 			r.watch()
 		} else {

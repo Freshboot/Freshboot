@@ -534,6 +534,12 @@ func TestSparesAreUsedOnce(t *testing.T) {
 			t.Error("a spare has a network")
 		}
 		l.start("a")
+		time.Sleep(120 * time.Millisecond)
+		l.mu.Lock()
+		if len(l.opened) != 1 {
+			t.Error("the next spare did not wait until the machine was ready")
+		}
+		l.mu.Unlock()
 		time.Sleep(time.Second)
 		if l.of("a").spec.Name != first.Name || l.of("a").policy.Mode != protocol.NetworkInternet {
 			t.Error("the spare was not used, or without its network")
