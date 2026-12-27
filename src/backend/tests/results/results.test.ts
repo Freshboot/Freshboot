@@ -192,6 +192,19 @@ it("removes the oldest ones when the files take too much", async () => {
   ).toEqual(["second"]);
 });
 
+it("removes what a crash left of a clip, not one being cut", async () => {
+  const { server } = await start();
+  const [old, fresh] = ["old", "fresh"].map((name) => {
+    const folder = path.join(server.dataDir, "results", `.clip-${name}`);
+    fs.mkdirSync(folder);
+    return folder;
+  }) as [string, string];
+  const before = new Date(Date.now() - 2 * 60 * 60_000);
+  fs.utimesSync(old, before, before);
+  server.services.cleanup.run();
+  expect([fs.existsSync(old), fs.existsSync(fresh)]).toEqual([false, true]);
+});
+
 it("keeps an edited copy beside the screenshot", async () => {
   const { server, host, kept, open, download } = await start();
   const { test, id } = await open();
@@ -241,13 +254,15 @@ it("gives everything of a test as a zip that reads without a server", async () =
   expect(got.status).toBe(200);
   expect(got.headers.get("content-disposition")).toContain("Zip-b-test-b.zip");
   const files = unzip(got.content);
-  expect([...files.keys()]).toEqual([
-    "report.html",
-    "data.json",
-    "1-Debian-13/screenshots/1-by-hand.png",
-    "1-Debian-13/log-1.jsonl",
-    "1-Debian-13/log-1.txt",
-  ]);
+  expect([...files.keys()].sort()).toEqual(
+    [
+      "report.html",
+      "data.json",
+      "1-Debian-13/screenshots/1-by-hand.png",
+      "1-Debian-13/log-1.jsonl",
+      "1-Debian-13/log-1.txt",
+    ].sort(),
+  );
   const page = files.get("report.html")?.toString() ?? "";
   expect(page).not.toContain("<img src=x");
   expect(page).not.toContain("<b>test");

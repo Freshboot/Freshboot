@@ -74,13 +74,17 @@ export class Cleanup {
     );
   }
 
-  /** Folders whose test is gone, like after a crash while it was deleted. */
+  /** Folders a crash left, of a deleted test or of a clip that was cut. */
   private removeLeftovers() {
     const { dir, records } = this.parts;
     for (const name of fs.readdirSync(dir)) {
-      // Those that begin with a dot are clips that are being sent.
-      if (name.startsWith(".") || records.findTest(name)) continue;
-      fs.rmSync(path.join(dir, name), { recursive: true, force: true });
+      const folder = path.join(dir, name);
+      // Those that begin with a dot are clips, which may be on their way still.
+      if (name.startsWith(".")) {
+        const made = fs.statSync(folder, { throwIfNoEntry: false })?.mtimeMs;
+        if (made === undefined || Date.now() - made < EVERY_MS) continue;
+      } else if (records.findTest(name)) continue;
+      fs.rmSync(folder, { recursive: true, force: true });
       log.info("removed files without a test", { folder: name });
     }
   }
