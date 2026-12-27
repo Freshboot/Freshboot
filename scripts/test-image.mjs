@@ -195,7 +195,16 @@ try {
         `timeout 5 bash -c 'exec 3<>/dev/tcp/${address}/${to}' 2>/dev/null`,
       )
     ).exitCode === 0;
-  assert(await reach("deb.debian.org", 80), "a machine has internet");
+  await until("a machine has internet", async () => {
+    if (await reach("deb.debian.org", 80)) return true;
+    const { stdout } = await shell(
+      api,
+      id,
+      "ip -br address; cat /etc/resolv.conf; time timeout 5 getent ahosts deb.debian.org",
+    );
+    const byAddress = await reach("1.1.1.1", 443);
+    throw new Error(`${stdout}\nby address: ${byAddress}`);
+  });
   for (const address of [gateway, "127.0.0.1", "10.0.2.2"])
     assert(!(await reach(address, 8400)), `${address} is walled off`);
   assert(!(await reach(gateway, port)), "this computer is walled off");
