@@ -299,7 +299,8 @@ rmdir "$folder"`
 	return err
 }
 
-// rehearse does what happens to every copy when it opens.
+// rehearse does what happens to every copy when it opens, and gives the desktop
+// time for what it does by itself after that.
 func (r *Runner) rehearse(ctx context.Context, _ vm.Image, v *vm.VM) (end func(), err error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
@@ -313,7 +314,7 @@ func (r *Runner) rehearse(ctx context.Context, _ vm.Image, v *vm.VM) (end func()
 		err = m.Ready(ctx, host.Setup{Name: "FB-0001", Display: savedDisplay})
 	}
 	if err == nil {
-		err = pause(ctx, time.Second)
+		err = pause(ctx, 15*time.Second)
 	}
 	if err != nil {
 		end()
