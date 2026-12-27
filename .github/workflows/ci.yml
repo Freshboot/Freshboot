@@ -140,6 +140,13 @@ jobs:
           IMAGE: ${{ steps.qemu.outputs.image }}
         run: scripts/test-machines.sh "$IMAGE"
 
+      # The runners are slower than a real server, so a machine gets more time.
+      - name: Test the host program with real machines
+        env:
+          IMAGE: ${{ steps.qemu.outputs.image }}
+          FRESHBOOT_TEST_P95: 3000
+        run: scripts/test-host.sh "$IMAGE"
+
       - name: Save the new QEMU image
         if: ${{ steps.qemu.outputs.built == 'true' && github.event_name == 'push' }}
         env:

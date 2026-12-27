@@ -189,6 +189,10 @@ func TestFingerprint(t *testing.T) {
 			t.Errorf("another %s gives %v", name, err)
 		}
 	}
+	changed := &Engine{host: e.host, config: Config{Contents: map[string]string{"linux": "new"}}}
+	if err := changed.Fits(image, small); err == nil || !strings.Contains(err.Error(), "helper") {
+		t.Errorf("another helper gives %v", err)
+	}
 	windows := image
 	windows.Profile = "windows"
 	if err := e.Fits(windows, small); err == nil {

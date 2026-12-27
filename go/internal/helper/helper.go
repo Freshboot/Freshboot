@@ -81,6 +81,10 @@ type Identity struct {
 	Seed []byte `json:"seed"`
 }
 
+// IdentityRest is how long after a new identity the helper does what nobody has
+// to wait for. A copy that just opened is busy enough.
+const IdentityRest = 5 * time.Second
+
 // Facts are what the helper says about itself.
 type Facts struct {
 	Version string `json:"version"`

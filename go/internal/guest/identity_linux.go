@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 	"unsafe"
@@ -21,14 +22,36 @@ import (
 )
 
 func setIdentity(identity helper.Identity, now func() time.Time) error {
+	defer goFirst()()
 	return errors.Join(
 		// First, everything after it may need random numbers.
 		addRandomness(identity.Seed),
-		setTime(now()),
 		setTimeZone(identity.TimeZone),
 		setName(identity.Name),
 		setMachineID(identity.Seed),
+		// Last, a new time wakes up many programs.
+		setTime(now()),
 	)
+}
+
+// goFirst lets this goroutine run before all other programs until the returned
+// function is called. Many of them wake up in a copy that just opened, and a
+// person waits for this one.
+func goFirst() func() {
+	runtime.LockOSThread()
+	policy := func(policy, priority uint32) error {
+		return unix.SchedSetAttr(0, &unix.SchedAttr{Size: unix.SizeofSchedAttr, Policy: policy, Priority: priority}, 0)
+	}
+	if err := policy(unix.SCHED_FIFO, 1); err != nil {
+		return runtime.UnlockOSThread
+	}
+	return func() {
+		// A thread that can't go back must not run anything else. It ends with
+		// its goroutine when it stays locked.
+		if policy(unix.SCHED_NORMAL, 0) == nil {
+			runtime.UnlockOSThread()
+		}
+	}
 }
 
 // addRandomness gives new data to the kernel and makes it use it at once.
@@ -84,7 +107,7 @@ func setName(name string) error {
 	if err := unix.Sethostname([]byte(name)); err != nil {
 		return fmt.Errorf("set the name: %w", err)
 	}
-	if err := os.WriteFile("/etc/hostname", []byte(name+"\n"), 0o644); err != nil { //nolint:gosec // Everyone reads it.
+	if err := overwrite("/etc/hostname", name+"\n", 0o644); err != nil {
 		return err
 	}
 	hosts, err := os.ReadFile("/etc/hosts")
@@ -107,8 +130,8 @@ func setMachineID(seed []byte) error {
 	sum[6], sum[8] = sum[6]&0x0F|0x40, sum[8]&0x3F|0x80
 	id := hex.EncodeToString(sum[:16]) + "\n"
 	return errors.Join(
-		os.WriteFile("/etc/machine-id", []byte(id), 0o444), //nolint:gosec // Everyone reads it.
-		replaceFile("/var/lib/dbus/machine-id", id),        // A link to the other one on most systems.
+		overwrite("/etc/machine-id", id, 0o444),
+		replaceFile("/var/lib/dbus/machine-id", id), // A link to the other one on most systems.
 	)
 }
 
@@ -121,12 +144,24 @@ func replaceFile(path, content string) error {
 	if old, err := os.ReadFile(path); err == nil && bytes.Equal(old, []byte(content)) {
 		return nil
 	}
-	return os.WriteFile(path, []byte(content), info.Mode().Perm()) //nolint:gosec // The paths are fixed above.
+	return overwrite(path, content, info.Mode().Perm())
+}
+
+// overwrite writes a file in its old place on the disk. Emptying it first makes
+// ext4 look for a new place, and that can take 100 ms in a copy.
+func overwrite(path, content string, mode os.FileMode) error {
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, mode) //nolint:gosec // The paths are fixed above.
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteString(content)
+	return errors.Join(err, file.Truncate(int64(len(content))), file.Close())
 }
 
 // afterIdentity does what nobody has to wait for. The journal has its folder
 // by machine id. Without this journalctl would show nothing.
 func afterIdentity() {
+	time.Sleep(helper.IdentityRest)
 	if _, err := os.Stat("/run/systemd/system"); err == nil {
 		_ = exec.Command("systemctl", "restart", "systemd-journald.service").Run() //nolint:noctx // Short.
 	}

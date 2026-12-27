@@ -40,8 +40,10 @@ var devices = []string{
 	"virtio-serial-pci,id=serial",
 	"virtserialport,bus=serial.0,nr=1,chardev=helper,name=" + HelperPort,
 	"qemu-xhci,id=usb",
-	"usb-tablet,bus=usb.0",
-	"usb-kbd,bus=usb.0",
+	// Windows lets them sleep because of these descriptors, and in a copy they
+	// don't wake up again.
+	"usb-tablet,bus=usb.0,msos-desc=off",
+	"usb-kbd,bus=usb.0,msos-desc=off",
 	// virtio-sound can't be saved.
 	"ich9-intel-hda,id=sound",
 	"hda-output,bus=sound.0,audiodev=sound",

@@ -1,6 +1,8 @@
 package screen
 
 import (
+	"time"
+
 	"github.com/godbus/dbus/v5"
 
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
@@ -13,6 +15,10 @@ const (
 	qemuWheelLeft  = 7
 	qemuWheelRight = 8
 )
+
+// keyPause is between the keys of a text. The USB keyboard of QEMU gives the
+// system one change every 8 ms and drops what doesn't fit in its queue of 16.
+const keyPause = 10 * time.Millisecond
 
 // qemuButtons has QEMU's number for each bit of PointerInput.Buttons.
 var qemuButtons = []uint32{0, 1, 2, 5, 6}
@@ -149,23 +155,27 @@ func (q *QEMU) touch(event protocol.TouchInput) error {
 // text types on a US keyboard. There are no keys for other characters.
 func (q *QEMU) text(text string) error {
 	const shift = 42
+	press := func(code uint16, down bool) error {
+		defer time.Sleep(keyPause)
+		return q.key(code, down)
+	}
 	for _, char := range text {
 		key, known := usKeys[char]
 		if !known {
 			return protocol.Errorf(protocol.CodeNotSupported, "There is no key for %q", char)
 		}
 		if key.shift {
-			if err := q.key(shift, true); err != nil {
+			if err := press(shift, true); err != nil {
 				return err
 			}
 		}
 		for _, down := range []bool{true, false} {
-			if err := q.key(key.code, down); err != nil {
+			if err := press(key.code, down); err != nil {
 				return err
 			}
 		}
 		if key.shift {
-			if err := q.key(shift, false); err != nil {
+			if err := press(shift, false); err != nil {
 				return err
 			}
 		}

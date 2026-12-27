@@ -39,9 +39,35 @@ func OpenPort(path string) (io.ReadWriteCloser, error) {
 // RunService is the system service.
 func RunService(ctx context.Context, port string) error {
 	records()
+	keepInputAwake()
+	useSmallPages()
 	service := NewService(func() (io.ReadWriteCloser, error) { return OpenPort(port) })
 	go service.acceptSessions(ctx)
 	return service.Run(ctx)
+}
+
+// keepInputAwake stops the USB keyboard and mouse of QEMU from sleeping, which
+// systemd turns on for them. In a copy they don't wake up when somebody types.
+func keepInputAwake() {
+	const rules = "/run/udev/rules.d"
+	// For the ones that udev looks at after us.
+	if err := os.MkdirAll(rules, 0o755); err == nil { //nolint:gosec // Like the other folders of udev.
+		_ = os.WriteFile(rules+"/99-freshboot.rules", //nolint:gosec // Everyone reads these.
+			[]byte(`ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="0627", ATTR{power/control}="on"`+"\n"), 0o644)
+	}
+	vendors, _ := filepath.Glob("/sys/bus/usb/devices/*/idVendor")
+	for _, path := range vendors {
+		if vendor, _ := os.ReadFile(path); strings.TrimSpace(string(vendor)) == "0627" {
+			_ = os.WriteFile(filepath.Join(filepath.Dir(path), "power/control"), []byte("on"), 0) //nolint:gosec // It exists.
+		}
+	}
+}
+
+// useSmallPages turns off huge pages for programs that don't ask for them. A
+// new one is cleared as a whole, and in a copy each part of it that is written
+// for the first time costs time and memory of the host.
+func useSmallPages() {
+	_ = os.WriteFile("/sys/kernel/mm/transparent_hugepage/enabled", []byte("never"), 0) //nolint:gosec // It exists.
 }
 
 // acceptSessions waits for the session part of a person. It listens on a Unix

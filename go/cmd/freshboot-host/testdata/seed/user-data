@@ -1,0 +1,37 @@
+#!/bin/sh
+# Runs once in a Debian cloud image and makes a small desktop with the helper
+# out of it, only for tests. Then it turns the machine off.
+set -e
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y --no-install-recommends dbus-user-session openbox x11-xserver-utils xinit \
+  xserver-xorg-core xserver-xorg-input-libinput xterm
+mount -o ro /dev/disk/by-label/cidata /mnt
+/mnt/freshboot-helper install
+umount /mnt
+
+useradd --create-home --shell /bin/bash user
+mkdir -p /etc/systemd/system/getty@tty1.service.d
+cat > /etc/systemd/system/getty@tty1.service.d/autologin.conf <<'Y'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin user --noclear %I $TERM
+Y
+echo '[ "$(tty)" = /dev/tty1 ] && exec startx' > /home/user/.bash_profile
+cat > /home/user/.xinitrc <<'Y'
+xset s off -dpms
+/usr/libexec/freshboot-helper signed-in
+xterm &
+exec openbox
+Y
+chown user: /home/user/.bash_profile /home/user/.xinitrc
+# A new machine should be quiet, so nothing is in the way of the person.
+apt-get purge -y unattended-upgrades
+systemctl mask serial-getty@ttyS0.service apt-daily.timer apt-daily-upgrade.timer dpkg-db-backup.timer e2scrub_all.timer fstrim.timer
+
+# Not needed again, and it makes the start slow.
+touch /etc/cloud/cloud-init.disabled
+apt-get clean
+fstrim -a || true
+sync
+poweroff

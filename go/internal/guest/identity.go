@@ -37,8 +37,8 @@ func (s *Service) identity(c *call) (any, error) {
 		return nil, err
 	}
 	go func() {
-		afterIdentity()
 		s.tellSession(methodNewIdentity)
+		afterIdentity()
 	}()
 	return s.facts(), nil
 }

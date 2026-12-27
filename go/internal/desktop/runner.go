@@ -7,6 +7,7 @@ package desktop
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -55,19 +56,55 @@ type Runner struct {
 	config Config
 	engine *vm.Engine
 	wall   netwall.Wall
+	// helpers has the program for each family, which is also the profile.
+	helpers map[string]program
 }
 
 var _ host.Runner = (*Runner)(nil)
 
 // New starts the engine. It also deletes the machines a crash left behind.
 func New(ctx context.Context, config Config) (*Runner, error) {
-	r := &Runner{config: config, wall: netwall.New()}
+	r := &Runner{config: config, wall: netwall.New(), helpers: map[string]program{}}
+	contents := map[string]string{}
+	for family, name := range map[string]string{
+		protocol.Linux: "freshboot-helper-linux-amd64", protocol.Windows: "freshboot-helper-windows-amd64.exe",
+	} {
+		found, err := readProgram(filepath.Join(config.Helpers, name))
+		if errors.Is(err, os.ErrNotExist) {
+			// The one that was installed with a system stays.
+			config.Log.Warn("a helper is missing", "path", found.path)
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		r.helpers[family], contents[family] = found, found.sha256
+	}
 	var err error
 	r.engine, err = vm.New(ctx, vm.Config{
 		Qemu: config.Qemu, Machines: filepath.Join(config.Data, "machines"), FirstUser: config.FirstUser,
-		Settle: r.settle, Log: config.Log,
+		Settle: r.settle, Contents: contents, Log: config.Log,
 	})
 	return r, err
+}
+
+// program is a helper for one family of systems.
+type program struct {
+	path, sha256 string
+	size         int64
+}
+
+func readProgram(path string) (program, error) {
+	found := program{path: path}
+	file, err := os.Open(path)
+	if err != nil {
+		return found, err
+	}
+	defer func() { _ = file.Close() }()
+	hash := sha256.New()
+	found.size, err = io.Copy(hash, file)
+	found.sha256 = hex.EncodeToString(hash.Sum(nil))
+	return found, err
 }
 
 // Engine is for whoever builds systems.
@@ -153,36 +190,41 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 	if err := r.update(ctx, image.Profile, link, facts); err != nil {
 		return ended(fmt.Errorf("could not update the helper: %w", err))
 	}
+	// Once before it is saved, so what the system reads and starts for this is
+	// in memory in every copy. It saves half of the time.
+	if err := rehearse(boot, link); err != nil {
+		return ended(fmt.Errorf("could not set a name: %w", err))
+	}
 	return ended(quiet(ctx, v))
+}
+
+// rehearse gives a system an identity that each copy replaces with its own.
+func rehearse(ctx context.Context, link *helper.Link) error {
+	seed := make([]byte, 32)
+	if _, err := rand.Read(seed); err != nil {
+		return err
+	}
+	if _, err := link.Hello(ctx, helper.Identity{Name: "FB-0000", TimeZone: "UTC", Seed: seed}); err != nil {
+		return err
+	}
+	return pause(ctx, helper.IdentityRest+time.Second)
 }
 
 // update gives the system the helper of this version.
 func (r *Runner) update(ctx context.Context, family string, link *helper.Link, facts helper.Facts) error {
-	name := "freshboot-helper-linux-amd64"
-	if family == protocol.Windows {
-		name = "freshboot-helper-windows-amd64.exe"
+	ours := r.helpers[family]
+	if ours.sha256 == "" || facts.Program == ours.sha256 {
+		return nil
 	}
-	program, err := os.Open(filepath.Join(r.config.Helpers, name))
+	program, err := os.Open(ours.path)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = program.Close() }()
-	hash := sha256.New()
-	size, err := io.Copy(hash, program)
-	if err != nil {
-		return err
-	}
-	ours := hex.EncodeToString(hash.Sum(nil))
-	if facts.Program == ours {
-		return nil
-	}
-	if _, err := program.Seek(0, io.SeekStart); err != nil {
-		return err
-	}
 	r.config.Log.Info("updating the helper", "from", facts.Version)
 	ctx, cancel := context.WithTimeout(ctx, settleTime)
 	defer cancel()
-	facts, err = link.Update(ctx, program, size, ours)
+	facts, err = link.Update(ctx, program, ours.size, ours.sha256)
 	for err == nil && !facts.Session {
 		if err = pause(ctx, 200*time.Millisecond); err == nil {
 			facts, err = link.Facts(ctx)

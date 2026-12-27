@@ -105,6 +105,8 @@ func (e *Engine) Fits(image Image, size protocol.MachineSize) error {
 		return errors.New("the system was saved on another processor")
 	case was.Fits.Hardware != now.Hardware:
 		return errors.New("the system was saved with other virtual hardware")
+	case was.Fits.Contents != now.Contents:
+		return errors.New("the system was saved with another version of the helper")
 	}
 	return nil
 }

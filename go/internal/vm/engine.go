@@ -39,7 +39,10 @@ type Config struct {
 	// Settle waits until a system that was just started is ready to be saved:
 	// signed in, quiet, with its helper waiting.
 	Settle func(ctx context.Context, image Image, machine *VM) error
-	Log    *slog.Logger
+	// Contents names what Settle puts into a system, for each profile. A system
+	// that was saved with something else is saved again.
+	Contents map[string]string
+	Log      *slog.Logger
 }
 
 const (
@@ -225,6 +228,8 @@ type fingerprint struct {
 	Processor string `json:"processor"`
 	// Hardware is the hash of what QEMU is started with.
 	Hardware string `json:"hardware"`
+	// Contents is described at Config.
+	Contents string `json:"contents,omitzero"`
 }
 
 // probe finds out which QEMU and processor this is, by asking QEMU.
@@ -290,6 +295,7 @@ func (e *Engine) fingerprint(image Image, size protocol.MachineSize) fingerprint
 		Profile: profiles[image.Profile], Spec: Spec{Size: size},
 		Firmware: "firmware", Vars: "vars", Disks: []string{"machine", "saved", "installed"}, Memory: "memory", KVM: "kvm",
 	}
+	fits.Contents = e.config.Contents[image.Profile]
 	fits.Hardware = short(sum([]byte(strings.Join(same.args(), "\n"))))
 	return fits
 }
