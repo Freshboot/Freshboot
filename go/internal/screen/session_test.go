@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"os"
 	"reflect"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -61,17 +62,29 @@ func film(size image.Point) []*image.RGBA {
 	return pictures
 }
 
-// play shows pictures again and again, 30 a second, and gives the last one.
+// play shows pictures again and again, 30 a second, and gives the last one. Like
+// a real player it leaves some out when the computer is too slow.
 func play(source *screentest.Source, pictures []*image.RGBA, length time.Duration) *image.RGBA {
-	tick := time.NewTicker(time.Second / 30)
-	defer tick.Stop()
+	const each = time.Second / 30
+	began := time.Now()
 	var last *image.RGBA
-	for number := range int(length / (time.Second / 30)) {
+	for number := 0; number < int(length/each); number = max(number+1, int(time.Since(began)/each)) {
+		time.Sleep(time.Until(began.Add(time.Duration(number) * each)))
 		last = pictures[number%len(pictures)]
 		source.Show(last)
-		<-tick.C
 	}
+	time.Sleep(time.Until(began.Add(length)))
 	return last
+}
+
+// large is a size that is halved with the race detector. That makes work with
+// pixels about ten times slower, and then nothing could keep up.
+func large(width, height int) image.Point {
+	if info, ok := debug.ReadBuildInfo(); ok && slices.Contains(info.Settings, debug.BuildSetting{Key: "-race", Value: "true"}) {
+		// An odd size stays odd.
+		return image.Pt(width/2|width&1, height/2|height&1)
+	}
+	return image.Pt(width, height)
 }
 
 // page is black text on white.
@@ -92,10 +105,10 @@ func TestPictureIsExactAfterMoving(t *testing.T) {
 		want protocol.ViewerControl
 		size image.Point
 	}{
-		"tiles":          {tiles, image.Pt(1280, 800)},
-		"tiles odd size": {tiles, image.Pt(1001, 603)},
-		"video":          {video, image.Pt(1280, 800)},
-		"video odd size": {video, image.Pt(1001, 603)},
+		"tiles":          {tiles, large(1280, 800)},
+		"tiles odd size": {tiles, large(1001, 603)},
+		"video":          {video, large(1280, 800)},
+		"video odd size": {video, large(1001, 603)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			needFFmpeg(t)
@@ -124,7 +137,7 @@ func TestPictureIsExactAfterMoving(t *testing.T) {
 func TestTextNextToAVideoStaysSharp(t *testing.T) {
 	needFFmpeg(t)
 	source, session := begin(t, screen.Options{})
-	size, inner := image.Pt(1280, 800), image.Pt(960, 640)
+	size, inner := large(1280, 800), large(1024, 640)
 	text := page(size, 0)
 	pictures := film(inner)
 	for i, picture := range pictures {
@@ -153,7 +166,7 @@ func TestTextNextToAVideoStaysSharp(t *testing.T) {
 func TestScrollingText(t *testing.T) {
 	source, session := begin(t, screen.Options{})
 	b := join(t, session, tiles)
-	size := image.Pt(1000, 700)
+	size := large(1000, 700)
 	var before time.Duration
 	for line := range 40 {
 		before = screen.Now()
@@ -168,7 +181,7 @@ func TestScrollingText(t *testing.T) {
 
 func TestJoinInTheMiddleOfAVideo(t *testing.T) {
 	needFFmpeg(t)
-	pictures := film(image.Pt(1280, 800))
+	pictures := film(large(1280, 800))
 	source, session := begin(t, screen.Options{})
 	first := join(t, session, video)
 	var second *browser
