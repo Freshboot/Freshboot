@@ -41,6 +41,12 @@ export class Settings {
     return this.values[name];
   }
 
+  /** Reads them again, for one that a command on the server can change. */
+  reload(): this {
+    this.values = this.load();
+    return this;
+  }
+
   all(): Shape {
     return { ...this.values };
   }

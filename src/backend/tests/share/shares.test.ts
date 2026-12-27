@@ -170,6 +170,49 @@ describe("making links", () => {
   });
 });
 
+describe("the person who made a link", () => {
+  it.each([
+    ["is removed", "DELETE", "", undefined],
+    ["is removed and the tests go to somebody", "DELETE", "give", undefined],
+    ["is disabled", "PATCH", "", { disabled: true }],
+    ["may only look now", "PATCH", "", { role: "viewer" }],
+  ])("%s", async (_, method, things, change) => {
+    const { server, accounts, root, share, tryLink, watch } = await start();
+    const { link } = await share({ control: true });
+    const guest = await openLink(server, link);
+    const screen = await watch(guest);
+    const heir = things ? `?things=give&to=${accounts.bob.user.id}` : "";
+    await root.must(`${method} /users/${accounts.ada.user.id}${heir}`, change);
+    await expect.poll(screen.closeCode, { timeout: 1500 }).toBeDefined();
+    expect((await guest.of("GET ")).status).toBe(401);
+    expect(await tryLink(link)).toMatchObject(over);
+  });
+
+  it("may no longer see the test", async () => {
+    const { server, accounts, ada, test, share, tryLink } = await start();
+    const { link } = await share({}, person(server, accounts.bob.headers));
+    const guest = await openLink(server, link);
+    await ada.must(`PATCH /tests/${test.id}`, { private: true });
+    expect((await guest.of("GET ")).status).toBe(401);
+    expect(await tryLink(link)).toMatchObject(over);
+  });
+
+  it("may no longer share with people outside", async () => {
+    const { server, ada, accounts, settings, share, tryLink } = await start();
+    const { link } = await share({});
+    const guest = await openLink(server, link);
+    expect(await ada.must("GET /share-rules")).toMatchObject({ guests: true });
+    await settings({ "members.shareOutside": false });
+    expect(await ada.must("GET /share-rules")).toMatchObject({ guests: false });
+    expect((await guest.of("GET ")).status).toBe(401);
+    expect(await tryLink(link)).toMatchObject({
+      body: { error: { code: "sign_in_needed" } },
+    });
+    // People with an account can still open it.
+    expect((await tryLink(link, {}, accounts.bob.headers)).status).toBe(200);
+  });
+});
+
 describe("opening links", () => {
   it("shows a guest what is shared and nothing else", async () => {
     const { server, share, test, first, second, ada } = await start();

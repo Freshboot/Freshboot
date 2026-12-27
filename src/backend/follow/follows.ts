@@ -42,6 +42,7 @@ import {
   type FollowReleaseRow,
   type FollowRow,
 } from "./tables.ts";
+import { limitsFor } from "../auth/limits.ts";
 
 const MINUTE = 60_000;
 const TICK_MS = 15_000;
@@ -709,7 +710,7 @@ export class Follows {
         "None of its systems is built and has a file in this release",
       );
     }
-    const longest = settings.get("machines.maxMinutes");
+    const longest = limitsFor(owner.role, settings).maxMinutes;
     const test = tests.create(
       {
         name: `${app.name} ${version}`.slice(0, 100),

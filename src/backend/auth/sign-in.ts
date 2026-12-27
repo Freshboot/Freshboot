@@ -4,6 +4,8 @@ import { atomic, type Db } from "../db/database.ts";
 import { networkOf, type Client } from "../http/addresses.ts";
 import { Problem } from "../http/errors.ts";
 import { toUser, type Users } from "../users/users.ts";
+import type { Settings } from "../settings/settings.ts";
+import { self } from "./arrivals.ts";
 import type { OneTimeLinks } from "./links.ts";
 import {
   assertGoodPassword,
@@ -15,6 +17,7 @@ import { Waits } from "./waits.ts";
 
 interface Parts {
   db: Db;
+  settings: Settings;
   users: Users;
   sessions: Sessions;
   links: OneTimeLinks;
@@ -31,18 +34,6 @@ const target = ({ id, username }: { id: string; username: string }) => ({
   type: "account",
   id,
   name: username,
-});
-
-/** The one who acts is the one who just showed who they are. */
-const self = (user: User, client: Client): Actor => ({
-  caller: {
-    kind: "user",
-    id: user.id,
-    name: user.username,
-    role: user.role,
-    via: { type: "session", id: "" },
-  },
-  client,
 });
 
 /** Everything with a password: making accounts, signing in, new passwords. */
@@ -62,6 +53,23 @@ export class SignInDesk {
 
   constructor(parts: Parts) {
     this.parts = parts;
+  }
+
+  /** Whether they work. The command that turns them on works at once. */
+  passwords(): boolean {
+    const { settings } = this.parts;
+    return (
+      settings.get("auth.passwords") || settings.reload().get("auth.passwords")
+    );
+  }
+
+  private assertPasswords() {
+    if (!this.passwords()) {
+      throw new Problem(
+        "forbidden",
+        "Passwords are turned off on this server. Use single sign on",
+      );
+    }
   }
 
   /** Makes the first account, which is an admin. */
@@ -86,6 +94,7 @@ export class SignInDesk {
   ): Promise<User> {
     const { db, links } = this.parts;
     const read = () => {
+      this.assertPasswords();
       const link = links.check(input.token);
       if (link.kind === "invite") return link.role;
       throw new Problem("link_not_valid", "This link is not an invite");
@@ -104,6 +113,7 @@ export class SignInDesk {
     { password, ...input }: Account & { role: Role },
     actor: Actor,
   ): Promise<User> {
+    this.assertPasswords();
     const passwordHash = await this.newHash(password, input.username);
     return atomic(this.parts.db, () => {
       const user = this.parts.users.create({ ...input, passwordHash });
@@ -149,6 +159,7 @@ export class SignInDesk {
     client: Client,
   ): Promise<User> {
     const { users, audit } = this.parts;
+    this.assertPasswords();
     const name = username.trim();
     const row = await this.guarded(name, client, async () => {
       const id = users.findByName(name)?.id;
@@ -197,6 +208,27 @@ export class SignInDesk {
     this.savePassword(userId, await this.newHash(password, user.username), () =>
       audit.write(actor, written),
     );
+  }
+
+  /**
+   * Asks for the password once more, so a stolen session can't make a way back
+   * in. Accounts that have none, or can't use it, are not asked.
+   */
+  async confirm(
+    userId: string,
+    password: string | undefined,
+    { client }: { client: Client },
+  ): Promise<void> {
+    const { users } = this.parts;
+    const { username, passwordHash } = users.get(userId);
+    if (passwordHash === null || !this.passwords()) return;
+    if (password === undefined) {
+      throw new Problem("password_needed", "Type your password too");
+    }
+    const good = await this.guarded(username, client, async () =>
+      (await verifyPassword(password, passwordHash)) ? true : null,
+    );
+    if (!good) throw new Problem("wrong_password", "The password is wrong");
   }
 
   /** Sets a new password with a link an admin made. It ends every session. */

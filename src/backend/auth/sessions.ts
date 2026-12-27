@@ -55,13 +55,16 @@ export class Sessions {
     if (!found) return null;
     const { session, user } = found;
     if (Date.now() - Date.parse(session.lastSeenAt) > SEEN_MS) {
+      const lastSeenAt = new Date().toISOString();
       this.db
         .update(sessions)
-        .set({
-          lastSeenAt: new Date().toISOString(),
-          address: client.address,
-        })
+        .set({ lastSeenAt, address: client.address })
         .where(eq(sessions.id, session.id))
+        .run();
+      this.db
+        .update(users)
+        .set({ lastSeenAt })
+        .where(eq(users.id, user.id))
         .run();
     }
     return { id: session.id, user };

@@ -130,7 +130,7 @@ export function testRoutes(services: Services): Route[] {
       heavy: true,
       handle: ({ params, body, caller, client }) => {
         const test = tests.get(params.id, caller, "change");
-        const machine = tests.addMachine(test, body);
+        const machine = tests.addMachine(test, body, userOf(caller));
         audit.write(
           { caller, client },
           {

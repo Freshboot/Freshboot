@@ -1,7 +1,14 @@
 import { z } from "zod";
 import {
+  BackupCodes,
+  Confirm,
+  FirstCode,
+  FirstCodeResult,
   MyChange,
+  MySecondStep,
+  NewSecondStep,
   PasswordChange,
+  SecondStep,
   Session,
   User,
 } from "../../../types/accounts.ts";
@@ -13,7 +20,13 @@ import { defineRoute, type Route } from "../../http/route.ts";
 import type { Services } from "../../services.ts";
 import { sessionIdOf, userOf } from "../caller.ts";
 
-export function myRoutes({ audit, desk, sessions, users }: Services): Route[] {
+export function myRoutes({
+  audit,
+  desk,
+  secondSteps,
+  sessions,
+  users,
+}: Services): Route[] {
   return [
     defineRoute({
       method: "PATCH",
@@ -49,6 +62,71 @@ export function myRoutes({ audit, desk, sessions, users }: Services): Route[] {
         await desk.changePassword(id, body, { caller, client });
         sessions.endAll(id, sessionIdOf(caller) ?? undefined);
       },
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/me/second-step",
+      tag: "Your account",
+      summary: "Whether signing in needs a code",
+      response: MySecondStep,
+      handle: ({ caller }) => {
+        const { id } = userOf(caller);
+        const { role, secondStep } = users.get(id);
+        return {
+          on: secondStep !== null,
+          needed: secondSteps.isNeeded(role),
+          backupCodesLeft: secondSteps.backupCodesLeft(id),
+        };
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/me/second-step/begin",
+      tag: "Your account",
+      summary: "Makes a secret for an authenticator app",
+      description: "Nothing is on until a code from the app came back.",
+      body: Confirm,
+      response: NewSecondStep,
+      handle: async ({ body, caller, client }) => {
+        const { id } = userOf(caller);
+        await desk.confirm(id, body.password, { client });
+        return secondSteps.begin(id);
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/me/second-step/turn-on",
+      tag: "Your account",
+      summary: "Turns on two step codes and gives backup codes",
+      body: FirstCode,
+      response: FirstCodeResult,
+      handle: ({ body, caller, client }) =>
+        secondSteps.turnOn(userOf(caller).id, body, { caller, client }),
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/me/second-step/turn-off",
+      tag: "Your account",
+      summary: "Turns off two step codes",
+      description: "Not while an admin wants them for your role.",
+      body: SecondStep,
+      response: User,
+      handle: ({ body, caller, client }) =>
+        secondSteps.turnOff(userOf(caller).id, body.code, { caller, client }),
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/me/second-step/backup-codes",
+      tag: "Your account",
+      summary: "Makes new backup codes. The old ones stop working",
+      body: SecondStep,
+      response: BackupCodes,
+      handle: ({ body, caller, client }) => ({
+        codes: secondSteps.renewCodes(userOf(caller).id, body.code, {
+          caller,
+          client,
+        }),
+      }),
     }),
     defineRoute({
       method: "GET",

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { PASSWORD, testServer } from "../lib/server.ts";
+import { person, playHost } from "../lib/machines.ts";
 
 it("adds, changes and deletes accounts", async () => {
   const { ask, account, services } = await testServer({ dev: false });
@@ -67,4 +68,58 @@ it("lets people change their email but not their role", async () => {
     "v@example.com",
   );
   expect((await change({ role: "admin" })).status).toBe(400);
+});
+
+it("lets the admin choose what happens to the things of an account", async () => {
+  const server = await testServer({ dev: false });
+  await playHost().connect(server);
+  const admin = person(server, (await server.account("admin")).headers);
+  const heir = (await server.account("member", "heir")).user.id;
+  const viewer = (await server.account("viewer", "viewer")).user.id;
+  const { services } = server;
+  /** Somebody with one app and one open test. */
+  const leaver = async (name: string) => {
+    const { headers, user } = await server.account("member", name);
+    const test = await person(server, headers).open();
+    const app = `a_${name}`;
+    services.db.$client
+      .prepare(
+        "INSERT INTO apps (id, name, private, key, owner_id, created_at) VALUES (?, ?, 0, ?, ?, ?)",
+      )
+      .run(app, name, name, user.id, new Date().toISOString());
+    expect(await admin.must(`GET /users/${user.id}/things`)).toEqual({
+      apps: 1,
+      tests: 1,
+    });
+    return { id: user.id, app, test: test.id };
+  };
+  const left = async ({ app, test }: { app: string; test: string }) => {
+    const [a, t] = [
+      await admin.ask(`GET /apps/${app}`),
+      await admin.ask(`GET /tests/${test}`),
+    ];
+    return {
+      app: a.status === 404 ? "gone" : (a.body.owner?.id ?? null),
+      test: t.status === 404 ? "gone" : (t.body.owner?.id ?? null),
+      ended: t.body.endedAt !== null,
+    };
+  };
+
+  const kept = await leaver("ann");
+  await admin.must(`DELETE /users/${kept.id}`);
+  expect(await left(kept)).toEqual({ app: null, test: null, ended: true });
+
+  const given = await leaver("ben");
+  for (const to of [viewer, given.id, "u_none"]) {
+    const answer = await admin.ask(
+      `DELETE /users/${given.id}?things=give&to=${to}`,
+    );
+    expect(answer.status, to).toBe(400);
+  }
+  await admin.must(`DELETE /users/${given.id}?things=give&to=${heir}`);
+  expect(await left(given)).toEqual({ app: heir, test: heir, ended: false });
+
+  const deleted = await leaver("cat");
+  await admin.must(`DELETE /users/${deleted.id}?things=delete`);
+  expect(await left(deleted)).toMatchObject({ app: "gone", test: "gone" });
 });

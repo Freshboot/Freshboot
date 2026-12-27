@@ -95,12 +95,58 @@
                                 "key",
                                 "dev"
                               ]
+                            },
+                            "limits": {
+                              "type": "object",
+                              "properties": {
+                                "perPerson": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "maxMinutes": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "maxMemoryMb": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "windows": {
+                                  "type": "boolean"
+                                },
+                                "links": {
+                                  "type": "boolean"
+                                },
+                                "shareOutside": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "perPerson",
+                                "maxMinutes",
+                                "maxMemoryMb",
+                                "windows",
+                                "links",
+                                "shareOutside"
+                              ],
+                              "additionalProperties": false
                             }
                           },
                           "required": [
                             "user",
                             "role",
-                            "via"
+                            "via",
+                            "limits"
                           ],
                           "additionalProperties": false
                         },
@@ -108,11 +154,51 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "waiting": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "code",
+                            "set_up"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "passwords": {
+                      "type": "boolean"
+                    },
+                    "sso": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
                     "setup",
-                    "me"
+                    "me",
+                    "waiting",
+                    "passwords",
+                    "sso"
                   ],
                   "additionalProperties": false
                 }
@@ -197,6 +283,32 @@
                         "user"
                       ],
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "code_needed"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "set_up_needed"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
                     }
                   ]
                 }
@@ -268,8 +380,237 @@
                         "user"
                       ],
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "code_needed"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "set_up_needed"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
                     }
                   ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/second-step": {
+      "post": {
+        "operationId": "postAuthSecondStep",
+        "tags": [
+          "Sign in"
+        ],
+        "summary": "Finishes signing in with a code",
+        "description": "After sign in said code_needed. The code comes from the authenticator app or is one of the backup codes, and works once. A wrong one is wrong_code.\n\nAnyone can call this.\n\nNeeds the cookie of the first step.",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 20
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "signed_in"
+                        },
+                        "user": {
+                          "$ref": "#/components/schemas/User"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "user"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "code_needed"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "set_up_needed"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/second-step/begin": {
+      "post": {
+        "operationId": "postAuthSecondStepBegin",
+        "tags": [
+          "Sign in"
+        ],
+        "summary": "Begins to set up two step codes while signing in",
+        "description": "After sign in said set_up_needed.\n\nAnyone can call this.\n\nNeeds the cookie of the first step.",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "secret": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "ticket": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "secret",
+                    "address",
+                    "ticket"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/second-step/turn-on": {
+      "post": {
+        "operationId": "postAuthSecondStepTurnOn",
+        "tags": [
+          "Sign in"
+        ],
+        "summary": "Turns on two step codes and finishes signing in",
+        "description": "Anyone can call this.\n\nNeeds the cookie of the first step.",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticket": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 20
+                  }
+                },
+                "required": [
+                  "ticket",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "user": {
+                      "$ref": "#/components/schemas/User"
+                    }
+                  },
+                  "required": [
+                    "codes",
+                    "user"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -477,6 +818,32 @@
                         "user"
                       ],
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "code_needed"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "const": "set_up_needed"
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ],
+                      "additionalProperties": false
                     }
                   ]
                 }
@@ -642,6 +1009,307 @@
         }
       }
     },
+    "/api/v1/me/second-step": {
+      "get": {
+        "operationId": "getMeSecondStep",
+        "tags": [
+          "Your account"
+        ],
+        "summary": "Whether signing in needs a code",
+        "description": "Needs an account.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "needed": {
+                      "type": "boolean"
+                    },
+                    "backupCodesLeft": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "on",
+                    "needed",
+                    "backupCodesLeft"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/me/second-step/begin": {
+      "post": {
+        "operationId": "postMeSecondStepBegin",
+        "tags": [
+          "Your account"
+        ],
+        "summary": "Makes a secret for an authenticator app",
+        "description": "Nothing is on until a code from the app came back.\n\nNeeds an account.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "secret": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    },
+                    "ticket": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "secret",
+                    "address",
+                    "ticket"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/me/second-step/turn-on": {
+      "post": {
+        "operationId": "postMeSecondStepTurnOn",
+        "tags": [
+          "Your account"
+        ],
+        "summary": "Turns on two step codes and gives backup codes",
+        "description": "Needs an account.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ticket": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 20
+                  }
+                },
+                "required": [
+                  "ticket",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "user": {
+                      "$ref": "#/components/schemas/User"
+                    }
+                  },
+                  "required": [
+                    "codes",
+                    "user"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/me/second-step/turn-off": {
+      "post": {
+        "operationId": "postMeSecondStepTurnOff",
+        "tags": [
+          "Your account"
+        ],
+        "summary": "Turns off two step codes",
+        "description": "Not while an admin wants them for your role.\n\nNeeds an account.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 20
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/me/second-step/backup-codes": {
+      "post": {
+        "operationId": "postMeSecondStepBackupCodes",
+        "tags": [
+          "Your account"
+        ],
+        "summary": "Makes new backup codes. The old ones stop working",
+        "description": "Needs an account.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 20
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "codes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "codes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/me/sessions": {
       "get": {
         "operationId": "getMeSessions",
@@ -780,6 +1448,1028 @@
         "responses": {
           "204": {
             "description": "It worked, there is no content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sso/{id}": {
+      "post": {
+        "operationId": "postAuthSsoId",
+        "tags": [
+          "Single sign on"
+        ],
+        "summary": "Begins to sign in at a provider",
+        "description": "Open the address in the same browser. The provider sends it back here, and then it is signed in.\n\nAnyone can call this.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "address"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sso/{id}/callback": {
+      "get": {
+        "operationId": "getAuthSsoIdCallback",
+        "tags": [
+          "Single sign on"
+        ],
+        "summary": "Where a provider sends the browser back to",
+        "description": "Only for browsers that began here. It always answers with a redirect to a page.\n\nAnyone can call this.\n\nNeeds the cookie of a sign in that began here.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/me/sso": {
+      "get": {
+        "operationId": "getMeSso",
+        "tags": [
+          "Single sign on"
+        ],
+        "summary": "Accounts at providers that you can sign in with",
+        "description": "Needs an account.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                          },
+                          "providerName": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "linkedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "lastSignInAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "providerName",
+                          "name",
+                          "linkedAt",
+                          "lastSignInAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/me/sso/{id}": {
+      "post": {
+        "operationId": "postMeSsoId",
+        "tags": [
+          "Single sign on"
+        ],
+        "summary": "Begins to add an account at a provider to yours",
+        "description": "Works like signing in. An account with a password needs it here once more.\n\nNeeds an account.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "address"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMeSsoId",
+        "tags": [
+          "Single sign on"
+        ],
+        "summary": "Takes an account at a provider away from yours",
+        "description": "Not when it is the only way to sign in.\n\nNeeds an account.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It worked, there is no content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/sso/providers": {
+      "get": {
+        "operationId": "getSsoProviders",
+        "tags": [
+          "Single sign on"
+        ],
+        "summary": "The providers people can sign in at",
+        "description": "Needs the role admin.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 50
+                          },
+                          "issuer": {
+                            "type": "string",
+                            "maxLength": 500,
+                            "format": "uri"
+                          },
+                          "clientId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "scopes": {
+                            "default": "openid profile email",
+                            "type": "string",
+                            "maxLength": 300,
+                            "pattern": "^[\\x21\\x23-\\x5b\\x5d-\\x7e ]*$"
+                          },
+                          "enabled": {
+                            "default": true,
+                            "type": "boolean"
+                          },
+                          "createAccounts": {
+                            "default": false,
+                            "type": "boolean"
+                          },
+                          "defaultRole": {
+                            "default": "viewer",
+                            "type": "string",
+                            "enum": [
+                              "viewer",
+                              "member",
+                              "admin"
+                            ]
+                          },
+                          "emailDomains": {
+                            "default": [],
+                            "maxItems": 50,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+                            }
+                          },
+                          "groupsClaim": {
+                            "default": "groups",
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "roleGroups": {
+                            "default": {
+                              "admin": [],
+                              "member": [],
+                              "viewer": []
+                            },
+                            "type": "object",
+                            "properties": {
+                              "admin": {
+                                "default": [],
+                                "maxItems": 50,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              "member": {
+                                "default": [],
+                                "maxItems": 50,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              },
+                              "viewer": {
+                                "default": [],
+                                "maxItems": 50,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                }
+                              }
+                            },
+                            "required": [
+                              "admin",
+                              "member",
+                              "viewer"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "hasSecret": {
+                            "type": "boolean"
+                          },
+                          "redirectAddress": {
+                            "type": "string"
+                          },
+                          "accounts": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "issuer",
+                          "clientId",
+                          "scopes",
+                          "enabled",
+                          "createAccounts",
+                          "defaultRole",
+                          "emailDomains",
+                          "groupsClaim",
+                          "roleGroups",
+                          "hasSecret",
+                          "redirectAddress",
+                          "accounts",
+                          "createdAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/sso/providers/{id}": {
+      "put": {
+        "operationId": "putSsoProvidersId",
+        "tags": [
+          "Single sign on"
+        ],
+        "summary": "Adds a provider with an id you pick, or changes it",
+        "description": "The id is part of the redirect address, so that can be given to the provider first.\n\nNeeds the role admin.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri"
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "scopes": {
+                    "default": "openid profile email",
+                    "type": "string",
+                    "maxLength": 300,
+                    "pattern": "^[\\x21\\x23-\\x5b\\x5d-\\x7e ]*$"
+                  },
+                  "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "createAccounts": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "defaultRole": {
+                    "default": "viewer",
+                    "type": "string",
+                    "enum": [
+                      "viewer",
+                      "member",
+                      "admin"
+                    ]
+                  },
+                  "emailDomains": {
+                    "default": [],
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+                    }
+                  },
+                  "groupsClaim": {
+                    "default": "groups",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "roleGroups": {
+                    "default": {
+                      "admin": [],
+                      "member": [],
+                      "viewer": []
+                    },
+                    "type": "object",
+                    "properties": {
+                      "admin": {
+                        "default": [],
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "member": {
+                        "default": [],
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "viewer": {
+                        "default": [],
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      }
+                    }
+                  },
+                  "clientSecret": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "issuer",
+                  "clientId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 50
+                    },
+                    "issuer": {
+                      "type": "string",
+                      "maxLength": 500,
+                      "format": "uri"
+                    },
+                    "clientId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "scopes": {
+                      "default": "openid profile email",
+                      "type": "string",
+                      "maxLength": 300,
+                      "pattern": "^[\\x21\\x23-\\x5b\\x5d-\\x7e ]*$"
+                    },
+                    "enabled": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "createAccounts": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "defaultRole": {
+                      "default": "viewer",
+                      "type": "string",
+                      "enum": [
+                        "viewer",
+                        "member",
+                        "admin"
+                      ]
+                    },
+                    "emailDomains": {
+                      "default": [],
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+                      }
+                    },
+                    "groupsClaim": {
+                      "default": "groups",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "roleGroups": {
+                      "default": {
+                        "admin": [],
+                        "member": [],
+                        "viewer": []
+                      },
+                      "type": "object",
+                      "properties": {
+                        "admin": {
+                          "default": [],
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "member": {
+                          "default": [],
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        },
+                        "viewer": {
+                          "default": [],
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      },
+                      "required": [
+                        "admin",
+                        "member",
+                        "viewer"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "hasSecret": {
+                      "type": "boolean"
+                    },
+                    "redirectAddress": {
+                      "type": "string"
+                    },
+                    "accounts": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "issuer",
+                    "clientId",
+                    "scopes",
+                    "enabled",
+                    "createAccounts",
+                    "defaultRole",
+                    "emailDomains",
+                    "groupsClaim",
+                    "roleGroups",
+                    "hasSecret",
+                    "redirectAddress",
+                    "accounts",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSsoProvidersId",
+        "tags": [
+          "Single sign on"
+        ],
+        "summary": "Deletes a provider",
+        "description": "Accounts stay, but nobody gets in this way any more. Not while passwords are off and it is the only way in.\n\nNeeds the role admin.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It worked, there is no content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/sso/providers/{id}/test": {
+      "post": {
+        "operationId": "postSsoProvidersIdTest",
+        "tags": [
+          "Single sign on"
+        ],
+        "summary": "Tries a provider before it is saved",
+        "description": "It checks the address, the keys, the clocks, the client and the redirect address as far as that works without a person who signs in.\n\nNeeds the role admin.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri"
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "scopes": {
+                    "default": "openid profile email",
+                    "type": "string",
+                    "maxLength": 300,
+                    "pattern": "^[\\x21\\x23-\\x5b\\x5d-\\x7e ]*$"
+                  },
+                  "enabled": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "createAccounts": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "defaultRole": {
+                    "default": "viewer",
+                    "type": "string",
+                    "enum": [
+                      "viewer",
+                      "member",
+                      "admin"
+                    ]
+                  },
+                  "emailDomains": {
+                    "default": [],
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+                    }
+                  },
+                  "groupsClaim": {
+                    "default": "groups",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "roleGroups": {
+                    "default": {
+                      "admin": [],
+                      "member": [],
+                      "viewer": []
+                    },
+                    "type": "object",
+                    "properties": {
+                      "admin": {
+                        "default": [],
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "member": {
+                        "default": [],
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "viewer": {
+                        "default": [],
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      }
+                    }
+                  },
+                  "clientSecret": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "issuer",
+                  "clientId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "checks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "check": {
+                            "type": "string",
+                            "enum": [
+                              "address",
+                              "keys",
+                              "clock",
+                              "client",
+                              "redirect"
+                            ]
+                          },
+                          "result": {
+                            "type": "string",
+                            "enum": [
+                              "ok",
+                              "failed",
+                              "unknown"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "check",
+                          "result",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "checks"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/Error"
@@ -1417,7 +3107,7 @@
           "Accounts"
         ],
         "summary": "Deletes an account with its sessions and API keys",
-        "description": "The only admin can't be deleted.\n\nNeeds the role admin.",
+        "description": "The only admin can't be deleted. Its links end. Apps and tests stay without an owner, go to another account, or are deleted too.\n\nNeeds the role admin.",
         "security": [
           {
             "token": []
@@ -1429,6 +3119,274 @@
         "parameters": [
           {
             "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "things",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "keep",
+              "type": "string",
+              "enum": [
+                "keep",
+                "give",
+                "delete"
+              ]
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It worked, there is no content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}/things": {
+      "get": {
+        "operationId": "getUsersIdThings",
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "How many apps and tests an account has",
+        "description": "Needs the role admin.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "apps": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "tests": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "apps",
+                    "tests"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}/second-step": {
+      "delete": {
+        "operationId": "deleteUsersIdSecondStep",
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Turns off two step codes for somebody who lost them",
+        "description": "Be sure who asks for this. When the role needs codes, they are set up at the next sign in.\n\nNeeds the role admin.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}/sso": {
+      "get": {
+        "operationId": "getUsersIdSso",
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "The accounts at providers that belong to an account",
+        "description": "Needs the role admin.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "provider": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                          },
+                          "providerName": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "linkedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "lastSignInAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "providerName",
+                          "name",
+                          "linkedAt",
+                          "lastSignInAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/users/{id}/sso/{provider}": {
+      "delete": {
+        "operationId": "deleteUsersIdSsoProvider",
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Takes an account at a provider away from an account",
+        "description": "Needs the role admin.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "provider",
             "in": "path",
             "required": true,
             "schema": {
@@ -1974,6 +3932,24 @@
                       "minimum": 1,
                       "maximum": 365
                     },
+                    "auth.passwords": {
+                      "type": "boolean"
+                    },
+                    "auth.codeRoles": {
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "viewer",
+                          "member",
+                          "admin"
+                        ]
+                      }
+                    },
+                    "auth.codeAfterSso": {
+                      "type": "boolean"
+                    },
                     "machines.perPerson": {
                       "type": "integer",
                       "minimum": 1,
@@ -1993,6 +3969,51 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 43200
+                    },
+                    "members.perPerson": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "members.maxMinutes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 43200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "members.maxMemoryMb": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 128,
+                          "maximum": 1048576
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "members.windows": {
+                      "type": "boolean"
+                    },
+                    "members.links": {
+                      "type": "boolean"
+                    },
+                    "members.shareOutside": {
+                      "type": "boolean"
                     },
                     "network.mode": {
                       "type": "string",
@@ -2080,16 +4101,37 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 3650
+                    },
+                    "audit.keepDays": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 30,
+                          "maximum": 3650
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "server.publicUrl",
                     "sessions.idleDays",
                     "sessions.maxDays",
+                    "auth.passwords",
+                    "auth.codeRoles",
+                    "auth.codeAfterSso",
                     "machines.perPerson",
                     "machines.total",
                     "machines.maxMinutes",
                     "machines.idleMinutes",
+                    "members.perPerson",
+                    "members.maxMinutes",
+                    "members.maxMemoryMb",
+                    "members.windows",
+                    "members.links",
+                    "members.shareOutside",
                     "network.mode",
                     "network.allow",
                     "network.block",
@@ -2102,7 +4144,8 @@
                     "results.maxStorageGb",
                     "sharing.guests",
                     "sharing.freshForAnyone",
-                    "sharing.maxDays"
+                    "sharing.maxDays",
+                    "audit.keepDays"
                   ],
                   "additionalProperties": false
                 }
@@ -2159,6 +4202,24 @@
                     "minimum": 1,
                     "maximum": 365
                   },
+                  "auth.passwords": {
+                    "type": "boolean"
+                  },
+                  "auth.codeRoles": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "viewer",
+                        "member",
+                        "admin"
+                      ]
+                    }
+                  },
+                  "auth.codeAfterSso": {
+                    "type": "boolean"
+                  },
                   "machines.perPerson": {
                     "type": "integer",
                     "minimum": 1,
@@ -2178,6 +4239,51 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 43200
+                  },
+                  "members.perPerson": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "members.maxMinutes": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 43200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "members.maxMemoryMb": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 128,
+                        "maximum": 1048576
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "members.windows": {
+                    "type": "boolean"
+                  },
+                  "members.links": {
+                    "type": "boolean"
+                  },
+                  "members.shareOutside": {
+                    "type": "boolean"
                   },
                   "network.mode": {
                     "type": "string",
@@ -2264,6 +4370,18 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 3650
+                  },
+                  "audit.keepDays": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 30,
+                        "maximum": 3650
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -2297,6 +4415,24 @@
                       "minimum": 1,
                       "maximum": 365
                     },
+                    "auth.passwords": {
+                      "type": "boolean"
+                    },
+                    "auth.codeRoles": {
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "viewer",
+                          "member",
+                          "admin"
+                        ]
+                      }
+                    },
+                    "auth.codeAfterSso": {
+                      "type": "boolean"
+                    },
                     "machines.perPerson": {
                       "type": "integer",
                       "minimum": 1,
@@ -2316,6 +4452,51 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 43200
+                    },
+                    "members.perPerson": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "members.maxMinutes": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 43200
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "members.maxMemoryMb": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 128,
+                          "maximum": 1048576
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "members.windows": {
+                      "type": "boolean"
+                    },
+                    "members.links": {
+                      "type": "boolean"
+                    },
+                    "members.shareOutside": {
+                      "type": "boolean"
                     },
                     "network.mode": {
                       "type": "string",
@@ -2403,16 +4584,37 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 3650
+                    },
+                    "audit.keepDays": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 30,
+                          "maximum": 3650
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "server.publicUrl",
                     "sessions.idleDays",
                     "sessions.maxDays",
+                    "auth.passwords",
+                    "auth.codeRoles",
+                    "auth.codeAfterSso",
                     "machines.perPerson",
                     "machines.total",
                     "machines.maxMinutes",
                     "machines.idleMinutes",
+                    "members.perPerson",
+                    "members.maxMinutes",
+                    "members.maxMemoryMb",
+                    "members.windows",
+                    "members.links",
+                    "members.shareOutside",
                     "network.mode",
                     "network.allow",
                     "network.block",
@@ -2425,7 +4627,8 @@
                     "results.maxStorageGb",
                     "sharing.guests",
                     "sharing.freshForAnyone",
-                    "sharing.maxDays"
+                    "sharing.maxDays",
+                    "audit.keepDays"
                   ],
                   "additionalProperties": false
                 }
@@ -2498,6 +4701,14 @@
                 "account.password_changed",
                 "account.reset_link_created",
                 "account.password_reset",
+                "account.second_step_on",
+                "account.second_step_off",
+                "account.second_step_reset",
+                "account.backup_codes_made",
+                "account.backup_code_used",
+                "account.wrong_code",
+                "account.sso_linked",
+                "account.sso_unlinked",
                 "session.started",
                 "session.ended",
                 "invite.created",
@@ -2505,6 +4716,12 @@
                 "key.created",
                 "key.deleted",
                 "settings.changed",
+                "sso_provider.changed",
+                "sso_provider.deleted",
+                "metrics.changed",
+                "audit.exported",
+                "audit.trimmed",
+                "diagnostics.downloaded",
                 "host.join_created",
                 "host.join_deleted",
                 "host.joined",
@@ -2614,6 +4831,168 @@
         }
       }
     },
+    "/api/v1/audit/export": {
+      "get": {
+        "operationId": "getAuditExport",
+        "tags": [
+          "Audit log"
+        ],
+        "summary": "Everything that fits the filter as a file, oldest first",
+        "description": "As CSV, or as JSON lines with one entry on each line. Each entry has its hash.\n\nNeeds the role admin.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "account.created",
+                "account.changed",
+                "account.deleted",
+                "account.password_changed",
+                "account.reset_link_created",
+                "account.password_reset",
+                "account.second_step_on",
+                "account.second_step_off",
+                "account.second_step_reset",
+                "account.backup_codes_made",
+                "account.backup_code_used",
+                "account.wrong_code",
+                "account.sso_linked",
+                "account.sso_unlinked",
+                "session.started",
+                "session.ended",
+                "invite.created",
+                "invite.deleted",
+                "key.created",
+                "key.deleted",
+                "settings.changed",
+                "sso_provider.changed",
+                "sso_provider.deleted",
+                "metrics.changed",
+                "audit.exported",
+                "audit.trimmed",
+                "diagnostics.downloaded",
+                "host.join_created",
+                "host.join_deleted",
+                "host.joined",
+                "host.changed",
+                "host.removed",
+                "system.build_started",
+                "system.update_started",
+                "system.build_cancelled",
+                "system.deleted",
+                "test.created",
+                "test.changed",
+                "test.closed",
+                "test.deleted",
+                "results.removed",
+                "test.downloaded",
+                "machine.opened",
+                "machine.wiped",
+                "machine.closed",
+                "machine.extended",
+                "machine.network_changed",
+                "app.changed",
+                "app.deleted",
+                "build.added",
+                "build.changed",
+                "build.deleted",
+                "github_token.changed",
+                "follow.changed",
+                "follow.removed",
+                "webhook.changed",
+                "share.created",
+                "share.used",
+                "share.revoked"
+              ]
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "ok",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv",
+                "jsonl"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/audit/check": {
       "get": {
         "operationId": "getAuditCheck",
@@ -2647,6 +5026,11 @@
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     },
+                    "from": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
                     "brokenAt": {
                       "anyOf": [
                         {
@@ -2669,10 +5053,304 @@
                   "required": [
                     "ok",
                     "checked",
+                    "from",
                     "brokenAt",
                     "head"
                   ],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/server": {
+      "get": {
+        "operationId": "getServer",
+        "tags": [
+          "Server"
+        ],
+        "summary": "Version, start time and what takes the disk",
+        "description": "Needs the role admin.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "string"
+                    },
+                    "startedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    "disk": {
+                      "type": "object",
+                      "properties": {
+                        "freeBytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "totalBytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "freeBytes",
+                        "totalBytes"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "uses": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "database",
+                              "apps",
+                              "results",
+                              "uploads",
+                              "systems"
+                            ]
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "bytes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "startedAt",
+                    "disk",
+                    "uses"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/server/diagnostics": {
+      "get": {
+        "operationId": "getServerDiagnostics",
+        "tags": [
+          "Server"
+        ],
+        "summary": "A file for a bug report",
+        "description": "Versions, checks, facts about the hosts and the last errors. Names, addresses and secrets are taken out. Look through it before you post it anyway.\n\nNeeds the role admin.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/server/metrics": {
+      "get": {
+        "operationId": "getServerMetrics",
+        "tags": [
+          "Server"
+        ],
+        "summary": "Whether metrics are on",
+        "description": "Needs the role admin.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "since": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "on",
+                    "since"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postServerMetrics",
+        "tags": [
+          "Server"
+        ],
+        "summary": "Turns metrics on and makes a token for them",
+        "description": "Send it as Authorization: Bearer to /metrics. It is only in this answer. An older token stops working.\n\nNeeds the role admin.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "since": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "token": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "on",
+                    "since",
+                    "token"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteServerMetrics",
+        "tags": [
+          "Server"
+        ],
+        "summary": "Turns metrics off",
+        "description": "Needs the role admin.\n\nNeeds a session, an API key can't do this.",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "It worked, there is no content"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "getMetrics",
+        "tags": [
+          "Server"
+        ],
+        "summary": "Numbers for Prometheus",
+        "description": "404 while metrics are off.\n\nAnyone can call this.\n\nNeeds the token for metrics.",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -12852,6 +15530,15 @@
             }
           },
           {
+            "name": "by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
             "name": "all",
             "in": "query",
             "required": false,
@@ -14544,6 +17231,24 @@
                 "type": "null"
               }
             ]
+          },
+          "lastSeenAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "password": {
+            "type": "boolean"
+          },
+          "secondStep": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -14553,7 +17258,10 @@
           "role",
           "disabled",
           "createdAt",
-          "lastSignInAt"
+          "lastSignInAt",
+          "lastSeenAt",
+          "password",
+          "secondStep"
         ],
         "additionalProperties": false
       },

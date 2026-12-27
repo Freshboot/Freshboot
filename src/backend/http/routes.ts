@@ -21,6 +21,8 @@ import { resultRoutes } from "../results/routes/results.ts";
 import type { Services } from "../services.ts";
 import { guestRoutes } from "../share/routes/guests.ts";
 import { shareRoutes } from "../share/routes/shares.ts";
+import { serverInfoRoutes } from "../server-info/routes/server-info.ts";
+import { ssoRoutes } from "../sso/routes/sso.ts";
 import { settingsRoutes } from "../settings/routes/settings.ts";
 import { inviteRoutes } from "../users/routes/invites.ts";
 import { userRoutes } from "../users/routes/users.ts";
@@ -36,11 +38,13 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
     healthRoute,
     ...authRoutes(services),
     ...myRoutes(services),
+    ...ssoRoutes(services),
     ...keyRoutes(services),
     ...userRoutes(services),
     ...inviteRoutes(services),
     ...settingsRoutes(services),
     ...auditRoutes(services),
+    ...serverInfoRoutes(services),
     ...eventRoutes(services),
     ...hostRoutes(services),
     ...joinRoutes(services),

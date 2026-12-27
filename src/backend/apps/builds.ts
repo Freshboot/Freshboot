@@ -55,6 +55,7 @@ import {
   type BuildRow,
 } from "./tables.ts";
 import type { AppUploads } from "./uploads.ts";
+import { limitsFor } from "../auth/limits.ts";
 
 const MAX_ASSETS = 200;
 /** Downloads can show more files to fetch, but not for ever. */
@@ -229,6 +230,12 @@ export class Builds {
       input.app === undefined ? null : apps.get(input.app, caller, "change");
     const to = { given, private: input.private, owner: caller.id };
     if (input.uploads) return this.addUploads(input.uploads, to);
+    if (!limitsFor(caller.role, this.parts.settings).links) {
+      throw new Problem(
+        "forbidden",
+        "Only admins can add apps from links here",
+      );
+    }
     const url = readLink(input.link ?? "");
     if (input.as === "web") return this.addWeb(url, to);
     if (looksLikeRelease(url)) {

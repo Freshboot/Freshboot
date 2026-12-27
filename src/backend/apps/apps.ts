@@ -323,6 +323,12 @@ export class Apps {
     return this.find(app.id) ?? after;
   }
 
+  /** Another person has it from now on. */
+  give(app: AppRow, ownerId: string): void {
+    this.write(app, { ownerId });
+    this.publish(app.id);
+  }
+
   setOpen(app: AppRow, system: string, open: OpenSettings | null): void {
     const install = { ...app.install };
     const plain =

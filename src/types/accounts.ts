@@ -32,8 +32,30 @@ export const User = z.object({
   disabled: z.boolean(),
   createdAt: Time,
   lastSignInAt: Time.nullable(),
+  /** When one of its browsers was here last. */
+  lastSeenAt: Time.nullable(),
+  /** It has a password. Without one only single sign on works. */
+  password: z.boolean(),
+  /** Signing in needs a code too. */
+  secondStep: z.boolean(),
 });
 export type User = z.infer<typeof User>;
+
+/** What the role may do, so nobody picks what is refused later. */
+export const Limits = z.object({
+  /** Machines at once. */
+  perPerson: z.int(),
+  /** The longest a machine can be open. */
+  maxMinutes: z.int(),
+  /** Null means every size. */
+  maxMemoryMb: z.int().nullable(),
+  windows: z.boolean(),
+  /** Adding apps from links. */
+  links: z.boolean(),
+  /** Sharing with people who have no account. */
+  shareOutside: z.boolean(),
+});
+export type Limits = z.infer<typeof Limits>;
 
 export const Me = z.object({
   user: User,
@@ -41,6 +63,7 @@ export const Me = z.object({
   role: Role,
   /** "dev" is the account everyone has in development mode. */
   via: z.enum(["session", "key", "dev"]),
+  limits: Limits,
 });
 export type Me = z.infer<typeof Me>;
 
@@ -49,17 +72,62 @@ export const AuthState = z.object({
   setup: z.boolean(),
   /** Null when signed out. */
   me: Me.nullable(),
+  /**
+   * This browser showed a password or came back from single sign on, and still
+   * needs a code, or has to set up codes first.
+   */
+  waiting: z.enum(["code", "set_up"]).nullable(),
+  /** People can sign in with a password. */
+  passwords: z.boolean(),
+  /** Ways to sign in at another server. */
+  sso: z.array(z.object({ id: Id, name: z.string() })),
 });
+export type AuthState = z.infer<typeof AuthState>;
 
 export const SignIn = z.object({
   username: z.string().min(1).max(100),
   password: Password,
 });
 
-/** More kinds can follow, like one that asks for a second step. */
+/** With the last two nobody is signed in yet. */
 export const SignInResult = z.discriminatedUnion("status", [
   z.object({ status: z.literal("signed_in"), user: User }),
+  /** Send a code to /auth/second-step. */
+  z.object({ status: z.literal("code_needed") }),
+  /** An admin wants codes for this role. Begin with /auth/second-step/begin. */
+  z.object({ status: z.literal("set_up_needed") }),
 ]);
+export type SignInResult = z.infer<typeof SignInResult>;
+
+/** From the app on the phone, or one of the backup codes. */
+const SecondStepCode = z.string().trim().min(6).max(20);
+export const SecondStep = z.object({ code: SecondStepCode });
+
+/** What an authenticator app needs. Nothing is on until a code came back. */
+export const NewSecondStep = z.object({
+  secret: z.string(),
+  /** The same as an address for a QR code. */
+  address: z.string(),
+  /** Send it back with the first code. */
+  ticket: z.string(),
+});
+export type NewSecondStep = z.infer<typeof NewSecondStep>;
+export const FirstCode = z.object({
+  ticket: z.string().max(1000),
+  code: SecondStepCode,
+});
+/** They work once each and are only in this answer. */
+export const BackupCodes = z.object({ codes: z.array(z.string()) });
+export const FirstCodeResult = BackupCodes.extend({ user: User });
+export const MySecondStep = z.object({
+  on: z.boolean(),
+  /** The role needs it, so it can't be turned off. */
+  needed: z.boolean(),
+  backupCodesLeft: z.int(),
+});
+
+/** The password again, for changes a stolen session must not make. */
+export const Confirm = z.object({ password: Password.optional() });
 
 export const NewAccount = z.object({
   username: Username,
@@ -77,6 +145,9 @@ export const UserChange = z.strictObject({
   disabled: z.boolean().optional(),
 });
 export type UserChange = z.output<typeof UserChange>;
+
+/** What somebody has that can stay when the account goes. */
+export const UserThings = z.object({ apps: z.int(), tests: z.int() });
 
 export const MyChange = UserChange.pick({ email: true });
 

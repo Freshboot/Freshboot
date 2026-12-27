@@ -12,7 +12,12 @@ const USAGE = `Usage: freshboot-server [command]
 Without a command it starts the server.
 
   list-users             Shows every account
-  reset-password <user>  Makes a link to set a new password`;
+  reset-password <user>  Makes a link to set a new password
+  reset-codes <user>     Turns off the two step codes of an account
+  allow-passwords        Lets people sign in with a password again`;
+
+const withUser = ["reset-password", "reset-codes"];
+const alone = ["list-users", "allow-passwords"];
 
 /**
  * Commands for whoever has a shell on the server, for when nobody can sign in.
@@ -21,8 +26,10 @@ Without a command it starts the server.
 export function runCommand(args: string[], config: Config): string {
   const [command, name, ...rest] = args;
   const known =
-    (command === "list-users" && name === undefined) ||
-    (command === "reset-password" && name !== undefined && rest.length === 0);
+    command !== undefined &&
+    (name === undefined
+      ? alone.includes(command)
+      : withUser.includes(command) && rest.length === 0);
   if (!known) {
     if (command === "help" || command === "--help") return USAGE;
     throw new Error(USAGE);
@@ -30,6 +37,15 @@ export function runCommand(args: string[], config: Config): string {
   const { db, close } = openForCommand(path.join(config.dataDir, "db"));
   try {
     const users = new Users(db, new EventBus());
+    const settings = new Settings(db);
+    const audit = new AuditLog(db);
+    const actor = { caller: { kind: "command" }, client: null } as const;
+    if (command === "allow-passwords") {
+      const change = { "auth.passwords": true };
+      settings.change(change);
+      audit.write(actor, { action: "settings.changed", details: change });
+      return "People can sign in with a password again";
+    }
     if (name === undefined) {
       return users
         .list()
@@ -45,22 +61,30 @@ export function runCommand(args: string[], config: Config): string {
     }
     const user = users.findByName(name);
     if (!user) throw new Error(`There is no account called ${name}`);
-    const { link, expiresAt } = new OneTimeLinks(db, new Settings(db)).reset(
+    const target = { type: "account", id: user.id, name: user.username };
+    if (command === "reset-codes") {
+      users.setSecondStep(user.id, null);
+      audit.write(actor, { action: "account.second_step_reset", target });
+      return `${user.username} can sign in without a code now`;
+    }
+    const { link, expiresAt } = new OneTimeLinks(db, settings).reset(
       user.id,
       null,
     );
-    new AuditLog(db).write(
-      { caller: { kind: "command" }, client: null },
-      {
-        action: "account.reset_link_created",
-        target: { type: "account", id: user.id, name: user.username },
-      },
-    );
+    audit.write(actor, { action: "account.reset_link_created", target });
     return [
       link.startsWith("/")
         ? `Open this path on the address of your Freshboot, like http://your-server:8400${link}`
         : `Open ${link}`,
       `It works once, until ${expiresAt}`,
+      ...(user.secondStep === null
+        ? []
+        : [
+            `Signing in still needs a code. Without one run: reset-codes ${user.username}`,
+          ]),
+      ...(settings.get("auth.passwords")
+        ? []
+        : ["Passwords are off. To turn them on run: allow-passwords"]),
       ...(user.disabled
         ? ["This account is disabled. An admin has to enable it again"]
         : []),

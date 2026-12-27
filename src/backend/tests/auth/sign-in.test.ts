@@ -18,7 +18,10 @@ afterEach(() => void vi.useRealTimers());
 
 it("makes the first account an admin, and the next one needs an invite", async () => {
   const { ask, services } = await testServer({ dev: false });
-  expect((await ask("GET /auth")).body).toEqual({ setup: true, me: null });
+  expect((await ask("GET /auth")).body).toMatchObject({
+    setup: true,
+    me: null,
+  });
 
   const both = await Promise.all([
     ask("POST /auth/setup", { body: newAccount }),

@@ -155,8 +155,8 @@ function once(
   address: string,
   headers: Record<string, string>,
   signal: AbortSignal | undefined,
-  /** With one it is a POST. */
   body?: string,
+  method = body === undefined ? "GET" : "POST",
 ): Promise<http.IncomingMessage> {
   // Whatever Node asks, it gets the address that was checked.
   const pinned: LookupFunction = (_, options, done) => {
@@ -169,7 +169,7 @@ function once(
   const request = (url.protocol === "https:" ? https : http).request(
     url,
     {
-      method: body === undefined ? "GET" : "POST",
+      method,
       lookup: pinned,
       agent: false,
       headers,
@@ -233,30 +233,48 @@ export async function safeFetch(
 }
 
 /**
- * POST for webhooks, checked like every fetch. Redirects are not followed.
- * Gives the status.
+ * One request, checked like every fetch. Redirects are not followed. The
+ * caller reads the body and limits its size.
  */
-export async function safeSend(
+export async function safeRequest(
   url: URL,
-  content: { body: string; headers: Record<string, string> },
+  {
+    method,
+    headers,
+    body,
+    signal,
+  }: {
+    method: string;
+    headers: Record<string, string>;
+    body?: string;
+    signal: AbortSignal;
+  },
   rules: FetchRules,
-): Promise<number> {
+): Promise<http.IncomingMessage> {
   const address = await addressOf(url.hostname, rules);
-  const signal = AbortSignal.timeout(15_000);
+  const all = { "User-Agent": "Freshboot", ...headers };
   try {
-    const answer = await once(
-      url,
-      address,
-      { "User-Agent": "Freshboot", ...content.headers },
-      signal,
-      content.body,
-    );
-    answer.destroy();
-    return answer.statusCode ?? 0;
+    return await once(url, address, all, signal, body, method);
   } catch (error) {
     throw new Problem(
       "bad_request",
       `${url.host} could not be reached: ${(error as Error).message}`,
     );
   }
+}
+
+/** POST for webhooks. Gives the status. */
+export async function safeSend(
+  url: URL,
+  content: { body: string; headers: Record<string, string> },
+  rules: FetchRules,
+): Promise<number> {
+  const signal = AbortSignal.timeout(15_000);
+  const answer = await safeRequest(
+    url,
+    { ...content, method: "POST", signal },
+    rules,
+  );
+  answer.destroy();
+  return answer.statusCode ?? 0;
 }

@@ -31,15 +31,18 @@ export function shareRoutes({ audit, shares }: Services): Route[] {
       query: PageQuery.extend({
         test: Id.optional(),
         build: Id.optional(),
+        /** Those of one person, for admins. */
+        by: Id.optional(),
         /** Those of everyone, for admins. */
         all: z.stringbool().optional(),
       }),
       response: pageOf(Share),
-      handle: ({ caller, query: { test, build, all, ...page } }) =>
+      handle: ({ caller, query: { test, build, by, all, ...page } }) =>
         pageOfList(
           shares.list(userOf(caller), {
             ...(test !== undefined && { test }),
             ...(build !== undefined && { build }),
+            ...(by !== undefined && { by }),
             ...(all !== undefined && { all }),
           }),
           page,
@@ -51,7 +54,7 @@ export function shareRoutes({ audit, shares }: Services): Route[] {
       tag,
       summary: "What links may do on this server",
       response: ShareRules,
-      handle: () => shares.rules(),
+      handle: ({ caller }) => shares.rules(userOf(caller)),
     }),
     defineRoute({
       method: "POST",

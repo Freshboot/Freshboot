@@ -1,6 +1,17 @@
 type Fields = Record<string, unknown>;
 
-function write(level: "info" | "warn" | "error", text: string, fields: Fields) {
+interface Line {
+  at: string;
+  level: "info" | "warn" | "error";
+  text: string;
+}
+
+const KEPT = 100;
+/** The last warnings and errors, for the diagnostics file. */
+const problems: Line[] = [];
+export const recentProblems = (): readonly Line[] => problems;
+
+function write(level: Line["level"], text: string, fields: Fields) {
   const rest = Object.entries(fields)
     .map(([name, value]) => {
       if (value instanceof Error) return `${name}=${value.stack}`;
@@ -8,9 +19,16 @@ function write(level: "info" | "warn" | "error", text: string, fields: Fields) {
     })
     .join(" ");
   // Text from outside could hold line breaks or terminal codes.
-  // eslint-disable-next-line no-control-regex
-  const safe = `${text} ${rest}`.replace(/[\u0000-\u0009\u000b-\u001f]/g, " ");
-  console[level](`${new Date().toISOString()} ${level} ${safe.trimEnd()}`);
+  const safe = `${text} ${rest}`
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0009\u000b-\u001f]/g, " ")
+    .trimEnd();
+  const at = new Date().toISOString();
+  if (level !== "info") {
+    problems.push({ at, level, text: safe.slice(0, 2000) });
+    if (problems.length > KEPT) problems.shift();
+  }
+  console[level](`${at} ${level} ${safe}`);
 }
 
 export const log = {

@@ -9,6 +9,7 @@ import { Problem } from "../../http/errors.ts";
 import { defineRoute, type Route } from "../../http/route.ts";
 import type { Services } from "../../services.ts";
 import type { MachineRow } from "../tables.ts";
+import { limitsFor } from "../../auth/limits.ts";
 
 const params = z.object({ id: Id });
 const tag = "Machines";
@@ -80,7 +81,8 @@ export function machineRoutes(services: Services): Route[] {
       response: Machine,
       handle: async ({ params, body, caller, client }) => {
         const row = records.get(params.id, caller, "change");
-        const longest = settings.get("machines.maxMinutes") * 60;
+        const longest =
+          limitsFor(userOf(caller).role, settings).maxMinutes * 60;
         const { seconds = longest } = body;
         if (seconds > longest) {
           throw new Problem(

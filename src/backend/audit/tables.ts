@@ -18,6 +18,13 @@ export const auditLog = sqliteTable("audit_log", {
   hash: text().notNull(),
 });
 
+/** The last entry that was removed for its age. */
+export const auditStart = sqliteTable("audit_start", {
+  one: integer().primaryKey(),
+  id: integer().notNull(),
+  hash: text().notNull(),
+});
+
 export const auditHead = sqliteTable("audit_head", {
   one: integer().primaryKey(),
   id: integer().notNull(),

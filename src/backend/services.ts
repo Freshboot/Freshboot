@@ -8,7 +8,8 @@ import { AuditLog } from "./audit/audit.ts";
 import { MainGate, type Gate } from "./auth/gate.ts";
 import { ApiKeys } from "./auth/keys.ts";
 import { OneTimeLinks } from "./auth/links.ts";
-import { Sessions } from "./auth/sessions.ts";
+import { SecondSteps } from "./auth/second-step.ts";
+import { DAY_MS, Sessions } from "./auth/sessions.ts";
 import { SignInDesk } from "./auth/sign-in.ts";
 import type { Config } from "./config.ts";
 import { openSecretFile } from "./crypto/tokens.ts";
@@ -31,12 +32,14 @@ import { AddressList } from "./http/addresses.ts";
 import { Machines } from "./machines/machines.ts";
 import { NetworkRules } from "./machines/network.ts";
 import { Operations } from "./machines/operations.ts";
+import { Metrics } from "./metrics/metrics.ts";
 import { Queue } from "./machines/queue.ts";
 import { Records } from "./machines/records.ts";
 import { Screens } from "./machines/screens.ts";
 import { Tests } from "./machines/tests.ts";
 import { Artifacts } from "./results/artifacts.ts";
 import { Cleanup } from "./results/cleanup.ts";
+import { SingleSignOn } from "./sso/sso.ts";
 import { Shares } from "./share/shares.ts";
 import { Settings } from "./settings/settings.ts";
 import { Users } from "./users/users.ts";
@@ -56,6 +59,8 @@ export interface Services {
   keys: ApiKeys;
   links: OneTimeLinks;
   desk: SignInDesk;
+  secondSteps: SecondSteps;
+  sso: SingleSignOn;
   gate: Gate;
   hosts: HostRegistry;
   joins: HostJoins;
@@ -82,6 +87,7 @@ export interface Services {
   appUploads: AppUploads;
   follows: Follows;
   notify: Notifier;
+  metrics: Metrics;
   /** Of the built in host. */
   hostToken: string;
   /**
@@ -140,7 +146,8 @@ export function createServices(config: Config): Services {
   const rules = new NetworkRules(settings);
   const records = new Records({ db, events, hosts, users });
   const machines = new Machines({ records, hosts, settings, rules });
-  const queue = new Queue({ records, machines, hosts, settings });
+  const metrics = new Metrics({ db, hosts, records });
+  const queue = new Queue({ records, machines, hosts, settings, users });
   const appStore = new AppStore(dirs.apps, db, settings);
   const appUploads = new AppUploads(db, appStore);
   const apps = new Apps({ db, records, systems, events, store: appStore });
@@ -206,6 +213,8 @@ export function createServices(config: Config): Services {
     links.clean();
     joins.clean();
     shares.clean();
+    const keepDays = settings.get("audit.keepDays");
+    if (keepDays !== null) audit.trim(new Date(Date.now() - keepDays * DAY_MS));
   };
   clean();
   const cleaning = setInterval(clean, CLEAN_MS).unref();
@@ -257,7 +266,16 @@ export function createServices(config: Config): Services {
     sessions,
     keys,
     links,
-    desk: new SignInDesk({ db, users, sessions, links, audit }),
+    desk: new SignInDesk({ db, settings, users, sessions, links, audit }),
+    secondSteps: new SecondSteps({ db, users, vault, settings, audit }),
+    sso: new SingleSignOn({
+      db,
+      users,
+      vault,
+      settings,
+      audit,
+      changed: lookAgain,
+    }),
     gate,
     hosts,
     joins,
@@ -284,6 +302,7 @@ export function createServices(config: Config): Services {
     appUploads,
     follows,
     notify,
+    metrics,
     hostToken,
     leaveHosts() {
       follows.close();

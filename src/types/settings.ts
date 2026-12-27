@@ -1,5 +1,6 @@
 /** Settings an admin can change while the server runs. */
 import { z } from "zod";
+import { Role } from "./accounts.ts";
 import { NetworkAllow } from "./network.ts";
 
 /**
@@ -17,6 +18,12 @@ export const Settings = z.object({
   "sessions.idleDays": z.int().min(1).max(365),
   /** A session ends after this long in any case. */
   "sessions.maxDays": z.int().min(1).max(365),
+  /** People can sign in with a password. Off leaves only single sign on. */
+  "auth.passwords": z.boolean(),
+  /** Roles that need a second step to sign in. */
+  "auth.codeRoles": z.array(Role).max(3),
+  /** Asks for the second step after single sign on too. */
+  "auth.codeAfterSso": z.boolean(),
   /** Machines one person can have open. More wait in the queue. */
   "machines.perPerson": z.int().min(1).max(1000),
   /** Machines everyone together can have open. */
@@ -25,6 +32,17 @@ export const Settings = z.object({
   "machines.maxMinutes": z.int().min(1).max(43_200),
   /** A machine nobody uses for this long is closed. */
   "machines.idleMinutes": z.int().min(1).max(43_200),
+  /** The same for people who are no admins, when it is less. */
+  "members.perPerson": z.int().min(1).max(1000).nullable(),
+  "members.maxMinutes": z.int().min(1).max(43_200).nullable(),
+  /** The most memory one of their machines can have. */
+  "members.maxMemoryMb": z.int().min(128).max(1_048_576).nullable(),
+  /** They can open Windows. */
+  "members.windows": z.boolean(),
+  /** They can add apps from links, which the server downloads. */
+  "members.links": z.boolean(),
+  /** They can share with people who have no account. */
+  "members.shareOutside": z.boolean(),
   /** What machines may reach when a test does not say it. */
   "network.mode": z.enum(["internet", "off"]),
   /** Private addresses every machine may reach. */
@@ -62,6 +80,8 @@ export const Settings = z.object({
   "sharing.freshForAnyone": z.boolean(),
   /** No shared link works longer than this. */
   "sharing.maxDays": z.int().min(1).max(3650),
+  /** Older entries of the audit log are removed. Null keeps them all. */
+  "audit.keepDays": z.int().min(30).max(3650).nullable(),
 });
 export type Settings = z.output<typeof Settings>;
 
@@ -69,10 +89,19 @@ export const defaultSettings: Settings = {
   "server.publicUrl": null,
   "sessions.idleDays": 7,
   "sessions.maxDays": 30,
+  "auth.passwords": true,
+  "auth.codeRoles": [],
+  "auth.codeAfterSso": false,
   "machines.perPerson": 10,
   "machines.total": 50,
   "machines.maxMinutes": 120,
   "machines.idleMinutes": 20,
+  "members.perPerson": null,
+  "members.maxMinutes": null,
+  "members.maxMemoryMb": null,
+  "members.windows": true,
+  "members.links": true,
+  "members.shareOutside": true,
   "network.mode": "internet",
   "network.allow": [],
   "network.block": [],
@@ -86,6 +115,7 @@ export const defaultSettings: Settings = {
   "sharing.guests": true,
   "sharing.freshForAnyone": false,
   "sharing.maxDays": 30,
+  "audit.keepDays": 365,
 };
 
 export const SettingsChange = z.strictObject(Settings.partial().shape);

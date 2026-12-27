@@ -7,8 +7,12 @@ import type { EventBus } from "../events/bus.ts";
 import { Problem } from "../http/errors.ts";
 import { users, type UserRow } from "./tables.ts";
 
-export function toUser({ passwordHash: _, ...user }: UserRow): User {
-  return user;
+export function toUser({ passwordHash, secondStep, ...user }: UserRow): User {
+  return {
+    ...user,
+    password: passwordHash !== null,
+    secondStep: secondStep !== null,
+  };
 }
 
 /** All accounts. Who may change them is up to the routes. */
@@ -50,6 +54,10 @@ export class Users {
       .from(users)
       .where(eq(users.username, username))
       .get();
+  }
+
+  hasEmail(email: string): boolean {
+    return this.countWhere(eq(users.email, email)) > 0;
   }
 
   get(id: string): UserRow {
@@ -100,14 +108,31 @@ export class Users {
     this.db.update(users).set({ passwordHash }).where(eq(users.id, id)).run();
   }
 
-  signedIn(id: string): User {
+  /** Sealed, or null to turn it off. */
+  setSecondStep(id: string, secondStep: string | null): User {
     const user = this.db
       .update(users)
-      .set({ lastSignInAt: new Date().toISOString() })
+      .set({ secondStep })
       .where(eq(users.id, id))
       .returning()
       .get();
     return this.publish(user);
+  }
+
+  signedIn(id: string): User {
+    const now = new Date().toISOString();
+    const user = this.db
+      .update(users)
+      .set({ lastSignInAt: now, lastSeenAt: now })
+      .where(eq(users.id, id))
+      .returning()
+      .get();
+    return this.publish(user);
+  }
+
+  /** Before anything that belongs to the account is touched. */
+  assertRemovable(id: string): void {
+    this.assertNotLast(this.get(id));
   }
 
   remove(id: string): void {

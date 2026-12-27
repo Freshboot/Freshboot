@@ -1,72 +1,40 @@
-import type { Request, Response } from "express";
 import {
   AcceptInvite,
   AuthState,
+  FirstCode,
+  FirstCodeResult,
   LinkCheck,
   LinkInfo,
   NewAccount,
+  NewSecondStep,
   ResetPassword,
+  SecondStep,
   SignIn,
   SignInResult,
-  type User,
 } from "../../../types/accounts.ts";
-import type { Client } from "../../http/addresses.ts";
+import { Problem } from "../../http/errors.ts";
 import { defineRoute, type Route } from "../../http/route.ts";
 import type { Services } from "../../services.ts";
 import { toUser } from "../../users/users.ts";
+import { arrivals, self, type Context } from "../arrivals.ts";
 import { sessionIdOf } from "../caller.ts";
-import { clearSessionCookie, setSessionCookie } from "../cookie.ts";
-import { can, type Caller } from "../permissions.ts";
-import { DAY_MS } from "../sessions.ts";
+import { clearSessionCookie, clearShortCookie } from "../cookie.ts";
+import { limitsFor } from "../limits.ts";
 
-interface Context {
-  caller: Caller;
-  client: Client;
-  req: Request;
-  res: Response;
-}
+/** For routes after the first step. */
+const notWaiting = () =>
+  new Problem("unauthorized", "That took too long. Sign in again");
 
 export function authRoutes(services: Services): Route[] {
-  const { audit, desk, events, links, rules, sessions, settings, users } =
+  const { audit, desk, links, secondSteps, sessions, settings, sso, users } =
     services;
+  const { arrive, startSession, waiting } = arrivals(services);
 
-  /**
-   * The only place that starts a session. Everything that proves who somebody
-   * is ends here.
-   */
-  function startSession(user: User, { caller, client, req, res }: Context) {
-    // A browser that signs in again does not leave its old session behind.
-    const old = sessionIdOf(caller);
-    if (caller.kind === "user" && old) sessions.end(caller.id, old);
-    const session = sessions.create(user.id, client, req.get("User-Agent"));
-    setSessionCookie(
-      res,
-      client,
-      session.token,
-      settings.get("sessions.maxDays") * DAY_MS,
-    );
-    const context: Parameters<typeof audit.write>[0] = {
-      caller: {
-        kind: "user",
-        id: user.id,
-        name: user.username,
-        role: user.role,
-        via: { type: "session", id: session.id },
-      },
-      client,
-    };
-    audit.write(context, {
-      action: "session.started",
-      target: { type: "session", id: session.id, name: user.username },
-    });
-    const learned = user.role === "admin" && rules.openedBy(client.host);
-    if (learned) {
-      audit.write(context, { action: "settings.changed", details: learned });
-      events.publish("settings.changed", settings.all(), (to) =>
-        can(to, "admin"),
-      );
-    }
-    return { status: "signed_in" as const, user: users.signedIn(user.id) };
+  /** Who did the first step in this browser and needs this one now. */
+  function waitingFor(next: "code" | "set_up", { req, client }: Context) {
+    const found = waiting(req, client);
+    if (found?.next !== next) throw notWaiting();
+    return found;
   }
 
   return [
@@ -76,14 +44,19 @@ export function authRoutes(services: Services): Route[] {
       tag: "Sign in",
       summary: "Who you are, and if there is an account at all",
       response: AuthState,
-      handle: ({ caller }) => ({
+      handle: ({ caller, client, req }) => ({
         setup: users.isEmpty(),
+        waiting:
+          caller.kind === "user" ? null : (waiting(req, client)?.next ?? null),
+        passwords: desk.passwords(),
+        sso: sso.choices(),
         me:
           caller.kind === "user"
             ? {
                 user: toUser(users.get(caller.id)),
                 role: caller.role,
                 via: caller.via.type,
+                limits: limitsFor(caller.role, settings),
               }
             : null,
       }),
@@ -98,7 +71,11 @@ export function authRoutes(services: Services): Route[] {
       body: NewAccount,
       response: SignInResult,
       handle: async (context) =>
-        startSession(await desk.setup(context.body, context.client), context),
+        startSession(
+          await desk.setup(context.body, context.client),
+          null,
+          context,
+        ),
     }),
     defineRoute({
       method: "POST",
@@ -112,8 +89,50 @@ export function authRoutes(services: Services): Route[] {
       handle: async (context) => {
         const { username, password } = context.body;
         const user = await desk.signIn(username, password, context.client);
-        // A second step belongs here, before the session starts.
-        return startSession(user, context);
+        return arrive(user, null, context);
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/auth/second-step",
+      tag: "Sign in",
+      summary: "Finishes signing in with a code",
+      description:
+        "After sign in said code_needed. The code comes from the authenticator app or is one of the backup codes, and works once. A wrong one is wrong_code.",
+      body: SecondStep,
+      response: SignInResult,
+      handle: (context) => {
+        const { user, provider } = waitingFor("code", context);
+        const { caller, client, body } = context;
+        secondSteps.assertCode(user.id, body.code, { caller, client });
+        return startSession(user, provider, context);
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/auth/second-step/begin",
+      tag: "Sign in",
+      summary: "Begins to set up two step codes while signing in",
+      description: "After sign in said set_up_needed.",
+      response: NewSecondStep,
+      handle: (context) =>
+        secondSteps.begin(waitingFor("set_up", context).user.id),
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/auth/second-step/turn-on",
+      tag: "Sign in",
+      summary: "Turns on two step codes and finishes signing in",
+      body: FirstCode,
+      response: FirstCodeResult,
+      handle: (context) => {
+        const { user, provider } = waitingFor("set_up", context);
+        const { codes } = secondSteps.turnOn(
+          user.id,
+          context.body,
+          self(user, context.client),
+        );
+        return { codes, user: startSession(user, provider, context).user };
       },
     }),
     defineRoute({
@@ -134,6 +153,7 @@ export function authRoutes(services: Services): Route[] {
           sessions.end(caller.id, id);
         }
         clearSessionCookie(res, client);
+        clearShortCookie(res, client, "sign_in");
       },
     }),
     defineRoute({
@@ -153,8 +173,9 @@ export function authRoutes(services: Services): Route[] {
       body: AcceptInvite,
       response: SignInResult,
       handle: async (context) =>
-        startSession(
+        arrive(
           await desk.acceptInvite(context.body, context.client),
+          null,
           context,
         ),
     }),

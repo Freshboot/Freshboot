@@ -1,9 +1,11 @@
 import type { HostRegistry } from "../hosts/registry.ts";
 import type { RemoteHost } from "../hosts/remote-host.ts";
+import type { Users } from "../users/users.ts";
 import type { Settings } from "../settings/settings.ts";
 import type { Machines } from "./machines.ts";
 import type { Records } from "./records.ts";
 import type { MachineRow } from "./tables.ts";
+import { limitsFor } from "../auth/limits.ts";
 
 /** How long a host is left alone after it said that it has no room. */
 const FULL_MS = 10_000;
@@ -16,6 +18,7 @@ interface Parts {
   machines: Machines;
   hosts: HostRegistry;
   settings: Settings;
+  users: Users;
 }
 
 interface Load {
@@ -126,7 +129,7 @@ export class Queue {
       const wait = (reason: string, message: string) =>
         machines.wait(row, { place: ++place, reason, message });
       const owner = ownerOf(row);
-      const most = settings.get("machines.perPerson");
+      const most = this.perPerson(owner);
       if (total >= settings.get("machines.total")) {
         wait("total_limit", `The server already has ${total} open machines`);
         continue;
@@ -180,6 +183,13 @@ export class Queue {
       count(row, best);
       void this.open(row, best.host);
     }
+  }
+
+  /** Every machine of a person counts, so it goes by the role they have now. */
+  private perPerson(owner: string | null): number {
+    const { users, settings } = this.parts;
+    const role = (owner === null ? null : users.find(owner)?.role) ?? "viewer";
+    return limitsFor(role, settings).perPerson;
   }
 
   private async open(row: MachineRow, host: RemoteHost) {

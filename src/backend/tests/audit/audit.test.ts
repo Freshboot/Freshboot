@@ -74,3 +74,78 @@ it("can only grow, and a change shows", async () => {
   run("ROLLBACK TO s; RELEASE s");
   expect(audit.check().ok).toBe(true);
 });
+
+it("gives everything that fits as a file", async () => {
+  const { url, headers } = await withEntries();
+  const get = async (query: string) => {
+    const answer = await fetch(`${url}/api/v1/audit/export?${query}`, {
+      headers,
+    });
+    return {
+      type: answer.headers.get("Content-Type"),
+      text: await answer.text(),
+    };
+  };
+  const lines = await get("format=jsonl&action=settings.changed");
+  const entries = lines.text.trim().split("\n");
+  expect(lines.type).toContain("application/jsonl");
+  expect(entries).toHaveLength(3);
+  expect(JSON.parse(entries[0]!)).toMatchObject({
+    id: 1,
+    hash: expect.stringMatching(/^[0-9a-f]{64}$/),
+    details: { "sessions.idleDays": 3 },
+  });
+  const csv = await get("format=csv");
+  const rows = csv.text.trim().split("\r\n");
+  expect(csv.type).toContain("text/csv");
+  // The heading, five entries and both exports.
+  expect(rows).toHaveLength(8);
+  expect(rows[1]).toContain('"{""sessions.idleDays"":3}"');
+});
+
+it("does not let a name become a formula in a spreadsheet", async () => {
+  const { services, url, account } = await testServer({ dev: false });
+  const { headers } = await account("admin");
+  services.audit.write(
+    { caller: { kind: "command" }, client: null },
+    {
+      action: "test.deleted",
+      target: { type: "test", id: "t_1", name: '=HYPERLINK("x")' },
+    },
+  );
+  const answer = await fetch(`${url}/api/v1/audit/export?format=csv`, {
+    headers,
+  });
+  expect(await answer.text()).toContain(`"'=HYPERLINK(""x"")"`);
+});
+
+it("forgets what is old and can still be checked", async () => {
+  const { services } = await withEntries();
+  const { audit, db } = services;
+  const run = (sql: string) => db.$client.exec(sql);
+  const now = new Date();
+  audit.trim(new Date(now.getTime() - 60_000));
+  expect(audit.check()).toMatchObject({ ok: true, checked: 5, from: 1 });
+
+  const [, , third] = audit.list({ limit: 5 }).items;
+  // Two entries can have the same time, then both stay or both go.
+  audit.trim(new Date(Date.parse(third!.time) + 1));
+  const { items } = audit.list({ limit: 50 });
+  expect(items[0]).toMatchObject({ action: "audit.trimmed", via: "command" });
+  const oldest = items.at(-1)!.id;
+  expect(oldest).toBeGreaterThan(3);
+  expect(audit.check()).toEqual({
+    ok: true,
+    checked: items.length,
+    from: oldest,
+    brokenAt: null,
+    head: expect.any(String),
+  });
+  // What is left still can't be deleted, and a hole shows.
+  expect(() => run("DELETE FROM audit_log")).toThrow("can only grow");
+  audit.trim(new Date(Date.now() + 60_000));
+  expect(audit.list({ limit: 50 }).items).toHaveLength(1);
+  expect(audit.check()).toMatchObject({ ok: true, checked: 1 });
+  run("UPDATE audit_start SET id = id - 1");
+  expect(audit.check().ok).toBe(false);
+});

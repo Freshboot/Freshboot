@@ -51,6 +51,40 @@ export function clearSessionCookie(res: Response, client: Client): void {
   res.clearCookie(nameFor(SESSION, client), options(client));
 }
 
+/**
+ * Sealed notes the browser carries for a few minutes: "sign_in" between the two
+ * steps, "sso" while it is at a provider.
+ */
+type Short = "sign_in" | "sso";
+const short = (name: Short) => `freshboot_${name}`;
+
+export const readShortCookie = (
+  request: IncomingMessage,
+  client: Client,
+  name: Short,
+) => read(short(name), request, client);
+
+export function setShortCookie(
+  res: Response,
+  client: Client,
+  name: Short,
+  value: string,
+  maxAge: number,
+): void {
+  res.cookie(nameFor(short(name), client), value, {
+    ...options(client),
+    maxAge,
+  });
+}
+
+export function clearShortCookie(
+  res: Response,
+  client: Client,
+  name: Short,
+): void {
+  res.clearCookie(nameFor(short(name), client), options(client));
+}
+
 export const readGuestCookie = (
   request: IncomingMessage,
   client: Client,

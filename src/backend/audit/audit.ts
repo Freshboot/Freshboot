@@ -5,11 +5,12 @@ import type {
   AuditAction,
   AuditCheck,
   AuditEntry,
+  AuditExport,
   AuditQuery,
 } from "../../types/audit.ts";
 import type { Caller } from "../auth/permissions.ts";
 import { atomic, type Db } from "../db/database.ts";
-import { auditHead, auditLog } from "./tables.ts";
+import { auditHead, auditLog, auditStart } from "./tables.ts";
 
 /** Who did something and from where. A route context fits. */
 export interface Actor {
@@ -24,6 +25,8 @@ interface Written {
   details?: Record<string, unknown>;
   ok?: boolean;
 }
+
+type Filter = Omit<z.output<typeof AuditExport>, "format">;
 
 type Row = typeof auditLog.$inferSelect;
 
@@ -118,21 +121,28 @@ export class AuditLog {
     });
   }
 
+  private matching(query: Filter) {
+    const { user, action, target, ok, from, to } = query;
+    return and(
+      user === undefined ? undefined : eq(auditLog.userId, user),
+      action === undefined ? undefined : eq(auditLog.action, action),
+      target === undefined ? undefined : eq(auditLog.targetId, target),
+      ok === undefined ? undefined : eq(auditLog.ok, ok),
+      from === undefined ? undefined : gte(auditLog.time, utc(from)),
+      to === undefined ? undefined : lte(auditLog.time, utc(to)),
+    );
+  }
+
   /** Newest first. */
   list(query: z.output<typeof AuditQuery>) {
-    const { limit, cursor, user, action, target, ok, from, to } = query;
+    const { limit, cursor } = query;
     const rows = this.db
       .select()
       .from(auditLog)
       .where(
         and(
           cursor === undefined ? undefined : lt(auditLog.id, cursor),
-          user === undefined ? undefined : eq(auditLog.userId, user),
-          action === undefined ? undefined : eq(auditLog.action, action),
-          target === undefined ? undefined : eq(auditLog.targetId, target),
-          ok === undefined ? undefined : eq(auditLog.ok, ok),
-          from === undefined ? undefined : gte(auditLog.time, utc(from)),
-          to === undefined ? undefined : lte(auditLog.time, utc(to)),
+          this.matching(query),
         ),
       )
       .orderBy(desc(auditLog.id))
@@ -143,13 +153,78 @@ export class AuditLog {
     return { items, next: more ? String(items.at(-1)?.id) : null };
   }
 
+  /** All that fits, oldest first, in pieces so it never is in memory at once. */
+  *export(query: Filter): Generator<(AuditEntry & { hash: string })[]> {
+    let last = 0;
+    for (;;) {
+      const rows = this.db
+        .select()
+        .from(auditLog)
+        .where(and(gt(auditLog.id, last), this.matching(query)))
+        .orderBy(asc(auditLog.id))
+        .limit(BATCH)
+        .all();
+      last = rows.at(-1)?.id ?? 0;
+      if (rows.length > 0) {
+        yield rows.map((row) => ({ ...toEntry(row), hash: row.hash }));
+      }
+      if (rows.length < BATCH) return;
+    }
+  }
+
+  /**
+   * Removes entries older than this. The hash of the last one that goes stays,
+   * so the rest can still be checked.
+   */
+  trim(before: Date): void {
+    const time = before.toISOString();
+    const removed = atomic(this.db, () => {
+      // Only from the start, a log with a hole could not be checked.
+      const next = this.db
+        .select({ id: auditLog.id })
+        .from(auditLog)
+        .where(gte(auditLog.time, time))
+        .orderBy(asc(auditLog.id))
+        .limit(1)
+        .get();
+      const last = this.db
+        .select({ id: auditLog.id, hash: auditLog.hash })
+        .from(auditLog)
+        .where(
+          and(
+            lt(auditLog.time, time),
+            next === undefined ? undefined : lt(auditLog.id, next.id),
+          ),
+        )
+        .orderBy(desc(auditLog.id))
+        .limit(1)
+        .get();
+      if (!last) return 0;
+      this.db
+        .insert(auditStart)
+        .values({ one: 1, ...last })
+        .onConflictDoUpdate({ target: auditStart.one, set: last })
+        .run();
+      return this.db.delete(auditLog).where(lte(auditLog.id, last.id)).run()
+        .changes;
+    });
+    if (removed === 0) return;
+    this.write(
+      { caller: { kind: "command" }, client: null },
+      { action: "audit.trimmed", details: { entries: removed, before: time } },
+    );
+  }
+
   /** Goes through the whole log and compares every hash. */
   check(): z.infer<typeof AuditCheck> {
     const head = this.db.select().from(auditHead).get();
-    let last = { id: 0, hash: START };
+    const start = this.db.select().from(auditStart).get();
+    const begin = start?.id ?? 0;
+    let last = { id: begin, hash: start?.hash ?? START };
     const result = (brokenAt: number | null) => ({
       ok: brokenAt === null,
-      checked: last.id,
+      checked: last.id - begin,
+      from: begin + 1,
       brokenAt,
       head: head?.hash ?? null,
     });
@@ -169,8 +244,9 @@ export class AuditLog {
       }
       if (rows.length < BATCH) break;
     }
-    const complete =
-      (head?.id ?? 0) === last.id && (head?.hash ?? START) === last.hash;
+    const complete = head
+      ? head.id === last.id && head.hash === last.hash
+      : last.id === 0;
     return result(complete ? null : last.id + 1);
   }
 }

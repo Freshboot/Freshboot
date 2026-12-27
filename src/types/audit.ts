@@ -10,6 +10,14 @@ export const auditActions = [
   "account.password_changed",
   "account.reset_link_created",
   "account.password_reset",
+  "account.second_step_on",
+  "account.second_step_off",
+  "account.second_step_reset",
+  "account.backup_codes_made",
+  "account.backup_code_used",
+  "account.wrong_code",
+  "account.sso_linked",
+  "account.sso_unlinked",
   "session.started",
   "session.ended",
   "invite.created",
@@ -17,6 +25,12 @@ export const auditActions = [
   "key.created",
   "key.deleted",
   "settings.changed",
+  "sso_provider.changed",
+  "sso_provider.deleted",
+  "metrics.changed",
+  "audit.exported",
+  "audit.trimmed",
+  "diagnostics.downloaded",
   "host.join_created",
   "host.join_deleted",
   "host.joined",
@@ -85,10 +99,18 @@ export const AuditQuery = z.object({
   to: Time.optional(),
 });
 
+/** Everything that fits the filter, oldest first. */
+export const AuditExport = AuditQuery.omit({
+  limit: true,
+  cursor: true,
+}).extend({ format: z.enum(["csv", "jsonl"]) });
+
 /** Whether the log is still as it was written. */
 export const AuditCheck = z.object({
   ok: z.boolean(),
   checked: z.int(),
+  /** The oldest entry that is there. Older ones were removed for their age. */
+  from: z.int(),
   /** The first entry that does not fit the ones before it. */
   brokenAt: z.int().nullable(),
   /** Hash of the newest entry. Keep it elsewhere to compare later. */

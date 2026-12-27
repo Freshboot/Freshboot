@@ -12,6 +12,7 @@ import {
 } from "../../types/share.ts";
 import type { Apps } from "../apps/apps.ts";
 import type { GuestCaller, UserCaller } from "../auth/caller.ts";
+import { limitsFor } from "../auth/limits.ts";
 import { verifyPassword } from "../auth/passwords.ts";
 import { can, type Caller } from "../auth/permissions.ts";
 import type { Sessions } from "../auth/sessions.ts";
@@ -90,11 +91,12 @@ export class Shares {
   // For the person who shares.
 
   /** What the settings allow, so nobody picks what is refused later. */
-  rules(): ShareRules {
+  rules(by: UserCaller): ShareRules {
     const { settings } = this.parts;
+    const outside = limitsFor(by.role, settings).shareOutside;
     return {
-      guests: settings.get("sharing.guests"),
-      freshForAnyone: this.anyoneMayStart(),
+      guests: outside && settings.get("sharing.guests"),
+      freshForAnyone: outside && this.anyoneMayStart(),
       maxDays: settings.get("sharing.maxDays"),
     };
   }
@@ -116,6 +118,12 @@ export class Shares {
         throw new Problem(
           "forbidden",
           "An admin has to allow links that open machines for anyone",
+        );
+      }
+      if (terms.anyone && !limitsFor(by.role, settings).shareOutside) {
+        throw new Problem(
+          "forbidden",
+          "Only admins can share with people who have no account here",
         );
       }
       const { app, build } = apps.getBuild(terms.build, by, "see");
@@ -185,10 +193,17 @@ export class Shares {
   /** The links of this caller, or of everyone for an admin. Newest first. */
   list(
     caller: UserCaller,
-    { test, build, all }: { test?: string; build?: string; all?: boolean },
+    {
+      test,
+      build,
+      by,
+      all,
+    }: { test?: string; build?: string; by?: string; all?: boolean },
   ): Share[] {
     const only: SQL[] = [];
-    if (!all || !can(caller, "admin")) only.push(eq(shares.byId, caller.id));
+    const everyone = can(caller, "admin") && (all || by !== undefined);
+    if (!everyone) only.push(eq(shares.byId, caller.id));
+    if (by !== undefined) only.push(eq(shares.byId, by));
     if (test !== undefined) only.push(eq(shares.testId, test));
     if (build !== undefined) only.push(eq(shares.buildId, build));
     return this.parts.db
@@ -304,7 +319,11 @@ export class Shares {
   }
 
   /** Whether somebody without an account may use a link. */
-  private isForAnyone({ terms }: ShareRow): boolean {
+  private isForAnyone(row: ShareRow): boolean {
+    const { terms } = row;
+    const maker = this.maker(row);
+    if (!maker) return false;
+    if (!limitsFor(maker.role, this.parts.settings).shareOutside) return false;
     if (terms.kind === "fresh") return terms.anyone && this.anyoneMayStart();
     return this.parts.settings.get("sharing.guests");
   }
@@ -530,7 +549,7 @@ export class Shares {
           }
         : null,
       files: test ? this.filesOf(row, test) : [],
-      offer: terms.kind === "fresh" ? this.offerOf(terms) : null,
+      offer: terms.kind === "fresh" ? this.offerOf(terms, row) : null,
     };
   }
 
@@ -586,7 +605,10 @@ export class Shares {
 
   // Links that open new machines.
 
-  private offerOf({ build: buildId, systems: ids, network, minutes }: Fresh) {
+  private offerOf(
+    { build: buildId, systems: ids, network, minutes }: Fresh,
+    row: ShareRow,
+  ) {
     const { apps, systems } = this.parts;
     const build = apps.findBuild(buildId);
     const app = build && apps.find(build.appId);
@@ -596,12 +618,12 @@ export class Shares {
       version: build.version,
       systems: systems.list().filter(({ id }) => ids.includes(id)),
       network,
-      minutes: Math.min(minutes, this.longestMinutes()),
+      minutes: Math.min(minutes, this.longestMinutes(this.maker(row))),
     };
   }
 
-  private longestMinutes(): number {
-    return this.parts.settings.get("machines.maxMinutes");
+  private longestMinutes(maker: UserCaller | null): number {
+    return limitsFor(maker?.role ?? "viewer", this.parts.settings).maxMinutes;
   }
 
   private startsOf(where: SQL) {
@@ -667,7 +689,8 @@ export class Shares {
         network: { mode: terms.network },
         // Whoever opens a link does not expect to be filmed.
         record: false,
-        lifetimeSeconds: Math.min(terms.minutes, this.longestMinutes()) * 60,
+        lifetimeSeconds:
+          Math.min(terms.minutes, this.longestMinutes(maker)) * 60,
         private: true,
         timeZone: "UTC",
         locale: "en-US",

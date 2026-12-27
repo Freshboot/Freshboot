@@ -10,5 +10,8 @@ export const users = sqliteTable("users", {
   disabled: integer({ mode: "boolean" }).notNull(),
   createdAt: text("created_at").notNull(),
   lastSignInAt: text("last_sign_in_at"),
+  lastSeenAt: text("last_seen_at"),
+  /** Sealed, see SecondSteps. */
+  secondStep: text("second_step"),
 });
 export type UserRow = typeof users.$inferSelect;

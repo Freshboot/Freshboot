@@ -10,6 +10,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
+import type { MachineSize } from "../../types/systems.ts";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { z } from "zod";
 import type { PageQuery } from "../../types/api.ts";
@@ -45,6 +46,7 @@ import {
   type MachineRow,
   type TestRow,
 } from "./tables.ts";
+import { limitsFor } from "../auth/limits.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 /** Machines of one person that are open or wait. */
@@ -123,6 +125,9 @@ function named(text: string): SQL {
 }
 
 /** Tests: groups of machines that were opened together. */
+const fits = ({ memoryMb }: MachineSize, most: number | null) =>
+  most === null || memoryMb <= most;
+
 export class Tests {
   private readonly parts: Parts;
   /** What was said last about tests with open machines, as JSON. */
@@ -285,7 +290,7 @@ export class Tests {
   ): Test {
     const { settings } = this.parts;
     const { build, systems, record, timeZone, locale, host } = input;
-    const longest = settings.get("machines.maxMinutes") * 60;
+    const longest = limitsFor(owner.role, settings).maxMinutes * 60;
     const lifetimeSeconds = input.lifetimeSeconds ?? longest;
     if (lifetimeSeconds > longest) {
       throw new Problem(
@@ -315,7 +320,8 @@ export class Tests {
 
   /** Opens the same machines once more as a new test. */
   runAgain(row: TestRow, owner: UserCaller): Test {
-    const longest = this.parts.settings.get("machines.maxMinutes") * 60;
+    const { maxMinutes } = limitsFor(owner.role, this.parts.settings);
+    const longest = maxMinutes * 60;
     const { lifetimeSeconds, host, ...setup } = row.setup;
     return this.start({ ...row, auto: false }, owner, {
       ...setup,
@@ -358,7 +364,7 @@ export class Tests {
         })
         .returning()
         .get();
-      this.addTo(test, setup.systems, build);
+      this.addTo(test, setup.systems, build, owner);
       return test;
     });
     this.follow(row.id);
@@ -414,12 +420,21 @@ export class Tests {
   }
 
   /** Puts machines into the queue. */
-  private addTo(test: TestRow, wanted: TestSystem[], build: TestBuild | null) {
-    const { records, systems, hosts } = this.parts;
+  private addTo(
+    test: TestRow,
+    wanted: TestSystem[],
+    build: TestBuild | null,
+    by: UserCaller,
+  ) {
+    const { records, systems, hosts, settings } = this.parts;
+    const { windows, maxMemoryMb } = limitsFor(by.role, settings);
     this.assertNotTooMany(test, wanted.length);
     const { host } = test.setup;
     for (const { system: id, size: asked, file } of wanted) {
       const offer = systems.get(id);
+      if (offer.family === "windows" && !windows) {
+        throw new Problem("forbidden", "Only admins can open Windows here");
+      }
       if (!offer.hosts.some(({ state }) => state === "ready")) {
         throw new Problem("not_ready", `${offer.name} is not built yet`);
       }
@@ -441,7 +456,13 @@ export class Tests {
             ({ cpus, memoryMb }) =>
               cpus === asked.cpus && memoryMb === asked.memoryMb,
           )
-        : offer.sizes[0];
+        : (offer.sizes.find((one) => fits(one, maxMemoryMb)) ?? offer.sizes[0]);
+      if (size && !fits(size, maxMemoryMb)) {
+        throw new Problem(
+          "forbidden",
+          `Your machines can have ${maxMemoryMb} MB of memory at most`,
+        );
+      }
       if (!size) {
         throw new Problem("bad_request", `${offer.name} has no such size`);
       }
@@ -505,7 +526,7 @@ export class Tests {
   }
 
   /** Adds a machine to a test that still runs. */
-  addMachine(row: TestRow, system: TestSystem): MachineRow {
+  addMachine(row: TestRow, system: TestSystem, by: UserCaller): MachineRow {
     const { records, queue } = this.parts;
     if (row.endedAt !== null) {
       throw new Problem("conflict", "This test is over. Run it again instead");
@@ -521,7 +542,7 @@ export class Tests {
       build = this.withFiles({ app, build: found });
     }
     const added = atomic(records.db, () => {
-      this.addTo(row, [system], build);
+      this.addTo(row, [system], build, by);
       const setup = {
         ...row.setup,
         systems: [...row.setup.systems, system],
@@ -559,6 +580,12 @@ export class Tests {
       for (const machine of records.ofTest(row.id)) records.publish(machine);
     }
     return after;
+  }
+
+  /** Another person has it from now on. */
+  give(row: TestRow, ownerId: string): void {
+    this.write(row, { ownerId });
+    this.follow(row.id);
   }
 
   /** Closes every machine that is still open. */

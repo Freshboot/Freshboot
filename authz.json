@@ -508,6 +508,110 @@
     "WS /ws/v1/shared/:share/machines/:id/screen": {
       "access": "guest",
       "note": "Only what the link gives, and only while the person who made it has the right to it."
+    },
+    "POST /api/v1/auth/second-step": {
+      "access": "public",
+      "note": "Needs the cookie of the first step."
+    },
+    "POST /api/v1/auth/second-step/begin": {
+      "access": "public",
+      "note": "Needs the cookie of the first step."
+    },
+    "POST /api/v1/auth/second-step/turn-on": {
+      "access": "public",
+      "note": "Needs the cookie of the first step."
+    },
+    "POST /api/v1/auth/sso/:id": {
+      "access": "public"
+    },
+    "GET /api/v1/auth/sso/:id/callback": {
+      "access": "public",
+      "note": "Needs the cookie of a sign in that began here."
+    },
+    "GET /api/v1/me/second-step": {
+      "access": "viewer",
+      "session": true
+    },
+    "POST /api/v1/me/second-step/begin": {
+      "access": "viewer",
+      "session": true
+    },
+    "POST /api/v1/me/second-step/turn-on": {
+      "access": "viewer",
+      "session": true
+    },
+    "POST /api/v1/me/second-step/turn-off": {
+      "access": "viewer",
+      "session": true
+    },
+    "POST /api/v1/me/second-step/backup-codes": {
+      "access": "viewer",
+      "session": true
+    },
+    "GET /api/v1/me/sso": {
+      "access": "viewer",
+      "session": true
+    },
+    "POST /api/v1/me/sso/:id": {
+      "access": "viewer",
+      "session": true
+    },
+    "DELETE /api/v1/me/sso/:id": {
+      "access": "viewer",
+      "session": true
+    },
+    "GET /api/v1/sso/providers": {
+      "access": "admin"
+    },
+    "PUT /api/v1/sso/providers/:id": {
+      "access": "admin",
+      "session": true
+    },
+    "POST /api/v1/sso/providers/:id/test": {
+      "access": "admin",
+      "session": true
+    },
+    "DELETE /api/v1/sso/providers/:id": {
+      "access": "admin",
+      "session": true
+    },
+    "GET /api/v1/users/:id/things": {
+      "access": "admin"
+    },
+    "DELETE /api/v1/users/:id/second-step": {
+      "access": "admin",
+      "session": true
+    },
+    "GET /api/v1/users/:id/sso": {
+      "access": "admin"
+    },
+    "DELETE /api/v1/users/:id/sso/:provider": {
+      "access": "admin",
+      "session": true
+    },
+    "GET /api/v1/audit/export": {
+      "access": "admin"
+    },
+    "GET /api/v1/server": {
+      "access": "admin"
+    },
+    "GET /api/v1/server/diagnostics": {
+      "access": "admin"
+    },
+    "GET /api/v1/server/metrics": {
+      "access": "admin"
+    },
+    "POST /api/v1/server/metrics": {
+      "access": "admin",
+      "session": true
+    },
+    "DELETE /api/v1/server/metrics": {
+      "access": "admin",
+      "session": true
+    },
+    "GET /metrics": {
+      "access": "public",
+      "note": "Needs the token for metrics."
     }
   }
 }

@@ -5,6 +5,7 @@ import {
   Session,
   User,
   UserChange,
+  UserThings,
 } from "../../../types/accounts.ts";
 import { PageQuery, pageOf } from "../../../types/api.ts";
 import { Id } from "../../../types/common.ts";
@@ -12,12 +13,15 @@ import { pageOfList } from "../../http/paging.ts";
 import { sessionIdOf, userOf } from "../../auth/caller.ts";
 import { defineRoute, type Route } from "../../http/route.ts";
 import type { Services } from "../../services.ts";
+import { SsoAccount } from "../../../types/sso.ts";
+import { settleThings, thingsOf } from "../leaving.ts";
 import { toUser } from "../users.ts";
 
 const ById = z.object({ id: Id });
 
 export function userRoutes(services: Services): Route[] {
-  const { audit, desk, gate, links, sessions, users } = services;
+  const { audit, desk, gate, links, queue, secondSteps, sessions, sso, users } =
+    services;
   const target = ({ id, username }: { id: string; username: string }) => ({
     type: "account",
     id,
@@ -64,12 +68,19 @@ export function userRoutes(services: Services): Route[] {
       body: UserChange,
       response: User,
       handle: ({ body, caller, client, params }) => {
+        const losesAdmin =
+          body.disabled || (body.role !== undefined && body.role !== "admin");
+        if (losesAdmin && users.get(params.id).role === "admin") {
+          sso.assertWayIn({ user: params.id });
+        }
         const user = users.change(params.id, body);
         if (body.disabled) {
           sessions.endAll(user.id);
           links.forget(user.id);
         }
         gate.lookAgain();
+        // A role has its own number of machines.
+        queue.look();
         audit.write(
           { caller, client },
           { action: "account.changed", target: target(user), details: body },
@@ -82,15 +93,87 @@ export function userRoutes(services: Services): Route[] {
       path: "/api/v1/users/:id",
       tag: "Accounts",
       summary: "Deletes an account with its sessions and API keys",
-      description: "The only admin can't be deleted.",
+      description:
+        "The only admin can't be deleted. Its links end. Apps and tests stay without an owner, go to another account, or are deleted too.",
       params: ById,
-      handle: ({ caller, client, params }) => {
+      query: z.object({
+        things: z.enum(["keep", "give", "delete"]).default("keep"),
+        /** The account that gets them. */
+        to: Id.optional(),
+      }),
+      handle: ({ caller, client, params, query }) => {
         const user = users.get(params.id);
+        if (user.role === "admin") sso.assertWayIn({ user: user.id });
+        users.assertRemovable(user.id);
+        const had = thingsOf(services, user.id);
+        const { things, to } = query;
+        settleThings(
+          services,
+          user.id,
+          { things, ...(to !== undefined && { to }) },
+          userOf(caller),
+        );
         users.remove(user.id);
         gate.lookAgain();
         audit.write(
           { caller, client },
-          { action: "account.deleted", target: target(user) },
+          {
+            action: "account.deleted",
+            target: target(user),
+            details: { things, ...(things === "give" && { to }), ...had },
+          },
+        );
+      },
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/users/:id/things",
+      tag: "Accounts",
+      summary: "How many apps and tests an account has",
+      params: ById,
+      response: UserThings,
+      handle: ({ params }) => thingsOf(services, users.get(params.id).id),
+    }),
+    defineRoute({
+      method: "DELETE",
+      path: "/api/v1/users/:id/second-step",
+      tag: "Accounts",
+      summary: "Turns off two step codes for somebody who lost them",
+      description:
+        "Be sure who asks for this. When the role needs codes, they are set up at the next sign in.",
+      params: ById,
+      response: User,
+      handle: ({ caller, client, params }) =>
+        secondSteps.reset(params.id, { caller, client }),
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/users/:id/sso",
+      tag: "Accounts",
+      summary: "The accounts at providers that belong to an account",
+      params: ById,
+      response: pageOf(SsoAccount),
+      handle: ({ params }) => ({
+        items: sso.accountsOf(users.get(params.id).id),
+        next: null,
+      }),
+    }),
+    defineRoute({
+      method: "DELETE",
+      path: "/api/v1/users/:id/sso/:provider",
+      tag: "Accounts",
+      summary: "Takes an account at a provider away from an account",
+      params: ById.extend({ provider: Id }),
+      handle: ({ caller, client, params }) => {
+        const user = users.get(params.id);
+        const gone = sso.unlink(user.id, params.provider);
+        audit.write(
+          { caller, client },
+          {
+            action: "account.sso_unlinked",
+            target: target(user),
+            details: { provider: params.provider, name: gone.name },
+          },
         );
       },
     }),

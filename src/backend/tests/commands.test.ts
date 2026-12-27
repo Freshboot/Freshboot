@@ -26,6 +26,22 @@ it("helps somebody who can't sign in, while the server runs", async () => {
       .items[0],
   ).toMatchObject({ via: "command", target: { name: "ada" } });
   expect(services.audit.check().ok).toBe(true);
+  // Codes and passwords that are off are no dead end either.
+  const { users, settings } = services;
+  const ada = users.findByName("ada")!;
+  users.setSecondStep(ada.id, "sealed");
+  settings.change({ "auth.passwords": false });
+  const hints = (await run("reset-password", "ada")).stdout;
+  expect(hints).toContain("reset-codes ada");
+  expect(hints).toContain("allow-passwords");
+  await run("reset-codes", "ada");
+  expect(users.get(ada.id).secondStep).toBeNull();
+  const signIn = { body: { username: "ada", password } };
+  expect((await ask("POST /auth/sign-in", signIn)).status).toBe(403);
+  await run("allow-passwords");
+  expect((await ask("POST /auth/sign-in", signIn)).body.status).toBe(
+    "signed_in",
+  );
   await expect(run("reset-password", "eve")).rejects.toMatchObject({
     code: 1,
     stderr: "There is no account called eve\n",
