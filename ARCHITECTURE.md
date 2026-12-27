@@ -326,7 +326,7 @@ An extra host has a key of its own. Nothing the server stores can act as a host.
 2. The host makes an Ed25519 key and sends the public half with the code to `/host/v1/join`. The key and the address of the server stay in `/data/keys/host.json`, readable by root only. The same key may use the same code again, for when the answer got lost.
 3. For each session the host asks `/host/v1/challenge` for a challenge and signs `freshboot host v1`, its id and the challenge, with a line for each. `/host/v1/session` gives a token for one hour, which is only in the memory of both.
 
-The audit log and the list of hosts have the address a code was used from, also when a used or old code was tried. Removing a host ends its sessions and its connection at once. A host the server does not take waits until somebody gives it a new code, and does not ask again.
+The audit log and the list of hosts have the address a code was used from, also when a used or old code was tried. Removing a host ends its sessions and its connection at once. A host whose code is refused says why and does not try again. A removed one keeps what it built, and a new code lets it in as a new host.
 
 The certificate of the server is checked like in a browser. When the server sees at its own address that nobody trusts its certificate, the command has its SHA-256, and the host takes that certificate and no other. Plain HTTP needs `FRESHBOOT_ALLOW_HTTP=true`. Hosts follow no redirects, so a token never goes anywhere else.
 

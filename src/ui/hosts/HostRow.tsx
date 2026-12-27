@@ -84,23 +84,23 @@ function HostForm({ host, onClose }: { host: Host; onClose: () => void }) {
   );
 }
 
-/** What of the computer is in use. Nobody knows while it is not connected. */
+/** How much room there is for machines. Nobody knows while it is not connected. */
 function Usage({ host }: { host: Host }) {
   const { t } = useTranslation();
   const { facts, health } = host;
   if (!facts || !health || host.state !== "connected") return null;
-  const used = (id: "memory" | "disk", all: number, free: number) => (
+  const room = (id: "memory" | "disk", all: number, free: number) => (
     <Meter
       label={t(`hosts.use.${id}`)}
       percent={all ? (100 * (all - free)) / all : null}
-      value={t("hosts.use.of", { used: size(all - free), all: size(all) })}
+      value={t("hosts.use.free", { free: size(free), all: size(all) })}
     />
   );
   return (
     <div className="grid w-full grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
       <Meter label={t("hosts.use.cpu")} percent={health.cpuPercent} />
-      {used("memory", facts.memoryMb, health.memoryFreeMb)}
-      {used("disk", facts.diskMb, health.diskFreeMb)}
+      {room("memory", facts.memoryMb, health.memoryFreeMb)}
+      {room("disk", facts.diskMb, health.diskFreeMb)}
     </div>
   );
 }

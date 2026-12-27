@@ -432,6 +432,11 @@ it("opens a test on the host somebody chose", async () => {
     reason: "no_room",
     message: "Second is full",
   });
+  await me.must(`PATCH /hosts/${host.id}`, { enabled: false });
+  await expect
+    .poll(async () => (await me.machine(id)).state)
+    .toMatchObject({ message: "Second is turned off" });
+  await me.must(`PATCH /hosts/${host.id}`, { enabled: true });
 
   // Removing with close ends what is open there and what waited goes on.
   expect((await me.ask(`DELETE /hosts/${host.id}`)).status).toBe(409);

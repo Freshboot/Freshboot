@@ -40,6 +40,14 @@ function fitsNow(load: Load, row: MachineRow): boolean {
   );
 }
 
+/** Why a host somebody chose can't open a machine of a system. */
+function whyNot(host: RemoteHost): string {
+  const { name, state, enabled } = host.toJSON();
+  if (!enabled) return `${name} is turned off`;
+  if (state !== "connected") return `${name} is not connected`;
+  return `${name} is not ready for this system`;
+}
+
 /**
  * Gives waiting machines a host: those of people first and the oldest first,
  * then those of tests that opened by themselves.
@@ -141,9 +149,7 @@ export class Queue {
       if (able.length === 0) {
         wait(
           "no_host",
-          chosen
-            ? `${chosen.name} is not ready for this system`
-            : "No host with this system is connected",
+          chosen ? whyNot(chosen) : "No host with this system is connected",
         );
         continue;
       }

@@ -471,7 +471,7 @@
       "cpu": "Processor",
       "memory": "Memory",
       "disk": "Disk",
-      "of": "{{used}} of {{all}}"
+      "free": "{{free}} of {{all}} free"
     },
     "remove": {
       "action": "Remove",
