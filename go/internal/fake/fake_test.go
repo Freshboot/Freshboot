@@ -145,6 +145,8 @@ func TestBuildNeedsALicenseAndEndsReady(t *testing.T) {
 	data := t.TempDir()
 	synctest.Test(t, func(t *testing.T) {
 		h, _ := start(t, data)
+		// A host saves its systems when it starts, and until then they can't be deleted.
+		synctest.Wait()
 		if _, err := h.DeleteSystem(t.Context(), protocol.SystemParams{System: "windows-11"}); err != nil {
 			t.Fatal(err)
 		}

@@ -80,9 +80,17 @@ func needsDesktop(*testing.T) {}
 
 func writeLog(t *testing.T, text string) {
 	t.Helper()
-	output, err := exec.Command("eventcreate", "/L", "APPLICATION", "/T", "ERROR", "/SO", "Freshboot test", "/ID", "100", "/D", text).CombinedOutput()
-	if err != nil {
-		t.Fatalf("%v: %s", err, output)
+	// Windows on the CI runner answers "Access is denied" now and then, we do not know why.
+	for try := 1; ; try++ {
+		output, err := exec.Command("eventcreate", "/L", "APPLICATION", "/T", "ERROR", "/SO", "Freshboot test", "/ID", "100", "/D", text).CombinedOutput()
+		if err == nil {
+			return
+		}
+		if try == 5 {
+			t.Fatalf("%v: %s", err, output)
+		}
+		t.Logf("%v: %s", err, output)
+		time.Sleep(time.Second)
 	}
 }
 
