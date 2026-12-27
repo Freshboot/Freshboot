@@ -105,13 +105,15 @@ export class Artifacts {
   }
 
   private quietly(host: RemoteHost, artifact: Artifact) {
-    this.fetch(host, artifact).catch((error: unknown) =>
+    this.fetch(host, artifact).catch((error: unknown) => {
+      // The next start asks the host again.
+      if (this.closed) return;
       log.warn("a file of a machine did not arrive", {
         host: host.id,
         artifact: artifact.id,
         error,
-      }),
-    );
+      });
+    });
   }
 
   private rowOf(hostId: string, hostArtifactId: string) {
@@ -237,7 +239,7 @@ export class Artifacts {
         await this.assertRoom(0);
         await this.download(host, row.hostArtifactId, file, progress);
       } finally {
-        if (progress.written !== row.size) {
+        if (progress.written !== row.size && !this.closed) {
           this.db
             .update(artifacts)
             .set({ size: progress.written })
@@ -247,7 +249,9 @@ export class Artifacts {
       }
     })
       .catch((error: unknown) => {
-        log.info("a running recording did not come", { error });
+        if (!this.closed) {
+          log.info("a running recording did not come", { error });
+        }
       })
       .finally(() => this.pulling.delete(row.id));
     this.pulling.set(row.id, pulled);
@@ -285,6 +289,7 @@ export class Artifacts {
     }
     lane.busy += 1;
     try {
+      if (this.closed) throw new Problem("cancelled", "The server stops");
       return await work();
     } finally {
       lane.busy -= 1;
@@ -361,6 +366,8 @@ export class Artifacts {
         .onConflictDoUpdate({ target: artifacts.id, set: row })
         .run();
     } catch (error) {
+      // The database closes with the server.
+      if (this.closed) throw error;
       // What came of a recording stays, it may be all there ever is.
       if (!began || !records.find(machine.id)) {
         await fs.promises.rm(file, { force: true });

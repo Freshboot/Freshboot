@@ -44,11 +44,17 @@ async function openStack(
   const url = `http://127.0.0.1:${server.port}`;
   let host: ChildProcess | undefined;
   const others: ChildProcess[] = [];
-  const run = async (tokenFile: string) => {
+  // The first host keeps its files, so it finds them again after a crash.
+  const run = async (tokenFile: string, data?: string) => {
     const connected = once(stack.server.services.hosts.news, "settled");
     const program = spawn(
       path.join(root, "go/bin/freshboot-host"),
-      ["--fake", `--server=${url}`, `--token-file=${tokenFile}`],
+      [
+        "--fake",
+        `--server=${url}`,
+        `--token-file=${tokenFile}`,
+        ...(data ? [`--data=${data}`] : []),
+      ],
       { stdio: "inherit" },
     );
     const failed = once(program, "exit").then(() => {
@@ -75,7 +81,10 @@ async function openStack(
       await once(stack.server.services.hosts.news, "settled");
     },
     async startHost() {
-      host = await run(path.join(dataDir, "keys/host-token"));
+      host = await run(
+        path.join(dataDir, "keys/host-token"),
+        path.join(dataDir, "fake-host"),
+      );
     },
     async addHost(name) {
       const { token } = stack.server.services.hosts.create(name);

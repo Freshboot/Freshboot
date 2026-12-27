@@ -38,6 +38,8 @@ test("thirty watched machines use steady memory", async ({ stack }) => {
   await api.call("PATCH", "/settings", { "machines.perPerson": MACHINES });
   const { id, machines } = await api.open({
     name: "Stress",
+    // This is about screens and connections, not about filming them.
+    record: false,
     systems: Array.from({ length: MACHINES }, () => ({ system: "debian-13" })),
   });
   const pictures = new Map<string, number>();

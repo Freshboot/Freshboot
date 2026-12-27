@@ -41,8 +41,10 @@ test("an app is installed, used and gone after a wipe", async ({ stack }) => {
     "GET",
     `/tests/${opened.id}/artifacts`,
   );
-  expect(items).toMatchObject([{ kind: "screenshot", type: "image/png" }]);
-  const [picture] = items;
+  // The recording of the machine is there too.
+  const shots = items.filter((file) => file.kind === "screenshot");
+  expect(shots).toMatchObject([{ type: "image/png" }]);
+  const [picture] = shots;
   const kept = await fetch(`${stack.url}/api/v1/artifacts/${picture?.id}`);
   const sha256 = createHash("sha256")
     .update(await kept.bytes())

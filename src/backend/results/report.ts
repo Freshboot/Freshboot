@@ -127,7 +127,10 @@ function network({ mode, conditions }: Machine["network"]): string {
 
 function section({ machine, timeline, files }: ReportMachine): string {
   const { system, app, state, failure } = machine;
-  const title = `${system.name} ${system.version}`;
+  // Most names say the version already, like Debian 13.
+  const title = system.name.includes(system.version)
+    ? system.name
+    : `${system.name} ${system.version}`;
   const of = (kind: KeptFile["kind"]) =>
     files.filter(({ kept }) => kept.kind === kind);
   const notes = timeline.filter(({ what }) => what === "note");
