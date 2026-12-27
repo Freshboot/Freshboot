@@ -7,5 +7,30 @@
   "sizes": [
     { "cpus": 4, "memoryMb": 4096 },
     { "cpus": 4, "memoryMb": 8192 }
+  ],
+  "diskGb": 64,
+  "buildGb": 20,
+  "account": { "user": "user", "password": "freshboot" },
+  "note": "Fedora is free software. It comes from fedoraproject.org",
+  "supportEndsAt": "2027-12-08T00:00:00Z",
+  "shared": ["shared-linux", "shared-dnf"],
+  "downloads": [
+    {
+      "id": "disk",
+      "url": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-Base-Generic-45-1.4.x86_64.qcow2",
+      "checksums": "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Cloud/x86_64/images/Fedora-Cloud-45-1.4-x86_64-CHECKSUM",
+      "key": "publisher.asc"
+    }
+  ],
+  "checks": [
+    { "name": "every service runs", "as": "admin", "run": "failed=$(systemctl --failed --no-legend --plain); echo \"$failed\"; [ -z \"$failed\" ]" },
+    { "name": "names on the internet", "as": "user", "run": "getent ahosts fedoraproject.org" },
+    { "name": "admin rights with the password", "as": "user", "run": "echo freshboot | sudo -S -k -p '' true" },
+    { "name": "SELinux enforcing", "as": "user", "run": "[ \"$(getenforce)\" = Enforcing ]" },
+    { "name": "an open wallet", "as": "user", "run": "busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service Unlock ao 1 /org/freedesktop/secrets/aliases/default | grep -x 'aoo 1 \"/org/freedesktop/secrets/aliases/default\" \"/\"'" },
+    { "name": "a sound card", "as": "user", "run": "pw-cli list-objects Node | grep alsa_output" },
+    { "name": "a screen that stays on", "as": "user", "run": "[ \"$(kreadconfig6 --file kscreenlockerrc --group Daemon --key Autolock)\" = false ]" },
+    { "name": "Fedora's Flatpak remote", "as": "user", "run": "flatpak remotes --columns=name | grep -x fedora" },
+    { "name": "the usual apps", "as": "user", "run": "for app in firefox dolphin konsole kwrite plasma-discover libreoffice; do command -v $app || exit 1; done" }
   ]
 }

@@ -3,7 +3,7 @@
 # and keyring, and how fast it opens. Needs root, KVM and Go.
 #   scripts/test-system.sh <system> <data folder> <folder of QEMU> [test arguments]
 # FRESHBOOT_TEST_PICTURES is a folder for screenshots, and FRESHBOOT_TEST_APP a
-# .deb with an app that keeps something in the keyring. FRESHBOOT_TEST_OPENS and
+# .deb or .rpm with an app that keeps something in the keyring. FRESHBOOT_TEST_OPENS and
 # FRESHBOOT_TEST_P95 say how many to open and how long the slow ones may take.
 set -euo pipefail
 [ $# -ge 3 ] || { sed -n '4p' "$0" >&2; exit 2; }

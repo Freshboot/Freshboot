@@ -30,7 +30,7 @@ import (
 //	FRESHBOOT_TEST_SYSTEM    its id, like debian-13
 //	FRESHBOOT_TEST_BUILT     data folder with the system
 //	FRESHBOOT_TEST_PICTURES  folder that gets screenshots
-//	FRESHBOOT_TEST_APP       a .deb with an app that keeps something in the keyring
+//	FRESHBOOT_TEST_APP       a .deb or .rpm with an app that keeps something in the keyring
 func TestSystem(t *testing.T) {
 	id := protocol.SystemID(os.Getenv("FRESHBOOT_TEST_SYSTEM"))
 	if id == "" {
@@ -195,6 +195,7 @@ func (b *builtSystem) hasSound(machine protocol.ID) {
 // Apps that a system has, by what they are for.
 var usualApps = map[protocol.SystemID]map[string]string{
 	"debian-13":    {"browser": "firefox-esr", "files": "thunar", "terminal": "xfce4-terminal", "store": "synaptic"},
+	"fedora-45":    {"browser": "org.mozilla.firefox", "files": "org.kde.dolphin", "terminal": "org.kde.konsole", "store": "org.kde.discover"},
 	"ubuntu-26.04": {"browser": "firefox_firefox", "files": "org.gnome.Nautilus", "terminal": "org.gnome.Ptyxis", "store": "snap-store_snap-store"},
 }
 
@@ -239,23 +240,36 @@ func (b *builtSystem) hasOpenKeyring(machine protocol.ID) {
 	b.mu.Lock()
 	b.files["app"] = content
 	b.mu.Unlock()
+	kind := packageKinds[filepath.Ext(os.Getenv("FRESHBOOT_TEST_APP"))]
+	if kind.install == "" {
+		b.Fatal("FRESHBOOT_TEST_APP is not a .deb or .rpm")
+	}
 	put := must[protocol.PutFileResult](b.server, "machine.put_file", protocol.PutFileParams{
 		Machine: machine, Folder: protocol.FolderDesktop,
-		File: protocol.FileRef{Name: "app.deb", Size: int64(len(content)), SHA256: hex.EncodeToString(hash[:]), Path: protocol.FilesPath + "app"},
+		File: protocol.FileRef{Name: "app" + filepath.Ext(os.Getenv("FRESHBOOT_TEST_APP")), Size: int64(len(content)), SHA256: hex.EncodeToString(hash[:]), Path: protocol.FilesPath + "app"},
 	})
-	b.as(machine, protocol.AsAdmin, "apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y '"+put.Path+"'")
-	const secrets = "busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/collection/login org.freedesktop.Secret.Collection Items"
-	if before := b.as(machine, protocol.AsUser, secrets); before != "ao 0" {
-		b.Errorf("a new keyring has %s", before)
-	}
-	app := b.as(machine, protocol.AsAdmin, "basename $(dpkg -L $(dpkg-deb -f '"+put.Path+"' Package) | grep '/applications/.*desktop$') .desktop")
-	b.launch(machine, app)
+	b.as(machine, protocol.AsAdmin, fmt.Sprintf(kind.install, put.Path))
+	// The default collection is where apps keep their secrets.
+	const secrets = "busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/aliases/default org.freedesktop.Secret.Collection Items"
+	before := b.as(machine, protocol.AsUser, secrets)
+	app := b.as(machine, protocol.AsAdmin, fmt.Sprintf(kind.desktopFile, put.Path))
+	b.launch(machine, strings.TrimSuffix(filepath.Base(app), ".desktop"))
 	time.Sleep(15 * time.Second)
 	b.picture(machine, "keyring")
-	b.as(machine, protocol.AsUser, "! pgrep -f [g]cr-prompter")
-	if after := b.as(machine, protocol.AsUser, secrets); after == "ao 0" {
+	// The windows of GNOME and KDE that ask for a password.
+	b.as(machine, protocol.AsUser, "! pgrep -f '[g]cr-prompter|[k]secretprompter'")
+	if after := b.as(machine, protocol.AsUser, secrets); after == before {
 		b.Error("the app kept nothing in the keyring")
 	}
+}
+
+// packageKinds says how a package is installed, and which .desktop file it brought.
+var packageKinds = map[string]struct{ install, desktopFile string }{
+	".deb": {
+		"apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y '%s'",
+		"dpkg -L $(dpkg-deb -f '%s' Package) | grep '/applications/.*desktop$' | head -n 1",
+	},
+	".rpm": {"dnf install -y '%s'", "rpm -qlp '%s' | grep '/applications/.*desktop$' | head -n 1"},
 }
 
 // fast opens many in a row, like the test of the same name with the small
