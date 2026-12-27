@@ -63,7 +63,7 @@ func (q *QEMU) Input(event any) error {
 	case protocol.TouchInput:
 		return q.touch(event)
 	case protocol.TextInput:
-		return q.text(event.Text)
+		return Type(event.Text, q.key)
 	}
 	return nil
 }
@@ -157,9 +157,9 @@ func (q *QEMU) touch(event protocol.TouchInput) error {
 	return q.point(pointer)
 }
 
-// text types on a US keyboard. There are no keys for other characters, and then
-// nothing is typed.
-func (q *QEMU) text(text string) error {
+// Type types text with the keys of a US keyboard. There are no keys for other
+// characters, and then nothing is typed.
+func Type(text string, press func(code uint16, down bool) error) error {
 	const shift = 42
 	for _, char := range text {
 		if _, known := usKeys[char]; !known {
@@ -169,17 +169,17 @@ func (q *QEMU) text(text string) error {
 	for _, char := range text {
 		key := usKeys[char]
 		if key.shift {
-			if err := q.key(shift, true); err != nil {
+			if err := press(shift, true); err != nil {
 				return err
 			}
 		}
 		for _, down := range []bool{true, false} {
-			if err := q.key(key.code, down); err != nil {
+			if err := press(key.code, down); err != nil {
 				return err
 			}
 		}
 		if key.shift {
-			if err := q.key(shift, false); err != nil {
+			if err := press(shift, false); err != nil {
 				return err
 			}
 		}

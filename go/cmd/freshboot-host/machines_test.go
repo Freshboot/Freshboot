@@ -497,6 +497,9 @@ func restartInside(t *testing.T, data string) {
 	nothingLeft(t, data)
 }
 
+// p95 is the time that 95 of 100 stay under. The times are sorted.
+func p95(all []int64) int64 { return all[(len(all)*95+99)/100-1] }
+
 func fast(t *testing.T, data string) {
 	s := newServer(t)
 	s.run(data)
@@ -519,10 +522,10 @@ func fast(t *testing.T, data string) {
 	}
 	for part, all := range times {
 		slices.Sort(all)
-		t.Logf("%-8s half %4d ms | p95 %4d ms | slowest %4d ms", part, all[len(all)/2], all[len(all)*95/100], all[len(all)-1])
+		t.Logf("%-8s half %4d ms | p95 %4d ms | slowest %4d ms", part, all[len(all)/2], p95(all), all[len(all)-1])
 	}
-	if p95, most := times["total"][len(times["total"])*95/100], int64(setting("P95", 1000)); p95 > most {
-		t.Errorf("p95 is %d ms and may be %d ms", p95, most)
+	if took, most := p95(times["total"]), int64(setting("P95", 1000)); took > most {
+		t.Errorf("p95 is %d ms and may be %d ms", took, most)
 	}
 	nothingLeft(t, data)
 }

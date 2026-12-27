@@ -100,6 +100,13 @@ func (d downloads) get(ctx context.Context, job *Job, one Download, key []byte) 
 	if one.onlyHere {
 		return "", os.ErrNotExist
 	}
+	// Another system may have the same file. It stays when one of them goes.
+	same, _ := filepath.Glob(filepath.Join(d.dir, "*_"+wanted[:32]))
+	for _, other := range same {
+		if other != file && os.Link(other, file) == nil {
+			return d.get(ctx, job, one, key)
+		}
+	}
 	for again := false; ; again = true {
 		fresh, err := d.download(ctx, job, one.URL, file+".part")
 		if err != nil {

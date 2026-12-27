@@ -30,6 +30,7 @@ type server struct {
 	url     string
 	program *exec.Cmd
 	ended   chan struct{}
+	said    *said
 	hellos  chan protocol.HelloParams
 
 	mu      sync.Mutex
@@ -59,6 +60,26 @@ func newServer(t *testing.T) *server {
 	return s
 }
 
+// said shows what the program writes and remembers it.
+type said struct {
+	mu   sync.Mutex
+	text []byte
+}
+
+func (s *said) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.text = append(s.text, p...)
+	return os.Stderr.Write(p)
+}
+
+// times counts how often it wrote something.
+func (s *said) times(text string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return bytes.Count(s.text, []byte(text))
+}
+
 // run starts the program and waits until it said hello.
 func (s *server) run(data string, arguments ...string) protocol.HelloParams {
 	s.Helper()
@@ -70,7 +91,8 @@ func (s *server) run(data string, arguments ...string) protocol.HelloParams {
 	program := exec.Command(filepath.Join(bin, "freshboot-host"), append([]string{
 		"--server", s.url, "--token-file", token, "--data", data, "--qemu", os.Getenv("FRESHBOOT_TEST_QEMU"),
 	}, arguments...)...)
-	program.Stdout, program.Stderr = os.Stderr, os.Stderr
+	s.said = &said{}
+	program.Stdout, program.Stderr = s.said, s.said
 	if err := program.Start(); err != nil {
 		s.Fatal(err)
 	}

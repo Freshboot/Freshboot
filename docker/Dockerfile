@@ -64,11 +64,12 @@ COPY --from=node /usr/lib/aarch64-linux-gnu/libatomic.so.1 /usr/lib/aarch64-linu
 ENV FRESHBOOT_MODE=server
 
 FROM server AS image-amd64
-# For QEMU, the same as at the end of docker/qemu/Dockerfile, and the
-# certificates for downloads.
+# For QEMU, the same as at the end of docker/qemu/Dockerfile, the certificates
+# for downloads, and what the Android emulator links to. The emulator itself is
+# not in here: Google only allows to download it from them.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-    ca-certificates libglib2.0-0t64 libpixman-1-0 libseccomp2 libzstd1 zlib1g \
+    ca-certificates libglib2.0-0t64 libpixman-1-0 libseccomp2 libx11-6 libxext6 libzstd1 zlib1g \
   && rm -rf /var/lib/apt/lists/* /var/cache/* /var/log/*
 COPY --from=qemu /opt/qemu /opt/qemu
 COPY --from=ffmpeg /ffmpeg /opt/freshboot/bin/

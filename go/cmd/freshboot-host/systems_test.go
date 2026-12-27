@@ -35,25 +35,12 @@ import (
 //	FRESHBOOT_TEST_APP       a .deb or .rpm with an app that keeps something in the keyring
 func TestSystem(t *testing.T) {
 	id := protocol.SystemID(os.Getenv("FRESHBOOT_TEST_SYSTEM"))
-	if id == "" {
+	if id == "" || strings.HasPrefix(string(id), "android-") {
 		t.Skip("needs scripts/test-system.sh")
 	}
-	all := systems.Definitions()
-	at := slices.IndexFunc(all, func(d systems.Definition) bool { return d.ID == id })
-	if at < 0 {
-		t.Fatalf("there is no %s", id)
-	}
-	b := &builtSystem{server: newServer(t), definition: all[at]}
+	b := &builtSystem{server: newServer(t), definition: definitionOf(t, id)}
 	b.run(os.Getenv("FRESHBOOT_TEST_BUILT"))
-	// Another host program built it, so it may be saved again first.
-	first := b.next()
-	for end := time.Now().Add(3 * time.Minute); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
-		if states := b.heard(first, 1); len(states) > 0 && states[len(states)-1].State != protocol.Queued {
-			break
-		}
-	}
-	b.until(first, 1, protocol.Ready)
-	b.close(first)
+	b.first()
 	t.Run("a new machine", b.with(b.isClean))
 	t.Run("a new size", b.with(b.changesSize))
 	t.Run("sound", b.with(b.hasSound))
@@ -101,10 +88,34 @@ func powershell(script string) string {
 
 func (b *builtSystem) commands() commands { return commandsOf[b.definition.Family] }
 
+func definitionOf(t *testing.T, id protocol.SystemID) systems.Definition {
+	t.Helper()
+	all := systems.Definitions()
+	at := slices.IndexFunc(all, func(d systems.Definition) bool { return d.ID == id })
+	if at < 0 {
+		t.Fatalf("there is no %s", id)
+	}
+	return all[at]
+}
+
 type builtSystem struct {
 	*server
 	definition systems.Definition
 	number     int
+}
+
+// first opens one and waits for longer. Another host program built the system,
+// so it may be saved again before.
+func (b *builtSystem) first() {
+	b.Helper()
+	first := b.next()
+	for end := time.Now().Add(15 * time.Minute); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		if states := b.heard(first, 1); len(states) > 0 && states[len(states)-1].State != protocol.Queued {
+			break
+		}
+	}
+	b.until(first, 1, protocol.Ready)
+	b.close(first)
 }
 
 // with gives each test its own machine.
@@ -363,10 +374,10 @@ func (b *builtSystem) fast(t *testing.T) {
 		ms   []int64
 	}{{"open", opened}, {"a menu after a click", answered}} {
 		slices.Sort(all.ms)
-		t.Logf("%s: half %d ms | p95 %d ms | slowest %d ms", all.name, all.ms[len(all.ms)/2], all.ms[len(all.ms)*95/100], all.ms[len(all.ms)-1])
+		t.Logf("%s: half %d ms | p95 %d ms | slowest %d ms", all.name, all.ms[len(all.ms)/2], p95(all.ms), all.ms[len(all.ms)-1])
 	}
-	if p95, most := opened[len(opened)*95/100], int64(setting("P95", 1000)); p95 > most {
-		t.Errorf("p95 is %d ms and may be %d ms", p95, most)
+	if took, most := p95(opened), int64(setting("P95", 1000)); took > most {
+		t.Errorf("p95 is %d ms and may be %d ms", took, most)
 	}
 }
 

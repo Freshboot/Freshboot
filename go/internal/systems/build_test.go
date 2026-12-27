@@ -395,6 +395,33 @@ func TestADownloadGoesOn(t *testing.T) {
 	}
 }
 
+func TestSystemsShareADownload(t *testing.T) {
+	w := newWorkshop(t)
+	w.server.publish(t, w.key, "the disk")
+	if err := w.build(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(w.data, "downloads")
+	wanted := sha256.Sum256(w.server.disk)
+	mine := filepath.Join(folder, "test-1_disk_"+hex.EncodeToString(wanted[:16]))
+	other := filepath.Join(folder, "test-2_image_"+hex.EncodeToString(wanted[:16]))
+	if err := os.Rename(mine, other); err != nil {
+		t.Fatal(err)
+	}
+	w.server.ranges = nil
+	if err := w.build(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.server.ranges) != 0 {
+		t.Error("it got the file again")
+	}
+	for _, name := range []string{mine, other} {
+		if _, err := os.Stat(name); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 func TestFindReadsBothFormats(t *testing.T) {
 	sum := strings.Repeat("ab", 32)
 	for _, list := range []string{sum + "  a.iso", sum + " *a.iso", sum + "  ./a.iso", "SHA256 (a.iso) = " + strings.ToUpper(sum)} {

@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Freshboot/Freshboot/go/internal/android"
 	"github.com/Freshboot/Freshboot/go/internal/computer"
 	"github.com/Freshboot/Freshboot/go/internal/desktop"
 	"github.com/Freshboot/Freshboot/go/internal/fake"
@@ -30,6 +31,7 @@ import (
 const reserveDisk = 5 << 10
 
 func main() {
+	android.Fenced()
 	run := serve
 	if len(os.Args) > 1 {
 		if other := map[string]func() error{"check": check, "systems": buildSystems}[os.Args[1]]; other != nil {
@@ -188,6 +190,16 @@ func (s settings) real(ctx context.Context, server *host.Server, memoryMb int, s
 		end = desktops.Close
 	}
 	facts.Checks = append(facts.Checks, qemuCheck(desktops, err))
+	phones, err := android.New(android.Config{Data: s.data, Systems: store, Log: s.log})
+	if err == nil {
+		runners[protocol.Android], makers[protocol.Android] = phones, phones
+		closeDesktops := end
+		end = func() {
+			phones.Close()
+			closeDesktops()
+		}
+	}
+	facts.Checks = append(facts.Checks, phoneCheck(err))
 	for _, check := range facts.Checks {
 		if check.Status != protocol.CheckOK {
 			s.log.Warn(check.Message, "check", check.ID, "status", check.Status)
@@ -232,6 +244,14 @@ func qemuCheck(desktops *desktop.Runner, err error) protocol.Check {
 	return protocol.Check{ID: "qemu", Status: protocol.CheckOK, Message: "QEMU " + desktops.Engine().Version() + " works"}
 }
 
+// phoneCheck is no error: a server can run everything else without phones.
+func phoneCheck(err error) protocol.Check {
+	if err != nil {
+		return protocol.Check{ID: "android", Status: protocol.CheckWarning, Message: fmt.Sprintf("Android phones and tablets are off: %v", err)}
+	}
+	return protocol.Check{ID: "android", Status: protocol.CheckOK, Message: "Android phones and tablets can be walled off"}
+}
+
 // check prints what the server thinks of this computer. It is safe while a host
 // runs.
 func check() error {
@@ -242,7 +262,7 @@ func check() error {
 		return err
 	}
 	facts := computer.Look(version.Version, &computer.Meter{Data: s.data}, s.screens.FFmpeg)
-	facts.Checks = append(facts.Checks, s.tryQEMU())
+	facts.Checks = append(facts.Checks, s.tryQEMU(), phoneCheck(android.Works()))
 	failed := false
 	for _, check := range facts.Checks {
 		failed = failed || check.Status == protocol.CheckError

@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Freshboot/Freshboot/go/internal/android"
 	"github.com/Freshboot/Freshboot/go/internal/desktop"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 	"github.com/Freshboot/Freshboot/go/internal/screen"
@@ -145,12 +146,13 @@ func (s settings) build(ctx context.Context, store *systems.Store, order systems
 			return fmt.Errorf("%s needs a license. Read it and add -accept %s", all[at].Name, license)
 		}
 	}
-	desktops, err := desktop.New(ctx, desktop.Config{Qemu: s.qemu, Data: s.data, Systems: store, Helpers: s.helpers, Log: s.log})
+	family := all[at].Family
+	maker, end, err := s.maker(ctx, family, store)
 	if err != nil {
 		return err
 	}
-	defer desktops.Close()
-	factory := systems.NewFactory(s.data, store, map[string]systems.Maker{protocol.Windows: desktops, protocol.Linux: desktops}, s.log)
+	defer end()
+	factory := systems.NewFactory(s.data, store, map[string]systems.Maker{family: maker}, s.log)
 	work, cancel := context.WithCancelCause(context.Background())
 	defer cancel(nil)
 	// Whoever stops this command does not want the rest later.
@@ -164,6 +166,22 @@ func (s settings) build(ctx context.Context, store *systems.Store, order systems
 	}
 	fmt.Printf("%s is ready, it takes %d MB\n", made.Name, made.DiskMb)
 	return nil
+}
+
+// maker gives who builds a family of systems, and what ends it.
+func (s settings) maker(ctx context.Context, family string, store *systems.Store) (systems.Maker, func(), error) {
+	if family == protocol.Android {
+		phones, err := android.New(android.Config{Data: s.data, Systems: store, Log: s.log})
+		if err != nil {
+			return nil, nil, err
+		}
+		return phones, phones.Close, nil
+	}
+	desktops, err := desktop.New(ctx, desktop.Config{Qemu: s.qemu, Data: s.data, Systems: store, Helpers: s.helpers, Log: s.log})
+	if err != nil {
+		return nil, nil, err
+	}
+	return desktops, desktops.Close, nil
 }
 
 // printer shows a build in a terminal.

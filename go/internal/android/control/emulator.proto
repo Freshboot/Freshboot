@@ -1,0 +1,188 @@
+// Copyright (C) 2018 The Android Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// This is the part of lib/emulator_controller.proto from emulator 37.3.10 that
+// Freshboot uses. What the calls do is described there.
+syntax = "proto3";
+
+package android.emulation.control;
+
+import "google/protobuf/empty.proto";
+
+option go_package = "github.com/Freshboot/Freshboot/go/internal/android/control";
+
+service EmulatorController {
+  rpc setPhysicalModel(PhysicalModelValue) returns (google.protobuf.Empty) {}
+  rpc setClipboard(ClipData) returns (google.protobuf.Empty) {}
+  rpc getClipboard(google.protobuf.Empty) returns (ClipData) {}
+  rpc streamClipboard(google.protobuf.Empty) returns (stream ClipData) {}
+  rpc setGps(GpsState) returns (google.protobuf.Empty) {}
+  rpc streamInputEvent(stream InputEvent) returns (google.protobuf.Empty) {}
+  rpc getStatus(google.protobuf.Empty) returns (EmulatorStatus) {}
+  rpc setVmState(VmRunState) returns (google.protobuf.Empty) {}
+  rpc streamScreenshot(ImageFormat) returns (stream Image) {}
+  rpc streamAudio(AudioFormat) returns (stream AudioPacket) {}
+}
+
+message PhysicalModelValue {
+  enum PhysicalType {
+    POSITION = 0;
+    // Degrees around x, y and z.
+    ROTATION = 1;
+  }
+  enum Interpolation {
+    SMOOTH = 0;
+    STEP = 1;
+  }
+  PhysicalType target = 1;
+  ParameterValue value = 3;
+  Interpolation interpolation = 4;
+}
+
+message ParameterValue {
+  repeated float data = 1 [packed = true];
+}
+
+message ClipData {
+  string text = 1;
+}
+
+message GpsState {
+  bool passiveUpdate = 1;
+  double latitude = 2;
+  double longitude = 3;
+  double altitude = 6;
+  int32 satellites = 7;
+}
+
+message InputEvent {
+  oneof type {
+    KeyboardEvent key_event = 1;
+    TouchEvent touch_event = 2;
+  }
+}
+
+message KeyboardEvent {
+  enum KeyCodeType {
+    Usb = 0;
+    Evdev = 1;
+  }
+  enum KeyEventType {
+    keydown = 0;
+    keyup = 1;
+    keypress = 2;
+  }
+  KeyCodeType codeType = 1;
+  KeyEventType eventType = 2;
+  int32 keyCode = 3;
+  string key = 4;
+  string text = 5;
+}
+
+message TouchEvent {
+  repeated Touch touches = 1;
+}
+
+message Touch {
+  enum EventExpiration {
+    EVENT_EXPIRATION_UNSPECIFIED = 0;
+    NEVER_EXPIRE = 1;
+  }
+  // In the pixels of the screen when it is not turned.
+  int32 x = 1;
+  int32 y = 2;
+  int32 identifier = 3;
+  // 0 lifts the finger.
+  int32 pressure = 4;
+  EventExpiration expiration = 7;
+}
+
+message EmulatorStatus {
+  string version = 1;
+  uint64 uptime = 2;
+  bool booted = 3;
+}
+
+message VmRunState {
+  enum RunState {
+    UNKNOWN = 0;
+    // Saves the phone, when it was started for that, and ends the emulator.
+    SHUTDOWN = 5;
+  }
+  RunState state = 1;
+}
+
+message ImageTransport {
+  enum TransportChannel {
+    TRANSPORT_CHANNEL_UNSPECIFIED = 0;
+    MMAP = 1;
+  }
+  TransportChannel channel = 1;
+  string handle = 2;
+}
+
+message Rotation {
+  enum SkinRotation {
+    PORTRAIT = 0;
+    LANDSCAPE = 1;
+    REVERSE_PORTRAIT = 2;
+    REVERSE_LANDSCAPE = 3;
+  }
+  SkinRotation rotation = 1;
+}
+
+message ImageFormat {
+  enum ImgFormat {
+    PNG = 0;
+    RGBA8888 = 1;
+    RGB888 = 2;
+  }
+  ImgFormat format = 1;
+  Rotation rotation = 2;
+  uint32 width = 3;
+  uint32 height = 4;
+  ImageTransport transport = 6;
+}
+
+message Image {
+  ImageFormat format = 1;
+  bytes image = 4;
+  uint32 seq = 5;
+  uint64 timestampUs = 6;
+}
+
+message AudioFormat {
+  enum SampleFormat {
+    AUD_FMT_U8 = 0;
+    AUD_FMT_S16 = 1;
+  }
+  enum Channels {
+    Mono = 0;
+    Stereo = 1;
+  }
+  enum DeliveryMode {
+    MODE_UNSPECIFIED = 0;
+    MODE_REAL_TIME = 1;
+  }
+  uint64 samplingRate = 1;
+  Channels channels = 2;
+  SampleFormat format = 3;
+  DeliveryMode mode = 4;
+}
+
+message AudioPacket {
+  AudioFormat format = 1;
+  uint64 timestamp = 2;
+  bytes audio = 3;
+}

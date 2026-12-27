@@ -14,6 +14,9 @@ const (
 	// overheadMb is what a machine takes besides its own memory: QEMU, its
 	// pictures in this program and ffmpeg.
 	overheadMb = 256
+	// phoneOverheadMb is the same for a phone. The emulator has a graphics card
+	// made of software, which needs more.
+	phoneOverheadMb = 768
 	// machineDisk is what a machine is expected to write at most, in MB. It may
 	// write more, and then others have to wait.
 	machineDisk = 4096
@@ -41,7 +44,10 @@ type kind struct {
 	size   protocol.MachineSize
 }
 
-func needs(size protocol.MachineSize) Room {
+func needs(system protocol.System, size protocol.MachineSize) Room {
+	if system.Family == protocol.Android {
+		return Room{size.MemoryMb + phoneOverheadMb, machineDisk}
+	}
 	return Room{size.MemoryMb + overheadMb, machineDisk}
 }
 
@@ -177,7 +183,7 @@ func (h *Host) schedule() {
 // holdup says why a run can't start yet. Full is set once somebody waits for
 // room, so nobody overtakes them.
 func (h *Host) holdup(r *run, full *string) (reason, message string) {
-	need := needs(r.machine.params.Size)
+	need := needs(r.machine.system, r.machine.params.Size)
 	p := h.preparation(r.machine.kind(), r.machine.system)
 	if !p.ready {
 		p.wanted = true
@@ -267,7 +273,7 @@ func (h *Host) prepareNext() {
 	}
 	var room *claim
 	if !next.ready {
-		need := needs(key.size)
+		need := needs(next.system, key.size)
 		if next.missing = h.missing(need); next.missing != "" {
 			if next.wanted {
 				h.makeRoom(need)
@@ -351,7 +357,7 @@ func (h *Host) fillSpares() {
 				have++
 			}
 		}
-		need := needs(key.size)
+		need := needs(system, key.size)
 		if have >= h.config.Spares(system) || h.missing(need) != "" {
 			continue
 		}
@@ -383,6 +389,7 @@ func (h *Host) openSpare(ctx context.Context, s *spare, spec Spec) {
 		s.ready = true
 		h.schedule()
 		h.mu.Unlock()
+		h.log.Info("a spare machine is ready", "system", spec.System.ID)
 		select {
 		case <-ctx.Done():
 		case <-copy.Done():

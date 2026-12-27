@@ -5,7 +5,31 @@
   "form": "phone",
   "place": 70,
   "sizes": [
-    { "cpus": 4, "memoryMb": 2560 }
+    { "cpus": 4, "memoryMb": 4096 }
   ],
-  "licenses": ["android_sdk"]
+  "diskGb": 16,
+  "buildGb": 24,
+  "resultGb": 12,
+  "licenses": ["android_sdk"],
+  "note": "The emulator and Android come from Google and may only be used after you accept their license. This is the Android with Google Play services but without the Play Store, because Google locks the one with the store: nobody can set it up for tests",
+  "shared": ["shared-android"],
+  "downloads": [
+    {
+      "id": "emulator",
+      "url": "https://dl.google.com/android/repository/emulator-linux_x64-16970787.zip",
+      "sha256": "a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26"
+    },
+    {
+      "id": "image",
+      "url": "https://dl.google.com/android/repository/sys-img/google_apis/x86_64-37.0_r08.zip",
+      "sha256": "75ed072b88f9bb7edde0e3d22427deddbdad8be168b058a79269b55de40f6f25"
+    }
+  ],
+  "checks": [
+    { "name": "a finished setup", "as": "user", "run": "[ $(settings get global device_provisioned) = 1 ] && [ $(settings get secure user_setup_complete) = 1 ]" },
+    { "name": "Wi-Fi", "as": "user", "run": "cmd wifi status | grep 'Wifi is connected to'" },
+    { "name": "Google Play services", "as": "user", "run": "pm path com.google.android.gms" },
+    { "name": "a screen without a lock that stays on", "as": "admin", "run": "cmd lock_settings get-disabled | grep -x true && [ $(settings get global stay_on_while_plugged_in) = 15 ]" },
+    { "name": "animations at normal speed", "as": "user", "run": "for name in window_animation_scale transition_animation_scale animator_duration_scale; do case $(settings get global $name) in null|1|1.0) ;; *) echo $name; exit 1 ;; esac; done" }
+  ]
 }

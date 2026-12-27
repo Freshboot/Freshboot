@@ -184,7 +184,7 @@ func (b *build) run(ctx context.Context, was protocol.System) {
 // withRoom waits until there is room for the build.
 func (b *build) withRoom(ctx context.Context, system protocol.System) (protocol.System, error) {
 	h := b.host
-	need := Room{system.Sizes[0].MemoryMb + overheadMb, systems.DiskToBuild(system.ID)}
+	need := Room{needs(system, system.Sizes[0]).MemoryMb, systems.DiskToBuild(system.ID)}
 	if message := h.neverFits(need); message != "" {
 		return system, protocol.Errorf(protocol.CodeNoRoom, "%s", message)
 	}

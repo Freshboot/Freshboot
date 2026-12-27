@@ -34,7 +34,7 @@ const (
 	setupTime = 2 * time.Hour
 	// offTime is how long a system may take to turn off, and to start again.
 	// Windows installs updates in both.
-	offTime   = 30 * time.Minute
+	offTime = 30 * time.Minute
 	// startedTime is how long the checks may fail after a start.
 	startedTime = time.Minute
 	testTime    = 10 * time.Minute
