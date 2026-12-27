@@ -476,8 +476,9 @@ func restartInside(t *testing.T, data string) {
 		result, err := request[protocol.ExecResult](s, "machine.exec", protocol.ExecParams{
 			Machine: "one", As: protocol.AsAdmin, TimeoutSeconds: 5, Command: "hostname; ls /var/tmp/kept" + boot,
 		})
-		// The old system answers until it is down.
-		if err == nil && !strings.Contains(result.Stdout, before) {
+		// The old system answers until it is down, and on the way down it can
+		// answer with only a part or nothing. All three lines say it is up.
+		if err == nil && strings.Count(result.Stdout, "\n") == 3 && !strings.Contains(result.Stdout, before) {
 			got = result.Stdout
 			break
 		}
