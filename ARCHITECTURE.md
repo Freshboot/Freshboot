@@ -184,7 +184,7 @@ Opus in packets of 20 ms, made in the host program. Pictures and sound carry tim
 
 - `ScreenSession` owns the connection. It knows nothing about React. It says what it shows and how it is doing: `connecting`, `waiting`, `live`, `silent`, `lost` or `closed`. Only `live` is drawn at full strength, so an old picture never looks alive. It pings every 2 seconds, calls the picture old after 2.5 seconds of silence and opens a new connection after 8.
 - `Painter` puts tiles and video on one canvas in the order they were sent. Decoding is the browser's work, outside the main thread. After two errors, when the decoder is stuck for 2 seconds, or when it is behind three times in 30 seconds, it asks for tiles only.
-- `Sound` decodes Opus and plays it in an AudioWorklet, 60 ms behind and never more than 200. Sound is only sent after somebody turned it on.
+- `Sound` decodes Opus and plays it in an AudioWorklet, about 60 ms behind and never more than 200. The clock of a machine is never exactly the clock of the computer in front of you, so it plays up to 2% faster or slower to stay there. Sound is only sent after somebody turned it on.
 - `Stage` is one place on the page: it fits the picture, and turns keys, pointer, fingers, clipboard and dropped files into input. One pixel of the machine covers whole pixels of the display where it can, so text is sharp.
 
 Keys go by their place on the keyboard, so the layout in the machine decides what they type. On a Mac, Command is Ctrl. Everything is let go when the page loses the focus, is hidden, or loses control. Ctrl+Shift+F6 leaves the screen. The browser gives a page the clipboard only with its own paste keys, so these wait until the text is on its way, and then follow it.
@@ -199,7 +199,7 @@ While it is written it is a fragmented MP4: a piece is added every second and is
 
 ### Input
 
-All input takes one path, from viewers and from the API. Keys and buttons that somebody still holds when they leave are let go. A new screen size is an offer to the machine, like a new monitor. Its desktop or the helper has to switch to it, and then the new size comes back.
+All input takes one path, from viewers and from the API. Keys and buttons that somebody still holds when they leave are let go. QEMU's USB keyboard loses keys that come less than 8 ms apart, so keys wait in line and go out 10 ms apart. A very long text is faster through the clipboard. A new screen size is an offer to the machine, like a new monitor. Its desktop or the helper has to switch to it, and then the new size comes back.
 
 ### How fast it is
 
@@ -218,6 +218,19 @@ Measured with `TestDesktop` in `go/internal/screen/desktop_test.go`: Debian 13 w
 | Full screen film, Mbit/s            | 15     | 15               | 7      | 7                |
 
 The film is a 720p clip with 30 pictures a second that covers the whole screen. While things move, a change is sent 13 to 30 ms after it happened, in the middle. The goals are under 60 ms for a key, under 3% at rest while recording, and 30 pictures a second with at most 150%.
+
+From the key press in the page to the changed pixels on its canvas, 200 keys each, in Chromium: Debian 13 on X11 with 4 processors and 3 GB of memory. The browser ran on the same server, so add the round trip of your own network.
+
+|                              | HTTP, tiles | HTTPS, video |
+| ---------------------------- | ----------- | ------------ |
+| Typed letter, middle         | 8.5 ms      | 10.9 ms      |
+| Typed letter, 95%            | 16.1 ms     | 15.2 ms      |
+| Typed letter, slowest        | 44 ms       | 33 ms        |
+| Large square, middle         | 8.4 ms      | 10.7 ms      |
+| Large square, 95%            | 21 ms       | 28.7 ms      |
+| Large square, slowest        | 39 ms       | 41 ms        |
+| 720p film, pictures a second | 29 to 30    | 29 to 36     |
+| 720p film, Mbit/s            | 12 to 14    | 7            |
 
 ## Host protocol
 
