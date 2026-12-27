@@ -17,6 +17,11 @@ import {
 } from "./systems.ts";
 
 export const PROTOCOL_VERSION = 1;
+/** The oldest version of a host that this server still works with. */
+export const OLDEST_PROTOCOL = 1;
+
+/** What a host can have. Each family has a handful of them. */
+export const MAX_SYSTEMS = 200;
 
 /** Largest message on the control socket, in bytes. */
 export const MAX_CONTROL_MESSAGE = 4 * 1024 * 1024;
@@ -146,7 +151,7 @@ export type StreamTarget = z.infer<typeof StreamTarget>;
 export const hostMethods = {
   "systems.list": {
     params: Nothing,
-    result: z.object({ systems: z.array(System).max(200) }),
+    result: z.object({ systems: z.array(System).max(MAX_SYSTEMS) }),
   },
   /** Answers once the build has started. systems.changed tells the rest. */
   "systems.build": {
@@ -423,11 +428,16 @@ const HostFacts = {
 
 /** Requests a host sends to the server. */
 export const serverMethods = {
-  /** Always the first message. Nothing else is answered before it. */
+  /**
+   * Always the first message. Nothing else is answered before it. It only ever
+   * gets new optional fields, so versions that don't fit can still say so.
+   */
   hello: {
     params: z.object({
       /** The newest protocol version the host speaks. */
       protocol: z.int().min(1),
+      /** The oldest one it still works with. */
+      oldest: z.int().min(1).default(1),
       ...HostFacts,
       /** The host's clock, so the server can correct times. */
       time: Time,

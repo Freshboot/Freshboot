@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { System } from "../../../types/systems.ts";
 import { debian, person, playHost } from "../lib/machines.ts";
-import { refusal, testServer } from "../lib/server.ts";
+import { addHost, refusal, testServer } from "../lib/server.ts";
 
 const windows: System = {
   ...debian,
@@ -27,7 +27,7 @@ async function twoHosts() {
     },
   });
   await first.connect(server);
-  const { host, token } = server.services.hosts.create("Second");
+  const { host, token } = addHost(server);
   const second = playHost({ systems: [windows], token });
   await second.connect(server);
   return { server, first, second, id: host.id, token, me: person(server) };

@@ -24,6 +24,13 @@ export function findUi(): string | null {
 }
 
 const Env = z.object({
+  /** The start program reads it too. "server" means there is no built in host. */
+  FRESHBOOT_MODE: z.string().default("all"),
+  /** The image in the command that adds a host. */
+  FRESHBOOT_IMAGE: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._/:@-]*$/, "FRESHBOOT_IMAGE is not an image")
+    .default(`ghcr.io/freshboot/freshboot:${version}`),
   FRESHBOOT_PORT: z.coerce.number().int().min(0).max(65_535).default(8400),
   FRESHBOOT_BIND: z.string().optional(),
   FRESHBOOT_DATA: z.string().default("/data"),
@@ -46,6 +53,10 @@ export interface Config {
   /** Proxies that may say where a request comes from. */
   trustProxy: string[];
   dev: boolean;
+  /** This server runs machines itself. */
+  builtinHost: boolean;
+  /** The image extra hosts use. */
+  image: string;
   githubApi: string;
   /** The ffmpeg program. */
   ffmpeg?: string;
@@ -63,6 +74,8 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
       .map((entry) => entry.trim())
       .filter(Boolean),
     dev: read.FRESHBOOT_DEV,
+    builtinHost: read.FRESHBOOT_MODE !== "server",
+    image: read.FRESHBOOT_IMAGE,
     githubApi: read.FRESHBOOT_GITHUB_API.replace(/\/+$/, ""),
     ffmpeg: read.FRESHBOOT_FFMPEG,
   };

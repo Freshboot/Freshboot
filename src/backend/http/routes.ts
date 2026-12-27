@@ -8,6 +8,7 @@ import { eventRoutes } from "../events/routes/events.ts";
 import { followRoutes } from "../follow/routes/follow.ts";
 import { fileRoutes } from "../files/routes/files.ts";
 import { hostRoutes } from "../hosts/routes/hosts.ts";
+import { joinRoutes } from "../hosts/routes/joins.ts";
 import { systemRoutes } from "../hosts/routes/systems.ts";
 import { buildScreenSockets } from "../hosts/build-screen.ts";
 import { hostSockets } from "../hosts/sockets.ts";
@@ -42,6 +43,7 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
     ...auditRoutes(services),
     ...eventRoutes(services),
     ...hostRoutes(services),
+    ...joinRoutes(services),
     ...systemRoutes(services),
     ...testRoutes(services),
     ...machineRoutes(services),

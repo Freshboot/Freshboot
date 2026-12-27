@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from "node:crypto";
 import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -13,6 +14,7 @@ import type { Role } from "../../../types/accounts.ts";
 import { KEY_PREFIX } from "../../auth/keys.ts";
 import type { Gate } from "../../auth/gate.ts";
 import { hashPassword } from "../../auth/passwords.ts";
+import { signedText } from "../../hosts/sessions.ts";
 import { Problem } from "../../http/errors.ts";
 import { startServer } from "../../server.ts";
 
@@ -33,6 +35,7 @@ let passwordHash: Promise<string> | undefined;
 /** A real server on a free port, with an empty data folder unless it gets one. */
 export async function testServer({
   dev = true,
+  builtinHost = true,
   trustProxy = [] as string[],
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-")),
   // Nothing listens there, so no test ever asks the real GitHub.
@@ -44,6 +47,8 @@ export async function testServer({
     dataDir,
     trustProxy,
     dev,
+    builtinHost,
+    image: "freshboot:test",
     githubApi,
   });
   onTestFinished(async () => {
@@ -193,6 +198,23 @@ export async function testHost(
     event: <E extends HostEvent>(event: E, data: HostEventData<E>) =>
       send({ type: "event", event, data }),
   };
+}
+
+/** Lets an extra host in the way a real one does it. */
+export function addHost(server: TestServer, name = "Second") {
+  const { hostSessions, joins } = server.services;
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const key = publicKey.export({ format: "jwk" }).x ?? "";
+  const { code } = joins.create(name, "https://freshboot.example.com");
+  const { host } = joins.use(code, key, "192.0.2.7");
+  const challenge = hostSessions.challenge(host.id);
+  const signature = sign(
+    null,
+    Buffer.from(signedText(host.id, challenge)),
+    privateKey,
+  ).toString("base64url");
+  const { token } = hostSessions.start(host.id, challenge, signature);
+  return { host, token, code, key, privateKey };
 }
 
 /** What the server answers to a WebSocket request it does not take. */

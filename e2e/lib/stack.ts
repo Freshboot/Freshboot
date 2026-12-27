@@ -38,6 +38,8 @@ async function openStack(
       dataDir,
       trustProxy: [],
       dev,
+      builtinHost: true,
+      image: "freshboot:test",
       githubApi,
       ui: path.join(root, "e2e/.run/ui"),
     });

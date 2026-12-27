@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { Operation, Test } from "../../../types/tests.ts";
 import { debian, person, playHost } from "../lib/machines.ts";
-import { testServer } from "../lib/server.ts";
+import { addHost, testServer } from "../lib/server.ts";
 
 const firstOf = ({ machines }: Test) => {
   const [machine] = machines;
@@ -202,10 +202,10 @@ it("installs an upload and lets the host fetch it once it is asked", async () =>
     fetch(server.url + ref.path, {
       headers: { Authorization: `Bearer ${token}` },
     });
-  const { hosts, hostToken } = server.services;
+  const { hostToken } = server.services;
   expect(await (await fetchAs(hostToken)).text()).toBe("the app");
   // Another host has no use for it.
-  expect((await fetchAs(hosts.create("Other").token)).status).toBe(404);
+  expect((await fetchAs(addHost(server).token)).status).toBe(404);
 
   host.reply(body.id, { result: { exitCode: 0, apps: [] } });
   expect(await me.must(`GET /operations/${body.id}?wait=5`)).toMatchObject({

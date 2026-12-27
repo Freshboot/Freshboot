@@ -48,6 +48,8 @@ export const TestSetup = z.object({
   timeZone: z.string().max(64),
   /** Like en-US. */
   locale: z.string().max(35),
+  /** Missing means the host with the fewest machines. */
+  host: Id.optional(),
 });
 export type TestSetup = z.infer<typeof TestSetup>;
 
@@ -73,6 +75,8 @@ export const NewTest = z.object({
     .regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/)
     .max(35)
     .default("en-US"),
+  /** The host to open the machines on. Missing picks one with room. */
+  host: Id.optional(),
 });
 export type NewTest = z.output<typeof NewTest>;
 

@@ -1,6 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import { sameSecret } from "../crypto/tokens.ts";
 import { BUILTIN_HOST, type HostRegistry } from "../hosts/registry.ts";
+import type { HostSessions } from "../hosts/sessions.ts";
 import {
   readClient,
   type AddressList,
@@ -40,6 +41,7 @@ export interface Gate {
 interface Parts {
   hostToken: string;
   hosts: HostRegistry;
+  hostSessions: HostSessions;
   proxies: AddressList;
   settings: Settings;
   users: Users;
@@ -95,12 +97,13 @@ export class MainGate implements Gate {
   }
 
   identify(request: IncomingMessage): Caller {
-    const { hostToken, hosts, keys, sessions, users, devUserId } = this.parts;
+    const { hostToken, hosts, hostSessions, keys, sessions, users, devUserId } =
+      this.parts;
     const { authorization } = request.headers;
     // A wrong token never falls back to a cookie.
     if (authorization !== undefined) {
       const token = /^Bearer (\S+)$/i.exec(authorization)?.[1] ?? "";
-      if (sameSecret(token, hostToken)) {
+      if (sameSecret(token, hostToken) && hosts.find(BUILTIN_HOST)) {
         return { kind: "host", hostId: BUILTIN_HOST };
       }
       if (token.startsWith(KEY_PREFIX)) {
@@ -109,7 +112,7 @@ export class MainGate implements Gate {
           ? asCaller(key.user, { type: "key", id: key.id })
           : { kind: "nobody" };
       }
-      const hostId = hosts.findByToken(token);
+      const hostId = hostSessions.find(token);
       return hostId ? { kind: "host", hostId } : { kind: "nobody" };
     }
     const client = this.client(request);

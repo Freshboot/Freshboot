@@ -77,10 +77,11 @@ func startLinkToStop(t *testing.T, backend Backend, lostAfter time.Duration) (<-
 		}
 		_ = conn.CloseNow()
 	}))
-	link, err := NewLink(server.URL+"/", "secret", backend, slog.New(slog.DiscardHandler))
+	to, err := NewServer(server.URL+"/", "secret")
 	if err != nil {
 		t.Fatal(err)
 	}
+	link := NewLink(to, backend, slog.New(slog.DiscardHandler))
 	link.LostAfter = lostAfter
 	done := make(chan struct{})
 	go func() { defer close(done); link.Run(ctx) }()
@@ -262,11 +263,11 @@ func TestEveryServerRequestHasAHandler(t *testing.T) {
 
 func TestBadSettings(t *testing.T) {
 	for _, server := range []string{"", "freshboot", "ftp://a", "http://"} {
-		if _, err := NewLink(server, "secret", &slowBackend{}, nil); err == nil {
+		if _, err := NewServer(server, "secret"); err == nil {
 			t.Errorf("%q was taken as an address", server)
 		}
 	}
-	if _, err := NewLink("http://a", "", &slowBackend{}, nil); err == nil {
+	if _, err := NewServer("http://a", ""); err == nil {
 		t.Error("an empty token was taken")
 	}
 }

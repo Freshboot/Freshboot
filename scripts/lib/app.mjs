@@ -21,6 +21,8 @@ async function startApp(dev, hostArgs = []) {
     dataDir,
     trustProxy: [],
     dev,
+    builtinHost: true,
+    image: "ghcr.io/freshboot/freshboot:0.1.0",
   });
   const url = `http://127.0.0.1:${server.port}`;
   const connected = once(server.services.hosts.news, "settled");

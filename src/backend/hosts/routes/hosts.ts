@@ -60,14 +60,15 @@ export function hostRoutes(services: Services): Route[] {
       method: "DELETE",
       path: "/api/v1/hosts/:id",
       tag: "Hosts",
-      summary: "Removes a host, its token stops working",
+      summary: "Removes a host, its key stops working at once",
       description:
-        "A host that is connected and still has open machines can't be removed.",
+        "A host that is connected and still has open machines is only removed with close, which closes them.",
       params,
-      handle: ({ params, caller, client }) => {
+      query: z.object({ close: z.stringbool().default(false) }),
+      handle: ({ params, query, caller, client }) => {
         const host = hosts.get(params.id);
         hosts.assertRemovable(host);
-        machines.leaveHost(host);
+        machines.leaveHost(host, query.close);
         hosts.remove(host.id);
         gate.lookAgain();
         const { id, name } = host;

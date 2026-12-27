@@ -127,20 +127,34 @@ export class Queue {
         wait("person_limit", `One person can have ${most} open machines`);
         continue;
       }
-      const able = [...loads.values()].filter(({ host }) =>
-        host
-          .toJSON()
-          .systems.some(
-            ({ id, state }) => id === row.systemId && state === "ready",
-          ),
+      // One that was removed meanwhile does not hold the machine back.
+      const chosen = hosts.find(records.findTest(row.testId)?.setup.host ?? "");
+      const able = [...loads.values()].filter(
+        ({ host }) =>
+          (!chosen || host === chosen) &&
+          host
+            .toJSON()
+            .systems.some(
+              ({ id, state }) => id === row.systemId && state === "ready",
+            ),
       );
       if (able.length === 0) {
-        wait("no_host", "No host with this system is connected");
+        wait(
+          "no_host",
+          chosen
+            ? `${chosen.name} is not ready for this system`
+            : "No host with this system is connected",
+        );
         continue;
       }
       const large = able.filter((load) => fitsEmpty(load, row));
       if (large.length === 0) {
-        wait("no_room", "No host has enough memory for a machine of this size");
+        wait(
+          "no_room",
+          chosen
+            ? `${chosen.name} has too little memory for a machine of this size`
+            : "No host has enough memory for a machine of this size",
+        );
         continue;
       }
       const best = large
@@ -149,7 +163,12 @@ export class Queue {
         .sort((a, b) => a.machines - b.machines)[0];
       if (!best) {
         for (const load of large) load.taken = true;
-        wait("no_room", "Every host with this system is full");
+        wait(
+          "no_room",
+          chosen
+            ? `${chosen.name} is full`
+            : "Every host with this system is full",
+        );
         continue;
       }
       count(row, best);

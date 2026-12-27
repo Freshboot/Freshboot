@@ -3,6 +3,9 @@ import type { z } from "zod";
 import { HostFacts, type Host } from "../../types/api.ts";
 import {
   Envelope,
+  MAX_SYSTEMS,
+  OLDEST_PROTOCOL,
+  PROTOCOL_VERSION,
   hostEvents,
   hostMethods,
   type Hello,
@@ -12,6 +15,7 @@ import {
   type HostParams,
   type HostResult,
 } from "../../types/host-protocol.ts";
+import { version } from "../config.ts";
 import { newId } from "../crypto/tokens.ts";
 import { Problem } from "../http/errors.ts";
 import { keepAlive } from "../http/sockets.ts";
@@ -42,6 +46,28 @@ interface Hooks {
 
 /** What an admin decides about a host. */
 type Choices = Pick<Host, "name" | "enabled" | "maxMachines">;
+
+const numbersOf = (text: string) =>
+  /^\d+\.\d+\.\d+/.exec(text)?.[0].split(".").map(Number);
+
+/** Whether the first version is older. Undefined when nobody can tell. */
+function isOlder(one: string, other: string): boolean | undefined {
+  const [a, b] = [numbersOf(one), numbersOf(other)];
+  const at = a?.findIndex((number, i) => number !== b?.[i]);
+  if (!a || !b || at === undefined || at < 0) return undefined;
+  return a[at]! < b[at]!;
+}
+
+/** Which side needs an update, if any. */
+export function updateFor(
+  hello: Pick<Hello, "protocol" | "oldest" | "version">,
+): Host["update"] {
+  if (hello.protocol < OLDEST_PROTOCOL) return { of: "host", needed: true };
+  if (hello.oldest > PROTOCOL_VERSION) return { of: "server", needed: true };
+  const older = isOlder(hello.version, version);
+  if (older === undefined) return null;
+  return { of: older ? "host" : "server", needed: false };
+}
 
 /** One host as the server sees it. It outlives single connections. */
 export class RemoteHost {
@@ -74,6 +100,9 @@ export class RemoteHost {
       state: row.lastSeenAt ? "lost" : "never_connected",
       since: row.lastSeenAt,
       protocol: null,
+      update: null,
+      joinedAt: row.joinedAt,
+      joinedFrom: row.joinedFrom,
       facts: row.facts,
       health: row.health,
       systems: row.systems,
@@ -141,6 +170,7 @@ export class RemoteHost {
       state: "connected",
       since: new Date().toISOString(),
       protocol,
+      update: updateFor(hello),
       facts: HostFacts.parse(hello),
       health: null,
     });
@@ -290,6 +320,14 @@ export class RemoteHost {
       this.update({ health: result.data as HostEventData<"host.health"> });
     } else if (name === "systems.changed") {
       const { system } = result.data as HostEventData<"systems.changed">;
+      const { systems } = this.view;
+      // Only a broken host has so many, and it must not fill the memory.
+      if (
+        systems.length >= MAX_SYSTEMS &&
+        !systems.some(({ id }) => id === system.id)
+      ) {
+        return;
+      }
       const others = this.view.systems.filter(({ id }) => id !== system.id);
       const place = this.view.systems.findIndex(({ id }) => id === system.id);
       this.update({

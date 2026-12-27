@@ -2,7 +2,9 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -62,8 +64,11 @@ func serve() error {
 	var s settings
 	commonFlags(&s)
 	helperFlag(&s)
-	server := flag.String("server", env("FRESHBOOT_SERVER", "http://127.0.0.1:8400"), "address of the Freshboot server, or FRESHBOOT_SERVER")
-	tokenFile := flag.String("token-file", env("FRESHBOOT_HOST_TOKEN_FILE", "/data/keys/host-token"), "file with the host token, or FRESHBOOT_HOST_TOKEN_FILE")
+	var join host.JoinOptions
+	flag.StringVar(&join.Server, "server", env("FRESHBOOT_SERVER", ""), "address of the Freshboot server, or FRESHBOOT_SERVER. It is remembered")
+	flag.StringVar(&join.Fingerprint, "server-fingerprint", env("FRESHBOOT_SERVER_FINGERPRINT", ""), "SHA-256 of a certificate of the server that is not trusted otherwise, or FRESHBOOT_SERVER_FINGERPRINT")
+	flag.BoolVar(&join.AllowHTTP, "allow-http", env("FRESHBOOT_ALLOW_HTTP", "") == "true", "take a plain http address, or FRESHBOOT_ALLOW_HTTP=true")
+	tokenFile := flag.String("token-file", env("FRESHBOOT_HOST_TOKEN_FILE", ""), "file with the token of the host beside the server, which does not join, or FRESHBOOT_HOST_TOKEN_FILE")
 	flag.StringVar(&s.screens.Encoder, "video-encoder", env("FRESHBOOT_VIDEO_ENCODER", screen.EncoderSoftware), "software, vaapi or nvenc, or FRESHBOOT_VIDEO_ENCODER")
 	memory := flag.String("memory", env("FRESHBOOT_MEMORY_MB", "0"), "most memory for all machines in MB, 0 for what is free, or FRESHBOOT_MEMORY_MB")
 	spares := flag.String("spares", env("FRESHBOOT_SPARES", ""), "unused machines to keep open, like android-17-phone=2, or FRESHBOOT_SPARES")
@@ -93,28 +98,42 @@ func serve() error {
 	if err != nil {
 		return err
 	}
-	token, err := os.ReadFile(*tokenFile)
-	if err != nil {
-		return fmt.Errorf("could not read the host token: %w", err)
-	}
+	// It has no flag, as everybody on the computer can read those.
+	join.Code = strings.TrimSpace(os.Getenv("FRESHBOOT_JOIN_CODE"))
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	// A second signal ends the program at once.
 	context.AfterFunc(ctx, stop)
 
+	if *useFake && s.data == "" {
+		// FRESHBOOT_DATA is for the server then.
+		if s.data, err = os.MkdirTemp("", "freshboot-fake-"); err != nil {
+			return err
+		}
+		defer func() { _ = os.RemoveAll(s.data) }()
+	} else if err := s.dataFolder(); err != nil {
+		return err
+	}
+	server, err := s.findServer(ctx, *tokenFile, join)
+	if errors.Is(err, host.ErrNotJoined) {
+		// Starting again would only end the same way.
+		s.log.Error("this host does nothing now", "error", err)
+		<-ctx.Done()
+		return nil
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
 	var backend *host.Host
 	if *useFake {
-		// FRESHBOOT_DATA is for the server then.
-		if s.data == "" {
-			if s.data, err = os.MkdirTemp("", "freshboot-fake-"); err != nil {
-				return err
-			}
-			defer func() { _ = os.RemoveAll(s.data) }()
-		}
 		// The fake host downloads and checks the files like a real one, so
 		// tests prove that way too.
-		files, err := host.NewCache(filepath.Join(s.data, "cache"), host.CacheSize, *server, strings.TrimSpace(string(token)))
+		files, err := host.NewCache(filepath.Join(s.data, "cache"), host.CacheSize, server)
 		if err != nil {
 			return err
 		}
@@ -128,28 +147,35 @@ func serve() error {
 		}
 	} else {
 		var end func()
-		backend, end, err = s.real(ctx, *server, strings.TrimSpace(string(token)), memoryMb, wanted)
+		backend, end, err = s.real(ctx, server, memoryMb, wanted)
 		defer end()
 	}
 	if err != nil {
 		return err
 	}
-	link, err := host.NewLink(*server, strings.TrimSpace(string(token)), backend, s.log)
-	if err != nil {
-		return err
-	}
+	link := host.NewLink(server, backend, s.log)
 	link.LostAfter = lost
 	link.Run(ctx)
 	return nil
 }
 
+// findServer gives the way to the server. The host beside the server has a token
+// in a file, any other one joins.
+func (s settings) findServer(ctx context.Context, tokenFile string, join host.JoinOptions) (*host.Server, error) {
+	if tokenFile == "" {
+		return host.Join(ctx, filepath.Join(s.data, "keys", "host.json"), join, s.log)
+	}
+	token, err := os.ReadFile(tokenFile)
+	if err != nil {
+		return nil, fmt.Errorf("could not read the host token: %w", err)
+	}
+	return host.NewServer(cmp.Or(join.Server, "http://127.0.0.1:8400"), strings.TrimSpace(string(token)))
+}
+
 // real makes the host that runs real machines. When this server can't run any,
 // it still connects and says why.
-func (s settings) real(ctx context.Context, server, token string, memoryMb int, spares map[protocol.SystemID]int) (_ *host.Host, end func(), err error) {
+func (s settings) real(ctx context.Context, server *host.Server, memoryMb int, spares map[protocol.SystemID]int) (_ *host.Host, end func(), err error) {
 	end = func() {}
-	if err := s.dataFolder(); err != nil {
-		return nil, end, err
-	}
 	meter := &computer.Meter{Data: s.data}
 	facts := computer.Look(version.Version, meter, s.screens.FFmpeg)
 	runners := map[string]host.Runner{}
@@ -167,7 +193,7 @@ func (s settings) real(ctx context.Context, server, token string, memoryMb int, 
 			s.log.Warn(check.Message, "check", check.ID, "status", check.Status)
 		}
 	}
-	files, err := host.NewCache(filepath.Join(s.data, "cache"), host.CacheSize, server, token)
+	files, err := host.NewCache(filepath.Join(s.data, "cache"), host.CacheSize, server)
 	if err != nil {
 		return nil, end, err
 	}

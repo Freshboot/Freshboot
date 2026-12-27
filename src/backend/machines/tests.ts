@@ -32,6 +32,7 @@ import { can, type Caller } from "../auth/permissions.ts";
 import { newId } from "../crypto/tokens.ts";
 import { atomic } from "../db/database.ts";
 import type { EventBus } from "../events/bus.ts";
+import type { HostRegistry } from "../hosts/registry.ts";
 import type { Systems } from "../hosts/systems.ts";
 import { Problem } from "../http/errors.ts";
 import type { Settings } from "../settings/settings.ts";
@@ -50,6 +51,7 @@ const DAY_MS = 24 * 60 * 60_000;
 const MAX_OPEN = 300;
 
 interface Parts {
+  hosts: HostRegistry;
   apps: Apps;
   builds: Builds;
   records: Records;
@@ -282,7 +284,7 @@ export class Tests {
     { auto = false }: { auto?: boolean } = {},
   ): Test {
     const { settings } = this.parts;
-    const { build, systems, record, timeZone, locale } = input;
+    const { build, systems, record, timeZone, locale, host } = input;
     const longest = settings.get("machines.maxMinutes") * 60;
     const lifetimeSeconds = input.lifetimeSeconds ?? longest;
     if (lifetimeSeconds > longest) {
@@ -307,15 +309,18 @@ export class Tests {
       lifetimeSeconds,
       timeZone,
       locale,
+      ...(host !== undefined && { host }),
     });
   }
 
   /** Opens the same machines once more as a new test. */
   runAgain(row: TestRow, owner: UserCaller): Test {
     const longest = this.parts.settings.get("machines.maxMinutes") * 60;
-    const { lifetimeSeconds, ...setup } = row.setup;
+    const { lifetimeSeconds, host, ...setup } = row.setup;
     return this.start({ ...row, auto: false }, owner, {
       ...setup,
+      // One that was removed can't be asked for any more.
+      ...(host !== undefined && this.parts.hosts.find(host) && { host }),
       lifetimeSeconds: Math.min(lifetimeSeconds, longest),
     });
   }
@@ -329,7 +334,10 @@ export class Tests {
     owner: UserCaller,
     setup: TestSetup,
   ): Test {
-    const { records, queue, apps } = this.parts;
+    const { records, queue, apps, hosts } = this.parts;
+    if (setup.host !== undefined && !hosts.find(setup.host)) {
+      throw new Problem("not_found", "There is no such host");
+    }
     const build =
       setup.build === undefined
         ? null
@@ -407,12 +415,20 @@ export class Tests {
 
   /** Puts machines into the queue. */
   private addTo(test: TestRow, wanted: TestSystem[], build: TestBuild | null) {
-    const { records, systems } = this.parts;
+    const { records, systems, hosts } = this.parts;
     this.assertNotTooMany(test, wanted.length);
+    const { host } = test.setup;
     for (const { system: id, size: asked, file } of wanted) {
       const offer = systems.get(id);
       if (!offer.hosts.some(({ state }) => state === "ready")) {
         throw new Problem("not_ready", `${offer.name} is not built yet`);
+      }
+      const chosen = offer.hosts.find((one) => one.id === host);
+      if (host !== undefined && chosen?.state !== "ready" && hosts.find(host)) {
+        throw new Problem(
+          "not_ready",
+          `${offer.name} is not built on the chosen host`,
+        );
       }
       if (file !== undefined && !build) {
         throw new Problem("bad_request", "A file needs a build it is from");

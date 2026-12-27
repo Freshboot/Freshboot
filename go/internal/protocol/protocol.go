@@ -21,6 +21,8 @@ import (
 const (
 	// Version is the newest protocol version this program speaks.
 	Version = 1
+	// Oldest is the oldest one it still works with.
+	Oldest = 1
 	// MaxControlMessage is the largest message on the control socket, in bytes.
 	MaxControlMessage = 4 << 20
 )

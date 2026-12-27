@@ -7,8 +7,6 @@ import (
 	"log/slog"
 	"maps"
 	"math/rand/v2"
-	"net/http"
-	"net/url"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -37,8 +35,7 @@ const (
 
 // Link is the connection of this host to its server.
 type Link struct {
-	server   *url.URL
-	token    string
+	server   *Server
 	backend  Backend
 	handlers map[string]handler
 	log      *slog.Logger
@@ -64,21 +61,10 @@ const LostAfter = 10 * time.Minute
 // flushTime is how long the last messages may take when the host stops.
 const flushTime = 2 * time.Second
 
-// NewLink makes a link to a server address like https://freshboot.example.com.
-func NewLink(server, token string, backend Backend, log *slog.Logger) (*Link, error) {
-	address, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-	if (address.Scheme != "http" && address.Scheme != "https") || address.Host == "" {
-		return nil, fmt.Errorf("%q is not an http or https address", server)
-	}
-	if token == "" {
-		return nil, errors.New("the host token is missing")
-	}
+// NewLink makes a link that is not connected yet.
+func NewLink(server *Server, backend Backend, log *slog.Logger) *Link {
 	return &Link{
-		server:   address,
-		token:    token,
+		server:   server,
 		backend:  backend,
 		handlers: handlers(backend),
 		log:      log,
@@ -87,7 +73,7 @@ func NewLink(server, token string, backend Backend, log *slog.Logger) (*Link, er
 
 		flushed:   make(chan struct{}, 1),
 		LostAfter: LostAfter,
-	}, nil
+	}
 }
 
 // Run stays connected until stop ends. Then it stops the backend, tells the
@@ -130,29 +116,12 @@ func (l *Link) Run(stop context.Context) {
 	}
 }
 
-func (l *Link) dial(ctx context.Context, path string, limit int64) (*websocket.Conn, error) {
-	ctx, cancel := context.WithTimeout(ctx, dialTimeout)
-	defer cancel()
-	//nolint:bodyclose // The library closes it.
-	conn, response, err := websocket.Dial(ctx, strings.TrimSuffix(l.server.String(), "/")+path, &websocket.DialOptions{
-		HTTPHeader: http.Header{"Authorization": {"Bearer " + l.token}},
-	})
-	if err != nil {
-		if response != nil && response.StatusCode == http.StatusUnauthorized {
-			return nil, errors.New("the server does not know this host token")
-		}
-		return nil, err
-	}
-	conn.SetReadLimit(limit)
-	return conn, nil
-}
-
 // connect runs one connection until it ends. welcome is true when the server
 // took the hello.
 func (l *Link) connect(parent context.Context, connected func()) (welcome bool, err error) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
-	conn, err := l.dial(ctx, protocol.ControlPath, protocol.MaxControlMessage)
+	conn, err := l.server.dial(ctx, protocol.ControlPath, protocol.MaxControlMessage)
 	if err != nil {
 		return false, err
 	}
@@ -163,7 +132,10 @@ func (l *Link) connect(parent context.Context, connected func()) (welcome bool, 
 		return false, err
 	}
 	connected()
-	l.log.Info("connected", "server", l.server.Host, "version", result.Version, "as", result.Host.Name)
+	if result.Protocol < protocol.Oldest {
+		l.log.Warn("the server is too old for this host, so it gets no machines until the server has an update")
+	}
+	l.log.Info("connected", "server", l.server.address.Host, "version", result.Version, "as", result.Host.Name)
 
 	l.mu.Lock()
 	out := make(chan []byte, outbox+len(l.answers))
@@ -204,7 +176,7 @@ func (l *Link) hello(ctx context.Context, conn *websocket.Conn) (protocol.HelloR
 	defer cancel()
 
 	params := l.backend.Hello()
-	params.Protocol = protocol.Version
+	params.Protocol, params.Oldest = protocol.Version, protocol.Oldest
 	params.Time = protocol.Now()
 	l.mu.Lock()
 	params.Unfinished = slices.AppendSeq(slices.Collect(maps.Keys(l.running)), maps.Keys(l.answers))
@@ -389,7 +361,7 @@ func (l *Link) openStream(ctx context.Context, params protocol.StreamOpenParams)
 	if err != nil {
 		return protocol.None{}, err
 	}
-	conn, err := l.dial(ctx, protocol.StreamPath+string(params.Token), protocol.MaxViewerFrame)
+	conn, err := l.server.dial(ctx, protocol.StreamPath+string(params.Token), protocol.MaxViewerFrame)
 	if err != nil {
 		return protocol.None{}, err
 	}

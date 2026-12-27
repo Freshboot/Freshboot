@@ -36,6 +36,7 @@ type Check struct {
 // HelloParams is the first message, from the host.
 type HelloParams struct {
 	Protocol     int     `json:"protocol"`
+	Oldest       int     `json:"oldest"`
 	Version      string  `json:"version"`
 	Hostname     string  `json:"hostname"`
 	Arch         string  `json:"arch"`

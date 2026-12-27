@@ -234,6 +234,7 @@ export function playHost({
     keep,
     record,
     growing,
+    token,
     /** Requests of the current connection with one method. */
     sent: (method: string) =>
       (link?.sent ?? []).filter((request) => request.method === method),

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type { Machine, Test } from "../../../types/tests.ts";
 import { Problem } from "../../http/errors.ts";
 import { person, playHost } from "../lib/machines.ts";
-import { testServer } from "../lib/server.ts";
+import { addHost, testServer } from "../lib/server.ts";
 
 const small = { hello: { memoryMb: 5200 } };
 
@@ -111,7 +111,7 @@ it("keeps the limits per person and in total", async () => {
 
 it("picks the host with the fewest machines", async () => {
   const { server, host, me } = await start();
-  const { host: added, token } = server.services.hosts.create("Second");
+  const { host: added, token } = addHost(server);
   const second = playHost({ token });
   await second.connect(server);
   const test = await me.open(4);

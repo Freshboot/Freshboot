@@ -61,7 +61,11 @@ func newFileServer(t *testing.T, files map[string][]byte) (*fileServer, *Cache) 
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(content))
 	}))
 	t.Cleanup(s.Close)
-	cache, err := NewCache(t.TempDir(), 2500, s.URL+"/", "secret")
+	server, err := NewServer(s.URL+"/", "secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache, err := NewCache(t.TempDir(), 2500, server)
 	if err != nil {
 		t.Fatal(err)
 	}

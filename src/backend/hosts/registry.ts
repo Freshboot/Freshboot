@@ -8,13 +8,12 @@ import type {
   HostEventData,
 } from "../../types/host-protocol.ts";
 import { can } from "../auth/permissions.ts";
-import { hashToken, newId, newToken } from "../crypto/tokens.ts";
 import type { Db } from "../db/database.ts";
 import type { EventBus } from "../events/bus.ts";
 import { Problem } from "../http/errors.ts";
 import { log } from "../log.ts";
 import { RemoteHost } from "./remote-host.ts";
-import { hosts } from "./tables.ts";
+import { hosts, type HostRow } from "./tables.ts";
 
 /** The host in the same container as the server. */
 export { BUILTIN_HOST };
@@ -40,10 +39,19 @@ export class HostRegistry {
   private readonly hosts = new Map<string, RemoteHost>();
   private readonly settlers: Settler[] = [];
 
-  constructor(db: Db, events: EventBus) {
+  /** `builtin` false means this server runs no machines itself. */
+  constructor(db: Db, events: EventBus, builtin: boolean) {
     this.db = db;
     this.events = events;
-    db.insert(hosts)
+    if (builtin) this.addBuiltin();
+    for (const { id } of db.select({ id: hosts.id }).from(hosts).all()) {
+      if (builtin || id !== BUILTIN_HOST) this.load(id);
+    }
+  }
+
+  private addBuiltin() {
+    this.db
+      .insert(hosts)
       .values({
         id: BUILTIN_HOST,
         name: "This server",
@@ -53,9 +61,6 @@ export class HostRegistry {
       })
       .onConflictDoNothing()
       .run();
-    for (const { id } of db.select({ id: hosts.id }).from(hosts).all()) {
-      this.load(id);
-    }
   }
 
   private load(id: string): RemoteHost {
@@ -101,24 +106,24 @@ export class HostRegistry {
       .run();
   }
 
-  /** Adds a host. The token is only given here, the database has its hash. */
-  create(name: string): { host: RemoteHost; token: string } {
-    const token = newToken();
-    const id = newId("h");
+  /** Adds a host that showed a join code. Only HostJoins calls it. */
+  add(
+    values: Pick<HostRow, "id" | "name" | "publicKey" | "joinedFrom">,
+  ): RemoteHost {
+    const now = new Date().toISOString();
     this.db
       .insert(hosts)
       .values({
-        id,
-        name,
-        tokenHash: hashToken(token),
+        ...values,
         enabled: true,
-        createdAt: new Date().toISOString(),
+        createdAt: now,
+        joinedAt: now,
         systems: [],
       })
       .run();
-    const host = this.load(id);
+    const host = this.load(values.id);
     this.changed(host);
-    return { host, token };
+    return host;
   }
 
   change(id: string, change: HostChange): RemoteHost {
@@ -130,7 +135,7 @@ export class HostRegistry {
     return host;
   }
 
-  /** Forgets a host. Its token stops working. */
+  /** Forgets a host. Its key stops working. */
   remove(id: string): void {
     const host = this.get(id);
     this.assertRemovable(host);
@@ -165,13 +170,14 @@ export class HostRegistry {
     return host;
   }
 
-  /** The host with this token. The built in one is not among them. */
-  findByToken(token: string): string | undefined {
-    return this.db
-      .select({ id: hosts.id })
+  /** What a host signs with. The built in one has none. */
+  publicKeyOf(id: string): string | null {
+    const row = this.db
+      .select({ publicKey: hosts.publicKey })
       .from(hosts)
-      .where(eq(hosts.tokenHash, hashToken(token)))
-      .get()?.id;
+      .where(eq(hosts.id, id))
+      .get();
+    return row?.publicKey ?? null;
   }
 
   /**
@@ -192,6 +198,8 @@ export class HostRegistry {
     this.save(host);
     let over = false;
     socket.on("close", () => (over = true));
+    // Nothing works between them, so it is only shown until the update.
+    if (host.toJSON().update?.needed) return;
     const settle = async () => {
       await host.refresh();
       this.save(host);

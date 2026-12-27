@@ -41,9 +41,7 @@ const (
 type Cache struct {
 	dir    string
 	limit  int64
-	server string
-	token  string
-	client *http.Client
+	server *Server
 	// firstWait is the pause after the first failure. It doubles.
 	firstWait time.Duration
 
@@ -53,7 +51,7 @@ type Cache struct {
 }
 
 // NewCache keeps files in a folder. What a crash left half done is deleted.
-func NewCache(dir string, limit int64, server, token string) (*Cache, error) {
+func NewCache(dir string, limit int64, server *Server) (*Cache, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -62,12 +60,7 @@ func NewCache(dir string, limit int64, server, token string) (*Cache, error) {
 		err = errors.Join(err, os.Remove(half))
 	}
 	return &Cache{
-		dir: dir, limit: limit, server: strings.TrimSuffix(server, "/"), token: token,
-		client: &http.Client{
-			// Our token must not go anywhere else.
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-			Transport:     &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: stalled},
-		},
+		dir: dir, limit: limit, server: server,
 		firstWait: time.Second,
 		busy:      map[string]chan struct{}{},
 	}, err
@@ -205,15 +198,7 @@ func (c *Cache) download(ctx context.Context, file protocol.FileRef, path string
 func (c *Cache) fetch(ctx context.Context, file protocol.FileRef, out *os.File, have *int64, progress func(int64)) (again bool, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.server+file.Path, nil)
-	if err != nil {
-		return false, err
-	}
-	request.Header.Set("Authorization", "Bearer "+c.token)
-	if *have > 0 {
-		request.Header.Set("Range", fmt.Sprintf("bytes=%d-", *have))
-	}
-	response, err := c.client.Do(request)
+	response, err := c.server.get(ctx, file.Path, *have)
 	if err != nil {
 		// Its text has the address, and the path in it is a secret.
 		if whole, ok := errors.AsType[*url.Error](err); ok {

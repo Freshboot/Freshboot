@@ -21,7 +21,9 @@ import { Uploads } from "./files/uploads.ts";
 import { Follows } from "./follow/follows.ts";
 import { Notifier } from "./follow/notify.ts";
 import { Licenses } from "./hosts/licenses.ts";
+import { HostJoins } from "./hosts/joins.ts";
 import { HostRegistry } from "./hosts/registry.ts";
+import { HostSessions } from "./hosts/sessions.ts";
 import { HostStreams } from "./hosts/streams.ts";
 import { Systems } from "./hosts/systems.ts";
 import { SystemUpdates } from "./hosts/updates.ts";
@@ -56,6 +58,8 @@ export interface Services {
   desk: SignInDesk;
   gate: Gate;
   hosts: HostRegistry;
+  joins: HostJoins;
+  hostSessions: HostSessions;
   streams: HostStreams;
   systems: Systems;
   licenses: Licenses;
@@ -113,10 +117,13 @@ export function createServices(config: Config): Services {
   const sessions = new Sessions(db, settings, lookAgain);
   const keys = new ApiKeys(db, lookAgain);
   const links = new OneTimeLinks(db, settings);
-  const hosts = new HostRegistry(db, events);
+  const hosts = new HostRegistry(db, events, config.builtinHost);
+  const joins = new HostJoins(db, hosts);
+  const hostSessions = new HostSessions(hosts);
   const gate = new MainGate({
     hostToken,
     hosts,
+    hostSessions,
     proxies,
     settings,
     users,
@@ -149,6 +156,7 @@ export function createServices(config: Config): Services {
   });
   builds.resume();
   const tests = new Tests({
+    hosts,
     apps,
     builds,
     records,
@@ -196,6 +204,7 @@ export function createServices(config: Config): Services {
   const clean = () => {
     sessions.clean();
     links.clean();
+    joins.clean();
     shares.clean();
   };
   clean();
@@ -234,6 +243,8 @@ export function createServices(config: Config): Services {
     notify,
   });
 
+  machines.endForgotten();
+
   return {
     config,
     dirs,
@@ -249,6 +260,8 @@ export function createServices(config: Config): Services {
     desk: new SignInDesk({ db, users, sessions, links, audit }),
     gate,
     hosts,
+    joins,
+    hostSessions,
     streams,
     systems,
     licenses,

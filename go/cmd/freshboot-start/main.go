@@ -7,7 +7,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -45,13 +44,7 @@ type config struct {
 	mode, data string
 	// server is where the server in this container listens.
 	server string
-	// token is how a host shows the server who it is, when it was handed over
-	// in FRESHBOOT_HOST_TOKEN. It is a secret.
-	token string
 }
-
-// tokenName is not passed on to the programs we start.
-const tokenName = "FRESHBOOT_HOST_TOKEN" //nolint:gosec // The name of the setting, not a token.
 
 func readConfig(env func(string) string) (config, error) {
 	or := func(name, otherwise string) string {
@@ -63,12 +56,6 @@ func readConfig(env func(string) string) (config, error) {
 	c := config{mode: or("FRESHBOOT_MODE", modeAll), data: filepath.Clean(or("FRESHBOOT_DATA", "/data"))}
 	if !slices.Contains([]string{modeAll, modeServer, modeHost}, c.mode) {
 		return c, fmt.Errorf("FRESHBOOT_MODE is %q. It can be all, server or host", c.mode)
-	}
-	if c.mode == modeHost {
-		if env("FRESHBOOT_SERVER") == "" {
-			return c, fmt.Errorf("a host needs the address of its server in FRESHBOOT_SERVER, like https://freshboot.example.com")
-		}
-		c.token = strings.TrimSpace(env(tokenName))
 	}
 	address := or("FRESHBOOT_BIND", "0.0.0.0")
 	if ip := net.ParseIP(address); ip != nil && ip.IsUnspecified() {
@@ -92,26 +79,16 @@ func (c config) start() error {
 	if err := prepareData(c.data, c.mode != modeHost, root); err != nil {
 		return err
 	}
-	var tokenFile string
-	if c.token != "" {
-		var err error
-		if tokenFile, err = keepToken(c.data, c.token); err != nil {
-			return err
-		}
-	}
 
 	signals := make(chan os.Signal, 16)
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT, syscall.SIGCHLD)
 	s := &supervisor{spawn: spawn, out: os.Stdout, signals: signals}
 	server := &part{name: "server", args: []string{"freshboot-server"}, needed: true}
-	host := &part{name: "host", args: hostCommand(), env: childEnv()}
+	host := &part{name: "host", args: hostCommand(), env: os.Environ()}
 	switch c.mode {
 	case modeServer:
 		s.parts = []*part{server}
 	case modeHost:
-		if tokenFile != "" {
-			host.env = setEnv(host.env, "FRESHBOOT_HOST_TOKEN_FILE", tokenFile)
-		}
 		s.parts = []*part{host}
 	default:
 		host.env = setEnv(host.env, "FRESHBOOT_SERVER", c.server)
@@ -119,7 +96,7 @@ func (c config) start() error {
 		s.parts = []*part{server, host}
 	}
 	if c.mode != modeHost {
-		server.env = childEnv()
+		server.env = os.Environ()
 		s.up = make(chan struct{})
 		go func() {
 			for c.serverAnswers() != nil {
@@ -131,41 +108,11 @@ func (c config) start() error {
 	return s.run()
 }
 
-func childEnv() []string {
-	return without(os.Environ(), tokenName)
-}
-
-func without(env []string, name string) []string {
-	return slices.DeleteFunc(env, func(one string) bool { return strings.HasPrefix(one, name+"=") })
-}
-
 // setEnv replaces a value. A program reads the first one of a name, so adding
 // it at the end is not enough.
 func setEnv(env []string, name, value string) []string {
-	return append(without(env, name), name+"="+value)
-}
-
-// keepToken writes the token where only root can read it, and gives the file.
-func keepToken(data, token string) (string, error) {
-	folder := filepath.Join(data, "keys")
-	path := filepath.Join(folder, "host-token")
-	if err := os.MkdirAll(folder, 0o700); err != nil {
-		return "", explain(data, err)
-	}
-	// A new file, so it has our rights and not the ones of an old one.
-	file, err := os.CreateTemp(folder, ".host-token-*")
-	if err != nil {
-		return "", explain(data, err)
-	}
-	_, err = file.WriteString(token + "\n")
-	if err = errors.Join(err, file.Close()); err == nil {
-		err = os.Rename(file.Name(), path)
-	}
-	if err != nil {
-		_ = os.Remove(file.Name())
-		return "", explain(data, err)
-	}
-	return path, nil
+	env = slices.DeleteFunc(env, func(one string) bool { return strings.HasPrefix(one, name+"=") })
+	return append(env, name+"="+value)
 }
 
 // health is for the health check of Docker.

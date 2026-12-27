@@ -2,7 +2,7 @@ import { once } from "node:events";
 import { expect, it } from "vitest";
 import type { Machine, Test } from "../../../types/tests.ts";
 import { person, playHost } from "../lib/machines.ts";
-import { testServer, type TestServer } from "../lib/server.ts";
+import { addHost, testServer, type TestServer } from "../lib/server.ts";
 
 async function ready(options: Parameters<typeof playHost>[0] = {}, count = 1) {
   const server = await testServer();
@@ -208,7 +208,7 @@ it("ignores news about an old copy and what a host may not say", async () => {
 
 it("does not let one host speak for the machines of another", async () => {
   const { server, me, id } = await ready();
-  const { token } = server.services.hosts.create("Second");
+  const { token } = addHost(server);
   const other = playHost({ token });
   await other.connect(server);
   other.machines.set(id, { run: 5, states: [] });

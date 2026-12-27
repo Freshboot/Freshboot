@@ -26,7 +26,7 @@ function perMinute(
 /** Only stops a script that runs wild. People behind one proxy share it. */
 export const looseLimit = (gate: Gate) => perMinute(gate, 3000);
 
-/** For sign in and links, where every try costs a slow password hash. */
+/** For sign in, links and hosts, where somebody could guess or fill the memory. */
 export const strictLimit = (gate: Gate) =>
   perMinute(gate, 60, (method) => method === "GET");
 

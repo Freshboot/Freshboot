@@ -83,7 +83,16 @@ export function createApp({ routes, rules, gate, ui }: AppParts): Express {
   app.disable("x-powered-by");
   app.use(securityHeaders);
   app.use(looseLimit(gate));
-  app.use(["/api/v1/auth", "/api/v1/share-sessions"], strictLimit(gate));
+  app.use(
+    [
+      "/api/v1/auth",
+      "/api/v1/share-sessions",
+      "/host/v1/join",
+      "/host/v1/challenge",
+      "/host/v1/session",
+    ],
+    strictLimit(gate),
+  );
   app.use((req, _res, next) => {
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
       gate.assertOwnPage(req);

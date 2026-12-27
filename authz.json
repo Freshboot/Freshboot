@@ -124,6 +124,15 @@
     "DELETE /api/v1/hosts/:id": {
       "access": "admin"
     },
+    "GET /api/v1/host-joins": {
+      "access": "admin"
+    },
+    "POST /api/v1/host-joins": {
+      "access": "admin"
+    },
+    "DELETE /api/v1/host-joins/:id": {
+      "access": "admin"
+    },
     "GET /api/v1/systems": {
       "access": "viewer"
     },
@@ -300,6 +309,18 @@
     "GET /host/v1/files/:token": {
       "access": "host",
       "note": "The token only works for one file and one host."
+    },
+    "POST /host/v1/join": {
+      "access": "public",
+      "note": "Needs a join code, which works once and for an hour."
+    },
+    "POST /host/v1/challenge": {
+      "access": "public",
+      "note": "Says nothing about whether the host exists."
+    },
+    "POST /host/v1/session": {
+      "access": "public",
+      "note": "Needs a challenge signed with the key of the host."
     },
     "WS /host/v1/control": {
       "access": "host"

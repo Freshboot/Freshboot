@@ -246,8 +246,16 @@ export class Machines {
     }
   }
 
+  /** Ends machines of a host that this server does not have any more. */
+  endForgotten(): void {
+    for (const row of this.records.open()) {
+      if (row.hostId === null || this.hosts.find(row.hostId)) continue;
+      this.gone(row, "Its host is not part of this server any more");
+    }
+  }
+
   /** Ends a machine that is not on its host any more. */
-  private gone(row: MachineRow) {
+  private gone(row: MachineRow, message = "Its host came back without it") {
     const { state } = row.state;
     const expected =
       row.closeAsked ||
@@ -255,7 +263,6 @@ export class Machines {
       state === "closed" ||
       state === "queued";
     if (!expected) {
-      const message = "Its host came back without it";
       const at = now();
       this.records.note(row, { what: "missing", at, endedAt: at, message });
       row = this.records.update(row, {
@@ -562,15 +569,22 @@ export class Machines {
     }
   }
 
-  /** Ends what is left on a host that will be removed. */
-  leaveHost(host: RemoteHost): void {
+  /**
+   * Ends what is left on a host that will be removed. `close` also closes what
+   * runs there. A host that does not listen closes them when its time without
+   * a server is up.
+   */
+  leaveHost(host: RemoteHost, close: boolean): void {
     const rows = this.records.openOn(host.id);
-    if (host.connected && rows.length > 0) {
+    if (host.connected && rows.length > 0 && !close) {
       throw new Problem(
         "conflict",
         "This host still has open machines. Close them first",
       );
     }
-    for (const row of rows) this.gone(row);
+    for (const row of rows) {
+      if (host.connected) void this.drop(host, row.id);
+      this.gone(row, "Its host was removed");
+    }
   }
 }
