@@ -1,0 +1,381 @@
+import { and, count, desc, eq, isNull, lt, or } from "drizzle-orm";
+import type { z } from "zod";
+import type { PageQuery } from "../../types/api.ts";
+import type {
+  NewTest,
+  Test,
+  TestChange,
+  TestSetup,
+  TestState,
+  TestSystem,
+} from "../../types/tests.ts";
+import { MAX_MACHINES } from "../../types/tests.ts";
+import type { UserCaller } from "../auth/caller.ts";
+import { can, type Caller } from "../auth/permissions.ts";
+import { newId } from "../crypto/tokens.ts";
+import { atomic } from "../db/database.ts";
+import type { EventBus } from "../events/bus.ts";
+import type { Systems } from "../hosts/systems.ts";
+import { Problem } from "../http/errors.ts";
+import type { Settings } from "../settings/settings.ts";
+import type { Machines } from "./machines.ts";
+import type { Queue } from "./queue.ts";
+import type { Records } from "./records.ts";
+import {
+  machines as machineTable,
+  tests,
+  type MachineRow,
+  type TestRow,
+} from "./tables.ts";
+
+/** Machines of one person that are open or wait. */
+const MAX_OPEN = 300;
+
+interface Parts {
+  records: Records;
+  machines: Machines;
+  queue: Queue;
+  systems: Systems;
+  settings: Settings;
+  events: EventBus;
+}
+
+type TestNews = Omit<Test, "machines">;
+
+interface ListQuery extends z.output<typeof PageQuery> {
+  owner?: string | undefined;
+  open?: boolean | undefined;
+}
+
+/** Tests: groups of machines that were opened together. */
+export class Tests {
+  private readonly parts: Parts;
+  /** What was said last about tests with open machines, as JSON. */
+  private readonly told = new Map<string, string>();
+
+  constructor(parts: Parts) {
+    this.parts = parts;
+    parts.records.news.on("changed", ({ testId }) => this.follow(testId));
+  }
+
+  /**
+   * A test this caller may see, or change. One they can't see is not there for
+   * them.
+   */
+  get(id: string, caller: Caller, action: "see" | "change"): TestRow {
+    const row = this.parts.records.findTest(id);
+    if (!row || !can(caller, "see", row)) {
+      throw new Problem("not_found", "There is no such test");
+    }
+    if (!can(caller, action, row)) {
+      throw new Problem("forbidden", "This test belongs to someone else");
+    }
+    return row;
+  }
+
+  view(row: TestRow): Test {
+    const { records } = this.parts;
+    const machines = records.ofTest(row.id);
+    return {
+      ...this.news(row, machines),
+      machines: machines.map((machine) => records.view(machine)),
+    };
+  }
+
+  private news(row: TestRow, machines: MachineRow[]): TestNews {
+    const { records } = this.parts;
+    return {
+      id: row.id,
+      name: row.name,
+      owner: records.person(row.ownerId),
+      private: row.private,
+      state: this.stateOf(machines),
+      setup: row.setup,
+      createdAt: row.createdAt,
+      endedAt: row.endedAt,
+    };
+  }
+
+  private stateOf(machines: MachineRow[]): TestState {
+    const { records } = this.parts;
+    const open = machines
+      .filter((machine) => machine.endedAt === null)
+      .map((machine) => records.view(machine));
+    if (open.length === 0) return "finished";
+    const states = open.map(({ state }) => state.state);
+    if (open.some(({ lost }) => lost) || states.includes("failed")) {
+      return "problem";
+    }
+    if (open.every(({ host }) => host === null)) return "queued";
+    const early = states.every(
+      (state) => state === "queued" || state === "starting",
+    );
+    return early ? "opening" : "running";
+  }
+
+  /** Tells people about a test when it is not as it was. */
+  private follow(id: string) {
+    const { records, events } = this.parts;
+    let row = records.findTest(id);
+    if (!row) return;
+    const machines = records.ofTest(id);
+    const over = machines.every(({ endedAt }) => endedAt !== null);
+    if (over !== (row.endedAt !== null)) {
+      const last = machines.map(({ endedAt }) => endedAt ?? "").sort();
+      row = this.write(row, { endedAt: over ? (last.at(-1) ?? null) : null });
+    }
+    const news = this.news(row, machines);
+    const text = JSON.stringify(news);
+    if (this.told.get(id) === text) return;
+    if (over) this.told.delete(id);
+    else this.told.set(id, text);
+    events.publish("test.changed", news, records.audience(id));
+  }
+
+  private write(row: TestRow, change: Partial<TestRow>): TestRow {
+    return this.parts.records.db
+      .update(tests)
+      .set(change)
+      .where(eq(tests.id, row.id))
+      .returning()
+      .get();
+  }
+
+  /** Newest first, only what the caller may see. */
+  list(caller: UserCaller, { limit, cursor, owner, open }: ListQuery) {
+    const [at = "", id = ""] = cursor?.split("/") ?? [];
+    const rows = this.parts.records.db
+      .select()
+      .from(tests)
+      .where(
+        and(
+          can(caller, "admin")
+            ? undefined
+            : or(eq(tests.private, false), eq(tests.ownerId, caller.id)),
+          owner === undefined
+            ? undefined
+            : eq(tests.ownerId, owner === "me" ? caller.id : owner),
+          open ? isNull(tests.endedAt) : undefined,
+          cursor
+            ? or(
+                lt(tests.createdAt, at),
+                and(eq(tests.createdAt, at), lt(tests.id, id)),
+              )
+            : undefined,
+        ),
+      )
+      .orderBy(desc(tests.createdAt), desc(tests.id))
+      .limit(limit + 1)
+      .all();
+    const items = rows.slice(0, limit);
+    const last = items.at(-1);
+    return {
+      items: items.map((row) => this.view(row)),
+      next: rows.length > limit && last ? `${last.createdAt}/${last.id}` : null,
+    };
+  }
+
+  create(input: NewTest, owner: UserCaller): Test {
+    const { settings } = this.parts;
+    const { build, systems, record, timeZone, locale } = input;
+    const longest = settings.get("machines.maxMinutes") * 60;
+    const lifetimeSeconds = input.lifetimeSeconds ?? longest;
+    if (lifetimeSeconds > longest) {
+      throw new Problem(
+        "bad_request",
+        `A machine can be open for ${longest} seconds at most`,
+      );
+    }
+    try {
+      new Intl.DateTimeFormat("en", { timeZone });
+    } catch {
+      throw new Problem("bad_request", `There is no time zone ${timeZone}`);
+    }
+    return this.start(input, owner, {
+      ...(build !== undefined && { build }),
+      systems,
+      network: {
+        mode: input.network?.mode ?? settings.get("network.mode"),
+        conditions: input.network?.conditions ?? {},
+      },
+      record,
+      lifetimeSeconds,
+      timeZone,
+      locale,
+    });
+  }
+
+  /** Opens the same machines once more as a new test. */
+  runAgain(row: TestRow, owner: UserCaller): Test {
+    const longest = this.parts.settings.get("machines.maxMinutes") * 60;
+    const { lifetimeSeconds, ...setup } = row.setup;
+    return this.start(row, owner, {
+      ...setup,
+      lifetimeSeconds: Math.min(lifetimeSeconds, longest),
+    });
+  }
+
+  private start(
+    { name, private: isPrivate }: Pick<TestRow, "name" | "private">,
+    owner: UserCaller,
+    setup: TestSetup,
+  ): Test {
+    const { records, queue } = this.parts;
+    if (setup.build !== undefined) {
+      throw new Problem("not_found", "There is no such build");
+    }
+    const row = atomic(records.db, () => {
+      const test = records.db
+        .insert(tests)
+        .values({
+          id: newId("t"),
+          name,
+          ownerId: owner.id,
+          private: isPrivate,
+          setup,
+          createdAt: new Date().toISOString(),
+        })
+        .returning()
+        .get();
+      this.addTo(test, setup.systems);
+      return test;
+    });
+    this.follow(row.id);
+    for (const machine of records.ofTest(row.id)) records.publish(machine);
+    queue.place();
+    return this.view(row);
+  }
+
+  /** Puts machines into the queue. */
+  private addTo(test: TestRow, wanted: TestSystem[]) {
+    const { records, systems } = this.parts;
+    this.assertNotTooMany(test, wanted.length);
+    for (const { system: id, size: asked, file } of wanted) {
+      const offer = systems.get(id);
+      if (!offer.hosts.some(({ state }) => state === "ready")) {
+        throw new Problem("not_ready", `${offer.name} is not built yet`);
+      }
+      if (file !== undefined) {
+        throw new Problem("bad_request", "A file needs a build it is from");
+      }
+      const size = asked
+        ? offer.sizes.find(
+            ({ cpus, memoryMb }) =>
+              cpus === asked.cpus && memoryMb === asked.memoryMb,
+          )
+        : offer.sizes[0];
+      if (!size) {
+        throw new Problem("bad_request", `${offer.name} has no such size`);
+      }
+      const at = new Date().toISOString();
+      const machine = newId("m");
+      const { name, family, version, form } = offer;
+      records.db
+        .insert(machineTable)
+        .values({
+          id: machine,
+          testId: test.id,
+          systemId: id,
+          system: { id, name, family, version, form },
+          ...size,
+          run: 1,
+          state: {
+            state: "queued",
+            machine,
+            run: 1,
+            at,
+            place: 1,
+            reason: "opening",
+            message: "",
+          },
+          network: test.setup.network,
+          lifetimeSeconds: test.setup.lifetimeSeconds,
+          closeAsked: false,
+          createdAt: at,
+        })
+        .run();
+    }
+  }
+
+  private assertNotTooMany({ id, ownerId }: TestRow, more: number) {
+    const { records } = this.parts;
+    if (records.ofTest(id).length + more > MAX_MACHINES) {
+      throw new Problem(
+        "conflict",
+        `A test can have ${MAX_MACHINES} machines at most`,
+      );
+    }
+    if (ownerId === null) return;
+    const open = records.db
+      .select({ n: count() })
+      .from(machineTable)
+      .innerJoin(tests, eq(tests.id, machineTable.testId))
+      .where(and(eq(tests.ownerId, ownerId), isNull(machineTable.endedAt)))
+      .get();
+    if ((open?.n ?? 0) + more > MAX_OPEN) {
+      throw new Problem(
+        "conflict",
+        `One person can have ${MAX_OPEN} machines in the queue`,
+      );
+    }
+  }
+
+  /** Adds a machine to a test that still runs. */
+  addMachine(row: TestRow, system: TestSystem): MachineRow {
+    const { records, queue } = this.parts;
+    if (row.endedAt !== null) {
+      throw new Problem("conflict", "This test is over. Run it again instead");
+    }
+    const added = atomic(records.db, () => {
+      this.addTo(row, [system]);
+      const setup = {
+        ...row.setup,
+        systems: [...row.setup.systems, system],
+      };
+      this.write(row, { setup });
+      return records.ofTest(row.id).at(-1);
+    });
+    if (!added) throw new Error("the machine was not added");
+    records.publish(added);
+    queue.place();
+    return records.find(added.id) ?? added;
+  }
+
+  change(row: TestRow, change: TestChange): TestRow {
+    const { records, events } = this.parts;
+    if (Object.keys(change).length === 0) return row;
+    const after = this.write(row, change);
+    if (after.private && !row.private) {
+      // Everyone who could see it until now has to drop it.
+      events.publish(
+        "test.deleted",
+        { id: row.id },
+        (to) => can(to, "see", row) && !can(to, "see", after),
+      );
+    }
+    this.follow(row.id);
+    if (after.private !== row.private) {
+      for (const machine of records.ofTest(row.id)) records.publish(machine);
+    }
+    return after;
+  }
+
+  /** Closes every machine that is still open. */
+  close(row: TestRow, byId: string): void {
+    const { records, machines } = this.parts;
+    for (const machine of records.ofTest(row.id)) machines.close(machine, byId);
+  }
+
+  /** Closes and forgets a test with everything that belongs to it. */
+  remove(row: TestRow, byId: string): void {
+    const { records, events, queue } = this.parts;
+    this.close(row, byId);
+    const audience = records.audience(row.id);
+    const machines = records.ofTest(row.id);
+    records.db.delete(tests).where(eq(tests.id, row.id)).run();
+    this.told.delete(row.id);
+    for (const { id } of machines) records.setLive(id, {});
+    events.publish("test.deleted", { id: row.id }, audience);
+    queue.look();
+  }
+}

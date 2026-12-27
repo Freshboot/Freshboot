@@ -1,0 +1,162 @@
+import type { HostRegistry } from "../hosts/registry.ts";
+import type { RemoteHost } from "../hosts/remote-host.ts";
+import type { Settings } from "../settings/settings.ts";
+import type { Machines } from "./machines.ts";
+import type { Records } from "./records.ts";
+import type { MachineRow } from "./tables.ts";
+
+/** How long a host is left alone after it said that it has no room. */
+const FULL_MS = 10_000;
+/** This part of the memory is not for machines, but at least so much. */
+const SPARE_PART = 0.1;
+const SPARE_MB = 1024;
+
+interface Parts {
+  records: Records;
+  machines: Machines;
+  hosts: HostRegistry;
+  settings: Settings;
+}
+
+interface Load {
+  host: RemoteHost;
+  machines: number;
+  memoryMb: number;
+  /** An older machine waits for this host, so no younger one may take it. */
+  taken: boolean;
+}
+
+/** Whether a host could run it if nothing else ran there. */
+function fitsEmpty({ host }: Load, row: MachineRow): boolean {
+  const total = host.toJSON().facts?.memoryMb ?? 0;
+  return row.memoryMb <= total - Math.max(SPARE_MB, total * SPARE_PART);
+}
+
+function fitsNow(load: Load, row: MachineRow): boolean {
+  const { maxMachines } = load.host.toJSON();
+  return (
+    (maxMachines === null || load.machines < maxMachines) &&
+    fitsEmpty(load, { ...row, memoryMb: row.memoryMb + load.memoryMb })
+  );
+}
+
+/** Gives waiting machines a host, the oldest first. */
+export class Queue {
+  private readonly parts: Parts;
+  private readonly fullUntil = new Map<string, number>();
+  private planned = false;
+  private closed = false;
+
+  constructor(parts: Parts) {
+    this.parts = parts;
+    const { records, hosts } = parts;
+    records.news.on("changed", (row) => {
+      if (row.endedAt !== null || row.hostId === null) this.look();
+    });
+    hosts.news.on("changed", () => this.look());
+    hosts.news.on("settled", () => this.look());
+  }
+
+  /** Looks soon. Many calls in a row are one look. */
+  look(): void {
+    if (this.planned || this.closed) return;
+    this.planned = true;
+    setImmediate(() => {
+      this.planned = false;
+      if (!this.closed) this.place();
+    });
+  }
+
+  /** Opens every machine that has room now, and tells the others why not. */
+  place(): void {
+    const { records, machines, hosts, settings } = this.parts;
+    const rows = records.open();
+    const waiting = rows.filter((row) => row.hostId === null);
+    if (waiting.length === 0) return;
+
+    const loads = new Map<string, Load>();
+    for (const host of hosts.list()) {
+      if (!host.settled || !host.toJSON().enabled) continue;
+      loads.set(host.id, { host, machines: 0, memoryMb: 0, taken: false });
+    }
+    const owners = new Map<string, string | null>();
+    const ownerOf = ({ testId }: MachineRow) => {
+      const known = owners.get(testId);
+      if (known !== undefined) return known;
+      const owner = records.findTest(testId)?.ownerId ?? null;
+      owners.set(testId, owner);
+      return owner;
+    };
+    const perPerson = new Map<string | null, number>();
+    let total = 0;
+    const count = (row: MachineRow, load: Load | undefined) => {
+      total += 1;
+      const owner = ownerOf(row);
+      perPerson.set(owner, (perPerson.get(owner) ?? 0) + 1);
+      if (!load) return;
+      load.machines += 1;
+      load.memoryMb += row.memoryMb;
+    };
+    for (const row of rows) {
+      if (row.hostId !== null) count(row, loads.get(row.hostId));
+    }
+
+    let place = 0;
+    for (const row of waiting) {
+      const wait = (reason: string, message: string) =>
+        machines.wait(row, { place: ++place, reason, message });
+      const owner = ownerOf(row);
+      const most = settings.get("machines.perPerson");
+      if (total >= settings.get("machines.total")) {
+        wait("total_limit", `The server already has ${total} open machines`);
+        continue;
+      }
+      if (owner !== null && (perPerson.get(owner) ?? 0) >= most) {
+        wait("person_limit", `One person can have ${most} open machines`);
+        continue;
+      }
+      const able = [...loads.values()].filter(({ host }) =>
+        host
+          .toJSON()
+          .systems.some(
+            ({ id, state }) => id === row.systemId && state === "ready",
+          ),
+      );
+      if (able.length === 0) {
+        wait("no_host", "No host with this system is connected");
+        continue;
+      }
+      const large = able.filter((load) => fitsEmpty(load, row));
+      if (large.length === 0) {
+        wait("no_room", "No host has enough memory for a machine of this size");
+        continue;
+      }
+      const best = large
+        .filter((load) => !load.taken && !this.isFull(load.host))
+        .filter((load) => fitsNow(load, row))
+        .sort((a, b) => a.machines - b.machines)[0];
+      if (!best) {
+        for (const load of large) load.taken = true;
+        wait("no_room", "Every host with this system is full");
+        continue;
+      }
+      count(row, best);
+      void this.open(row, best.host);
+    }
+  }
+
+  private async open(row: MachineRow, host: RemoteHost) {
+    if (await this.parts.machines.open(row, host)) return;
+    this.fullUntil.set(host.id, Date.now() + FULL_MS);
+    setTimeout(() => this.look(), FULL_MS + 10).unref();
+    this.look();
+  }
+
+  private isFull({ id }: RemoteHost): boolean {
+    return (this.fullUntil.get(id) ?? 0) > Date.now();
+  }
+
+  close(): void {
+    this.closed = true;
+  }
+}

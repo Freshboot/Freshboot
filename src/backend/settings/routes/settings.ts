@@ -1,10 +1,11 @@
 import { Settings, SettingsChange } from "../../../types/settings.ts";
 import { can } from "../../auth/permissions.ts";
 import { defineRoute, type Route } from "../../http/route.ts";
+import { assertNetworkSettings } from "../../machines/network.ts";
 import type { Services } from "../../services.ts";
 
 export function settingsRoutes(services: Services): Route[] {
-  const { audit, events, gate, settings } = services;
+  const { audit, events, gate, queue, rules, settings } = services;
   return [
     defineRoute({
       method: "GET",
@@ -22,6 +23,7 @@ export function settingsRoutes(services: Services): Route[] {
       body: SettingsChange,
       response: Settings,
       handle: ({ body, caller, client }) => {
+        assertNetworkSettings(body);
         settings.change(body);
         const all = settings.all();
         audit.write(
@@ -31,6 +33,8 @@ export function settingsRoutes(services: Services): Route[] {
         events.publish("settings.changed", all, (to) => can(to, "admin"));
         // Shorter sessions can end some right now.
         gate.lookAgain();
+        void rules.refresh();
+        queue.look();
         return all;
       },
     }),

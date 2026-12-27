@@ -29,3 +29,6 @@ export const looseLimit = (gate: Gate) => perMinute(gate, 3000);
 /** For sign in and links, where every try costs a slow password hash. */
 export const strictLimit = (gate: Gate) =>
   perMinute(gate, 60, (method) => method === "GET");
+
+/** For what starts machines or fills the disk. */
+export const heavyLimit = (gate: Gate) => perMinute(gate, 120);

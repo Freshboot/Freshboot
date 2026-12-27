@@ -6,6 +6,7 @@ export interface DataDirs {
   db: string;
   apps: string;
   results: string;
+  uploads: string;
   keys: string;
 }
 
@@ -15,6 +16,7 @@ export function openDataDir(root: string): DataDirs {
     db: path.join(root, "db"),
     apps: path.join(root, "apps"),
     results: path.join(root, "results"),
+    uploads: path.join(root, "uploads"),
     keys: path.join(root, "keys"),
   };
   for (const dir of Object.values(dirs)) {

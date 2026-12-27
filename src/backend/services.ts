@@ -11,9 +11,20 @@ import { Vault } from "./crypto/vault.ts";
 import { openDataDir, type DataDirs } from "./db/data-dir.ts";
 import { openDatabase, type Db } from "./db/database.ts";
 import { EventBus } from "./events/bus.ts";
+import { HostFiles } from "./files/host-files.ts";
+import { Uploads } from "./files/uploads.ts";
 import { HostRegistry } from "./hosts/registry.ts";
 import { HostStreams } from "./hosts/streams.ts";
+import { Systems } from "./hosts/systems.ts";
 import { AddressList } from "./http/addresses.ts";
+import { Machines } from "./machines/machines.ts";
+import { NetworkRules } from "./machines/network.ts";
+import { Operations } from "./machines/operations.ts";
+import { Queue } from "./machines/queue.ts";
+import { Records } from "./machines/records.ts";
+import { Screens } from "./machines/screens.ts";
+import { Tests } from "./machines/tests.ts";
+import { Artifacts } from "./results/artifacts.ts";
 import { Settings } from "./settings/settings.ts";
 import { Users } from "./users/users.ts";
 
@@ -35,8 +46,24 @@ export interface Services {
   gate: Gate;
   hosts: HostRegistry;
   streams: HostStreams;
+  systems: Systems;
+  rules: NetworkRules;
+  records: Records;
+  machines: Machines;
+  queue: Queue;
+  tests: Tests;
+  artifacts: Artifacts;
+  operations: Operations;
+  screens: Screens;
+  hostFiles: HostFiles;
+  uploads: Uploads;
   /** Of the built in host. */
   hostToken: string;
+  /**
+   * Lets go of the hosts. Machines and what runs on them go on, and the next
+   * start picks them up.
+   */
+  leaveHosts(): void;
   close(): void;
 }
 
@@ -65,8 +92,10 @@ export function createServices(config: Config): Services {
   const sessions = new Sessions(db, settings, lookAgain);
   const keys = new ApiKeys(db, lookAgain);
   const links = new OneTimeLinks(db, settings);
+  const hosts = new HostRegistry(db, events);
   const gate = new MainGate({
     hostToken,
+    hosts,
     proxies,
     settings,
     users,
@@ -82,6 +111,37 @@ export function createServices(config: Config): Services {
   clean();
   const cleaning = setInterval(clean, CLEAN_MS).unref();
 
+  const streams = new HostStreams();
+  const systems = new Systems(hosts, events);
+  const rules = new NetworkRules(settings);
+  const records = new Records({ db, events, hosts, users });
+  const machines = new Machines({ records, hosts, settings, rules });
+  const queue = new Queue({ records, machines, hosts, settings });
+  const tests = new Tests({
+    records,
+    machines,
+    queue,
+    systems,
+    settings,
+    events,
+  });
+  const artifacts = new Artifacts({
+    dir: dirs.results,
+    records,
+    hosts,
+    streams,
+    events,
+  });
+  const operations = new Operations({
+    records,
+    machines,
+    hosts,
+    events,
+    artifacts,
+  });
+  const screens = new Screens({ records, machines, streams });
+  const uploads = new Uploads(dirs.uploads);
+
   return {
     config,
     dirs,
@@ -96,11 +156,31 @@ export function createServices(config: Config): Services {
     links,
     desk: new SignInDesk({ db, users, sessions, links, audit }),
     gate,
-    hosts: new HostRegistry(events),
-    streams: new HostStreams(),
+    hosts,
+    streams,
+    systems,
+    rules,
+    records,
+    machines,
+    queue,
+    tests,
+    artifacts,
+    operations,
+    screens,
+    hostFiles: new HostFiles(),
+    uploads,
     hostToken,
+    leaveHosts() {
+      queue.close();
+      screens.close();
+      operations.close();
+      artifacts.close();
+      hosts.close();
+    },
     close() {
       clearInterval(cleaning);
+      rules.close();
+      uploads.close();
       gate.close();
       close();
     },

@@ -27,7 +27,7 @@ it("serves only routes from the list", async () => {
         )
       : [],
   );
-  expect(served.sort()).toEqual(routes.map(routeKey).sort());
+  expect([...new Set(served)].sort()).toEqual(routes.map(routeKey).sort());
 });
 
 it("does not start with a route that is not in authz.json", () => {

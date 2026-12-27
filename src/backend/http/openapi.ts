@@ -1,16 +1,70 @@
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { ApiError } from "../../types/api.ts";
+import { User } from "../../types/accounts.ts";
+import { ApiError, Host } from "../../types/api.ts";
+import { AuditEntry } from "../../types/audit.ts";
+import { MachineState } from "../../types/machines.ts";
+import { System } from "../../types/systems.ts";
+import {
+  KeptFile,
+  Machine,
+  Operation,
+  SystemOffer,
+  Test,
+  TestSetup,
+  TimelineEntry,
+  Upload,
+} from "../../types/tests.ts";
 import { version } from "../config.ts";
 import { ruleFor, type Rules } from "./authz.ts";
 import type { Route } from "./route.ts";
 
-const schema = (type: z.ZodType, io: "input" | "output") => {
-  const { $schema: _, ...rest } = z.toJSONSchema(type, {
-    io,
-    unrepresentable: "any",
-  });
-  return rest;
-};
+/** Shapes with a name of their own, so they are in the file only once. */
+const names = z.registry<{ id: string }>();
+for (const [id, type] of Object.entries({
+  AuditEntry,
+  Host,
+  KeptFile,
+  Machine,
+  MachineState,
+  Operation,
+  System,
+  SystemOffer,
+  Test,
+  TestSetup,
+  TimelineEntry,
+  Upload,
+  User,
+})) {
+  names.add(type, { id });
+}
+
+type Shape = z.core.JSONSchema.BaseSchema;
+
+/** Collects the shapes with a name while it describes others. */
+function describer() {
+  const schemas: Record<string, Shape> = {};
+  const schema = (type: z.ZodType, io: "input" | "output"): Shape => {
+    // Inside of something even the type itself becomes a reference.
+    const whole = z.toJSONSchema(z.object({ type }), {
+      io,
+      unrepresentable: "any",
+      metadata: names,
+    });
+    const { $defs = {}, properties } = JSON.parse(
+      JSON.stringify(whole).replaceAll('"#/$defs/', '"#/components/schemas/'),
+    ) as { $defs?: Record<string, Shape>; properties: { type: Shape } };
+    for (const [name, { id: _, ...shape }] of Object.entries($defs)) {
+      const known = schemas[name];
+      if (known && !isDeepStrictEqual(known, shape)) {
+        throw new Error(`${name} is not the same everywhere in the API`);
+      }
+      schemas[name] = shape;
+    }
+    return properties.type;
+  };
+  return { schema, schemas };
+}
 
 const access = {
   public: "Anyone can call this.",
@@ -22,7 +76,7 @@ const access = {
 
 function parameters(type: z.ZodObject | undefined, place: "path" | "query") {
   if (!type) return [];
-  const { properties = {}, required = [] } = schema(type, "input");
+  const { properties = {}, required = [] } = describer().schema(type, "input");
   return Object.entries(properties).map(([name, value]) => ({
     name,
     in: place,
@@ -42,6 +96,7 @@ function operationId({ method, path }: Route) {
 
 /** Makes the OpenAPI description of these routes. */
 export function describeApi(routes: Route[], rules: Rules) {
+  const { schema, schemas } = describer();
   const paths: Record<string, Record<string, unknown>> = {};
   for (const route of routes) {
     const rule = ruleFor(rules, route);
@@ -80,6 +135,14 @@ export function describeApi(routes: Route[], rules: Rules) {
           },
         },
       }),
+      ...(route.rawBody && {
+        requestBody: {
+          required: true,
+          content: {
+            [route.rawBody]: { schema: { type: "string", format: "binary" } },
+          },
+        },
+      }),
       responses: {
         [content ? "200" : "204"]: {
           description: content ? "It worked" : "It worked, there is no content",
@@ -100,6 +163,7 @@ export function describeApi(routes: Route[], rules: Rules) {
     },
     paths,
     components: {
+      schemas,
       securitySchemes: {
         token: {
           type: "http",

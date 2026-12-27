@@ -5,6 +5,14 @@ import { Count, ErrorBody, Id, Time } from "./common.ts";
 import { hostEvents, serverMethods } from "./host-protocol.ts";
 import { Settings } from "./settings.ts";
 import { System } from "./systems.ts";
+import {
+  KeptFile,
+  Machine,
+  OperationNews,
+  SystemOffer,
+  Test,
+  TimelineEntry,
+} from "./tests.ts";
 
 /** Every answer that is not a 2xx looks like this. */
 export const ApiError = z.object({ error: ErrorBody });
@@ -38,6 +46,10 @@ export const Host = z.object({
   state: z.enum(["never_connected", "connected", "lost"]),
   /** Since when it is in this state. */
   since: Time.nullable(),
+  /** False when it takes no new machines. */
+  enabled: z.boolean(),
+  /** The most machines it runs at once. Null means as many as fit. */
+  maxMachines: z.int().nullable(),
   protocol: Count.nullable(),
   facts: HostFacts.nullable(),
   health: hostEvents["host.health"].nullable(),
@@ -45,9 +57,36 @@ export const Host = z.object({
 });
 export type Host = z.infer<typeof Host>;
 
-/** Everything GET /api/v1/events can send, by event name. */
+export const HostChange = z.strictObject({
+  name: z.string().trim().min(1).max(100).optional(),
+  enabled: z.boolean().optional(),
+  maxMachines: z.int().min(1).max(1000).nullable().optional(),
+});
+export type HostChange = z.infer<typeof HostChange>;
+
+/**
+ * Everything GET /api/v1/events can send, by event name. What belongs to a test
+ * only goes to people who may see the test.
+ */
 export const serverEvents = {
+  /** For admins. */
   "host.changed": Host,
+  /** For admins. */
+  "host.removed": z.object({ id: Id }),
+  "system.changed": SystemOffer,
+  /** No host has it any more. */
+  "system.removed": z.object({ id: SystemOffer.shape.id }),
+  /** The test itself. Its machines come with machine.changed. */
+  "test.changed": Test.omit({ machines: true }),
+  /** Also when somebody may not see it any more. */
+  "test.deleted": z.object({ id: Id }),
+  "machine.changed": Machine,
+  /** At most 4 a second for a machine. */
+  "machine.progress": Machine.pick({ id: true, test: true, progress: true }),
+  "operation.changed": OperationNews,
+  "timeline.changed": TimelineEntry,
+  /** A machine left a file behind and it is on the server now. */
+  "artifact.added": KeptFile,
   /** For admins and the person themselves. */
   "user.changed": User,
   /** For admins. */

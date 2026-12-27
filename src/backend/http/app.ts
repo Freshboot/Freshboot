@@ -10,7 +10,7 @@ import type { Gate } from "../auth/gate.ts";
 import { assertAccess, ruleFor, type Rules } from "./authz.ts";
 import { Problem } from "./errors.ts";
 import { securityHeaders } from "./headers.ts";
-import { looseLimit, strictLimit } from "./limits.ts";
+import { heavyLimit, looseLimit, strictLimit } from "./limits.ts";
 import type { Route } from "./route.ts";
 
 interface AppParts {
@@ -92,9 +92,11 @@ export function createApp({ routes, rules, gate, ui }: AppParts): Express {
     next();
   });
   app.use(express.json({ limit: "1mb" }));
+  const heavy = heavyLimit(gate);
   for (const route of routes) {
     const method = route.method.toLowerCase() as Lowercase<Route["method"]>;
-    app[method](route.path, handler(route, rules, gate));
+    const before = route.heavy ? [heavy] : [];
+    app[method](route.path, ...before, handler(route, rules, gate));
   }
   app.use("/api", () => {
     throw new Problem("not_found", "There is no such route");

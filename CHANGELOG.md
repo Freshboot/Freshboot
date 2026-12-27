@@ -19,3 +19,11 @@
 - API keys with a role, an end date and allowed addresses
 - Audit log of every change, which shows when somebody tampered with it
 - API with an OpenAPI description at `/api/v1/openapi.json`
+- Tests: open several systems at once, add more later, run the same again. A test stays with a timeline after its machines are closed
+- Machines wait in line when there is no room and show their place and the reason
+- Machines keep running when the server restarts
+- Install files, open apps, run commands, type, click, copy files and take screenshots through the API
+- Several people can watch one machine, one of them is in control and others can take over
+- Limits for machines per person and in total, how long they run and when unused ones close
+- Private tests that only their owner and admins see
+- More than one host, each can be turned off or removed

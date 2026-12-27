@@ -23,6 +23,8 @@ export const FrameType = {
   setSize: 0x12,
   // From every viewer.
   viewer: 0x20,
+  /** For the server, a host never gets it. */
+  wantControl: 0x21,
 } as const;
 
 /** Largest message a viewer may send, in bytes. */
@@ -59,6 +61,8 @@ export const ScreenControl = z.discriminatedUnion("type", [
     control: z.boolean(),
     /** Who is in control, when it is someone else. */
     by: z.string().max(200).optional(),
+    /** This viewer may take control. */
+    mayControl: z.boolean().optional(),
   }),
   z.object({ type: z.literal("pong"), id: Count }),
   /** The last message of a stream that ends on purpose. */
@@ -306,7 +310,9 @@ export type ViewerFrame =
   | { type: "release" }
   | { type: "setClipboard"; text: string }
   | { type: "setSize"; width: number; height: number; scalePercent: number }
-  | { type: "viewer"; control: ViewerControl };
+  | { type: "viewer"; control: ViewerControl }
+  /** Takes control, also from somebody else, or gives it back. */
+  | { type: "wantControl"; take: boolean };
 
 const touchPhases: TouchPhase[] = ["down", "move", "up", "cancel"];
 const deviceButtons: DeviceButton[] = [
@@ -383,6 +389,8 @@ export function writeFrame(frame: ViewerFrame): Uint8Array<ArrayBuffer> {
         [FrameType.viewer],
         encodeText(JSON.stringify(frame.control)),
       );
+    case "wantControl":
+      return Uint8Array.of(FrameType.wantControl, Number(frame.take));
   }
 }
 

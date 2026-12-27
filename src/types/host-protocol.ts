@@ -20,7 +20,7 @@ const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 const Seconds = z.int().min(1).max(31_536_000);
 
 /** A name of one file, not a path. */
-const FileName = z
+export const FileName = z
   .string()
   .min(1)
   .max(255)

@@ -20,7 +20,7 @@ it("helps somebody who can't sign in, while the server runs", async () => {
   expect(
     (await ask("POST /auth/reset", { body: { token, password } })).status,
   ).toBe(204);
-  expect((await ask("GET /hosts", { headers })).status).toBe(401);
+  expect((await ask("GET /systems", { headers })).status).toBe(401);
   expect(
     services.audit.list({ limit: 1, action: "account.reset_link_created" })
       .items[0],

@@ -1,0 +1,204 @@
+import { z } from "zod";
+import { PageQuery, pageOf } from "../../../types/api.ts";
+import { Id } from "../../../types/common.ts";
+import {
+  KeptFile,
+  Machine,
+  NewTest,
+  Test,
+  TestChange,
+  TestSystem,
+  TimelineEntry,
+} from "../../../types/tests.ts";
+import { userOf } from "../../auth/caller.ts";
+import { defineRoute, type Route } from "../../http/route.ts";
+import type { Services } from "../../services.ts";
+import type { TestRow } from "../tables.ts";
+
+const params = z.object({ id: Id });
+const tag = "Tests";
+
+const target = ({ id, name }: Pick<TestRow, "id" | "name">) => ({
+  type: "test",
+  id,
+  name,
+});
+
+export function testRoutes(services: Services): Route[] {
+  const { artifacts, audit, records, tests } = services;
+  const systemsOf = ({ setup }: Test) => ({
+    systems: setup.systems.map(({ system }) => system),
+  });
+  return [
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/tests",
+      tag,
+      summary: "Tests you may see, the newest first",
+      query: PageQuery.extend({
+        /** The id of a person, or "me". */
+        owner: Id.optional(),
+        /** Only tests that still have open machines. */
+        open: z.stringbool().optional(),
+      }),
+      response: pageOf(Test),
+      handle: ({ caller, query }) => tests.list(userOf(caller), query),
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/tests",
+      tag,
+      summary: "Opens machines as a new test",
+      description:
+        "It answers at once. Machines without room wait in a queue, and the test shows what became of each.",
+      body: NewTest,
+      response: Test,
+      heavy: true,
+      handle: ({ body, caller, client }) => {
+        const test = tests.create(body, userOf(caller));
+        audit.write(
+          { caller, client },
+          {
+            action: "test.created",
+            target: target(test),
+            details: systemsOf(test),
+          },
+        );
+        return test;
+      },
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/tests/:id",
+      tag,
+      summary: "One test with its machines",
+      params,
+      response: Test,
+      handle: ({ params, caller }) =>
+        tests.view(tests.get(params.id, caller, "see")),
+    }),
+    defineRoute({
+      method: "PATCH",
+      path: "/api/v1/tests/:id",
+      tag,
+      summary: "Renames a test or makes it private",
+      params,
+      body: TestChange,
+      response: Test,
+      handle: ({ params, body, caller, client }) => {
+        const test = tests.change(tests.get(params.id, caller, "change"), body);
+        audit.write(
+          { caller, client },
+          { action: "test.changed", target: target(test), details: body },
+        );
+        return tests.view(test);
+      },
+    }),
+    defineRoute({
+      method: "DELETE",
+      path: "/api/v1/tests/:id",
+      tag,
+      summary: "Closes the machines of a test and deletes its results",
+      params,
+      handle: ({ params, caller, client }) => {
+        const test = tests.get(params.id, caller, "change");
+        tests.remove(test, userOf(caller).id);
+        artifacts.removeOf(test.id);
+        audit.write(
+          { caller, client },
+          { action: "test.deleted", target: target(test) },
+        );
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/tests/:id/machines",
+      tag,
+      summary: "Opens one more machine in a test that still runs",
+      params,
+      body: TestSystem,
+      response: Machine,
+      heavy: true,
+      handle: ({ params, body, caller, client }) => {
+        const test = tests.get(params.id, caller, "change");
+        const machine = tests.addMachine(test, body);
+        audit.write(
+          { caller, client },
+          {
+            action: "machine.opened",
+            target: {
+              type: "machine",
+              id: machine.id,
+              name: machine.system.name,
+            },
+            details: { test: test.name },
+          },
+        );
+        return records.view(machine);
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/tests/:id/run-again",
+      tag,
+      summary: "Opens the same machines again as a new test of yours",
+      params,
+      response: Test,
+      heavy: true,
+      handle: ({ params, caller, client }) => {
+        const test = tests.runAgain(
+          tests.get(params.id, caller, "see"),
+          userOf(caller),
+        );
+        audit.write(
+          { caller, client },
+          {
+            action: "test.created",
+            target: target(test),
+            details: systemsOf(test),
+          },
+        );
+        return test;
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/tests/:id/close",
+      tag,
+      summary: "Closes every machine of a test, the results stay",
+      params,
+      response: Test,
+      handle: ({ params, caller, client }) => {
+        const test = tests.get(params.id, caller, "change");
+        tests.close(test, userOf(caller).id);
+        audit.write(
+          { caller, client },
+          { action: "test.closed", target: target(test) },
+        );
+        return tests.view(test);
+      },
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/tests/:id/timeline",
+      tag,
+      summary: "What happened to every machine of a test, oldest first",
+      params,
+      query: PageQuery,
+      response: pageOf(TimelineEntry),
+      handle: ({ params, query, caller }) =>
+        records.timeline(tests.get(params.id, caller, "see").id, query),
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/tests/:id/artifacts",
+      tag,
+      summary: "Screenshots, recordings and logs of a test, oldest first",
+      params,
+      response: z.object({ items: z.array(KeptFile) }),
+      handle: ({ params, caller }) => ({
+        items: artifacts.ofTest(tests.get(params.id, caller, "see").id),
+      }),
+    }),
+  ];
+}

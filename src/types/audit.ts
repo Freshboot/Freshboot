@@ -17,6 +17,20 @@ export const auditActions = [
   "key.created",
   "key.deleted",
   "settings.changed",
+  "host.changed",
+  "host.removed",
+  "system.build_started",
+  "system.build_cancelled",
+  "system.deleted",
+  "test.created",
+  "test.changed",
+  "test.closed",
+  "test.deleted",
+  "machine.opened",
+  "machine.wiped",
+  "machine.closed",
+  "machine.extended",
+  "machine.network_changed",
 ] as const;
 export const AuditAction = z.enum(auditActions);
 export type AuditAction = z.infer<typeof AuditAction>;

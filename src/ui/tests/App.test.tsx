@@ -8,6 +8,8 @@ const host: Host = {
   id: "builtin",
   name: "This server",
   state: "never_connected",
+  enabled: true,
+  maxMachines: null,
   since: null,
   protocol: null,
   facts: null,

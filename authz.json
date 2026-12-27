@@ -113,10 +113,149 @@
       "note": "Each event says who may get it."
     },
     "GET /api/v1/hosts": {
-      "access": "viewer"
+      "access": "admin"
     },
     "GET /api/v1/hosts/:id": {
+      "access": "admin"
+    },
+    "PATCH /api/v1/hosts/:id": {
+      "access": "admin"
+    },
+    "DELETE /api/v1/hosts/:id": {
+      "access": "admin"
+    },
+    "GET /api/v1/systems": {
       "access": "viewer"
+    },
+    "GET /api/v1/systems/:id": {
+      "access": "viewer"
+    },
+    "POST /api/v1/hosts/:id/systems/:system/build": {
+      "access": "admin"
+    },
+    "POST /api/v1/hosts/:id/systems/:system/cancel": {
+      "access": "admin"
+    },
+    "DELETE /api/v1/hosts/:id/systems/:system": {
+      "access": "admin"
+    },
+    "GET /api/v1/tests": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
+    "POST /api/v1/tests": {
+      "access": "member"
+    },
+    "GET /api/v1/tests/:id": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
+    "PATCH /api/v1/tests/:id": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "DELETE /api/v1/tests/:id": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/tests/:id/machines": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/tests/:id/run-again": {
+      "access": "member",
+      "note": "Your own or public tests."
+    },
+    "POST /api/v1/tests/:id/close": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "GET /api/v1/tests/:id/timeline": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
+    "GET /api/v1/tests/:id/artifacts": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
+    "GET /api/v1/artifacts/:id": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
+    "GET /api/v1/machines/:id": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
+    "POST /api/v1/machines/:id/wipe": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/close": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/extend": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "PUT /api/v1/machines/:id/network": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/install": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/launch": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/command": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/files": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "GET /api/v1/machines/:id/files": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "GET /api/v1/machines/:id/files/content": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/screenshot": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/logs": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/input": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "GET /api/v1/machines/:id/clipboard": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "PUT /api/v1/machines/:id/clipboard": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "GET /api/v1/operations/:id": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
+    "POST /api/v1/uploads": {
+      "access": "member"
+    },
+    "GET /host/v1/files/:token": {
+      "access": "host",
+      "note": "The token only works for one file and one host."
     },
     "WS /host/v1/control": {
       "access": "host"
@@ -124,6 +263,10 @@
     "WS /host/v1/stream/:token": {
       "access": "host",
       "note": "The token works once and only for the host it was made for."
+    },
+    "WS /ws/v1/machines/:id/screen": {
+      "access": "viewer",
+      "note": "Your own or public tests. Input only passes from the owner or an admin, one at a time."
     }
   }
 }

@@ -14,6 +14,8 @@ export interface SocketRoute {
   path: string;
   /** Largest message a caller may send, in bytes. */
   maxMessage: number;
+  /** Throws a Problem before the socket opens, for what depends on the thing. */
+  check?(context: { params: Record<string, string>; caller: Caller }): void;
   handle(context: {
     socket: WebSocket;
     params: Record<string, string>;
@@ -38,10 +40,25 @@ function refuse(socket: Duplex, problem: Problem) {
   );
 }
 
+const PING_MS = 15_000;
+
+/** Pings a socket and drops it when no answer comes. */
+export function keepAlive(socket: WebSocket): void {
+  let alive = true;
+  socket.on("pong", () => (alive = true));
+  const ping = setInterval(() => {
+    if (!alive) return socket.terminate();
+    alive = false;
+    socket.ping();
+  }, PING_MS);
+  socket.on("close", () => clearInterval(ping));
+}
+
 /** How long the other side has to say goodbye. */
 const GOODBYE_MS = 1000;
 
-function end(socket: WebSocket, code: number, reason: string) {
+/** Closes a socket, also when the other side does not answer. */
+export function end(socket: WebSocket, code: number, reason: string) {
   socket.close(code, reason);
   setTimeout(() => socket.terminate(), GOODBYE_MS).unref();
 }
@@ -75,6 +92,8 @@ export function serveSockets(
         gate.assertOwnPage(req);
         const caller = gate.identify(req);
         assertAccess(rule, caller);
+        const params = { ...found.groups };
+        route.check?.({ params, caller });
         socket.off("error", drop);
         wss.handleUpgrade(req, socket, head, (ws) => {
           ws.on("error", (error) =>
@@ -86,7 +105,7 @@ export function serveSockets(
           ws.on("close", stop);
           route.handle({
             socket: ws,
-            params: { ...found.groups },
+            params,
             caller,
             req,
           });

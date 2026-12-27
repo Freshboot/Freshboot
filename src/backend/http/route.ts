@@ -30,6 +30,10 @@ interface RouteDescription {
   description?: string;
   /** The content type when the handler writes the answer itself. */
   raw?: string;
+  /** The content type when the handler reads the body itself. */
+  rawBody?: string;
+  /** Each call costs a lot, so there is a lower limit on them. */
+  heavy?: boolean;
 }
 
 /**

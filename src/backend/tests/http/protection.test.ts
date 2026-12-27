@@ -90,7 +90,7 @@ it("believes only a trusted proxy", async () => {
   expect(cookie).toMatch(/^__Host-freshboot_session=/);
   expect(headers.get("set-cookie")).toContain("Secure");
   const ask = async (more: Record<string, string>) =>
-    (await server.ask("GET /hosts", { headers: { ...more, Cookie: cookie } }))
+    (await server.ask("GET /systems", { headers: { ...more, Cookie: cookie } }))
       .status;
   expect(await ask(forwarded)).toBe(200);
   expect(await ask({})).toBe(401);

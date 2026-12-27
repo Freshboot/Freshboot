@@ -26,7 +26,7 @@ it("adds, changes and deletes accounts", async () => {
 
   const signIn = await ask("POST /auth/sign-in", { body: ada });
   const Cookie = signIn.cookie;
-  expect((await ask("GET /hosts", { headers: { Cookie } })).status).toBe(200);
+  expect((await ask("GET /systems", { headers: { Cookie } })).status).toBe(200);
   const sessions = await ask(`GET /users/${id}/sessions`, { headers });
   expect(sessions.body.items).toHaveLength(1);
   const disabled = await ask(`PATCH /users/${id}`, {
@@ -34,7 +34,7 @@ it("adds, changes and deletes accounts", async () => {
     body: { disabled: true },
   });
   expect(disabled.body).toMatchObject({ disabled: true, username: "ada" });
-  expect((await ask("GET /hosts", { headers: { Cookie } })).status).toBe(401);
+  expect((await ask("GET /systems", { headers: { Cookie } })).status).toBe(401);
 
   expect((await ask(`DELETE /users/${id}`, { headers })).status).toBe(204);
   expect((await ask(`GET /users/${id}`, { headers })).status).toBe(404);

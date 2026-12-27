@@ -4,8 +4,15 @@ import { authRoutes } from "../auth/routes/auth.ts";
 import { keyRoutes } from "../auth/routes/keys.ts";
 import { myRoutes } from "../auth/routes/me.ts";
 import { eventRoutes } from "../events/routes/events.ts";
+import { fileRoutes } from "../files/routes/files.ts";
 import { hostRoutes } from "../hosts/routes/hosts.ts";
+import { systemRoutes } from "../hosts/routes/systems.ts";
 import { hostSockets } from "../hosts/sockets.ts";
+import { actionRoutes } from "../machines/routes/actions.ts";
+import { machineRoutes } from "../machines/routes/machines.ts";
+import { testRoutes } from "../machines/routes/tests.ts";
+import { screenSockets } from "../machines/sockets.ts";
+import { artifactRoutes } from "../results/routes/artifacts.ts";
 import type { Services } from "../services.ts";
 import { settingsRoutes } from "../settings/routes/settings.ts";
 import { inviteRoutes } from "../users/routes/invites.ts";
@@ -29,6 +36,12 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
     ...auditRoutes(services),
     ...eventRoutes(services),
     ...hostRoutes(services),
+    ...systemRoutes(services),
+    ...testRoutes(services),
+    ...machineRoutes(services),
+    ...actionRoutes(services),
+    ...fileRoutes(services),
+    ...artifactRoutes(services),
   ];
   let description: ReturnType<typeof describeApi> | undefined;
   routes.push(
@@ -46,5 +59,5 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
 
 /** Every WebSocket. */
 export function allSockets(services: Services): SocketRoute[] {
-  return [...hostSockets(services)];
+  return [...hostSockets(services), ...screenSockets(services)];
 }

@@ -47,7 +47,7 @@ it("works on routes and sockets until it is deleted", async () => {
   });
   expect(body.secret).toMatch(/^fbk_[\w-]{43}$/);
   const key = { Authorization: `Bearer ${body.secret}` };
-  expect((await ask("GET /hosts", { headers: key })).status).toBe(200);
+  expect((await ask("GET /systems", { headers: key })).status).toBe(200);
   // The role of the key counts, not the one of its owner.
   expect((await ask("GET /users", { headers: key })).status).toBe(403);
   expect((await ask("GET /auth", { headers: key })).body.me).toMatchObject({
@@ -72,7 +72,7 @@ it("works on routes and sockets until it is deleted", async () => {
     204,
   );
   expect((await closed)[0]).toBe(1008);
-  expect((await ask("GET /hosts", { headers: key })).status).toBe(401);
+  expect((await ask("GET /systems", { headers: key })).status).toBe(401);
   expect(await refusal(socketUrl, key)).toBe(401);
   done();
 });
@@ -127,7 +127,7 @@ it("can expire and be bound to addresses", async () => {
     });
   const use = async (secret: string) =>
     (
-      await ask("GET /hosts", {
+      await ask("GET /systems", {
         headers: { Authorization: `Bearer ${secret}` },
       })
     ).status;
@@ -165,7 +165,7 @@ it("belongs to one person", async () => {
 it("does not fall back to the cookie with a wrong key", async () => {
   const { ask, account } = await testServer({ dev: false });
   const { headers } = await account("admin");
-  const answer = await ask("GET /hosts", {
+  const answer = await ask("GET /systems", {
     headers: { ...headers, Authorization: "Bearer fbk_wrong" },
   });
   expect(answer.status).toBe(401);

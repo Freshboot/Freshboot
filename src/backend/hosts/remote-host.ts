@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { WebSocket } from "ws";
 import type { z } from "zod";
 import { HostFacts, type Host } from "../../types/api.ts";
@@ -13,13 +12,17 @@ import {
   type HostParams,
   type HostResult,
 } from "../../types/host-protocol.ts";
+import { newId } from "../crypto/tokens.ts";
 import { Problem } from "../http/errors.ts";
+import { keepAlive } from "../http/sockets.ts";
 import { log } from "../log.ts";
+import type { HostRow } from "./tables.ts";
 
-const PING_MS = 15_000;
 const REQUEST_MS = 30_000;
 /** How long requests wait for a lost host to come back with the answer. */
 const LOST_MS = 5 * 60_000;
+/** Clocks that differ less than this count as equal. */
+const CLOCK_MS = 2000;
 
 interface Waiting {
   method: HostMethod;
@@ -29,6 +32,7 @@ interface Waiting {
 
 interface Hooks {
   changed(host: RemoteHost): void;
+  lost(host: RemoteHost): void;
   event<E extends HostEvent>(
     host: RemoteHost,
     event: E,
@@ -36,28 +40,48 @@ interface Hooks {
   ): void;
 }
 
+/** What an admin decides about a host. */
+type Choices = Pick<Host, "name" | "enabled" | "maxMachines">;
+
 /** One host as the server sees it. It outlives single connections. */
 export class RemoteHost {
   readonly id: string;
-  readonly name: string;
+  /**
+   * The server has compared what it knows with this host since it connected.
+   * Before that nobody can say what runs there.
+   */
+  settled = false;
+  /** Goes up with every connection, to tell news of an old one apart. */
+  connection = 0;
+  private choices: Choices;
   private readonly hooks: Hooks;
   private readonly waiting = new Map<string, Waiting>();
   private socket: WebSocket | null = null;
   private givingUp: NodeJS.Timeout | undefined;
-  private view: Omit<Host, "id" | "name">;
+  private view: Omit<Host, "id" | keyof Choices>;
+  /** How far the clock of the host is behind ours. */
+  private behindMs = 0;
 
-  constructor(id: string, name: string, hooks: Hooks) {
-    this.id = id;
-    this.name = name;
+  constructor(row: HostRow, hooks: Hooks) {
+    this.id = row.id;
+    this.choices = {
+      name: row.name,
+      enabled: row.enabled,
+      maxMachines: row.maxMachines,
+    };
     this.hooks = hooks;
     this.view = {
-      state: "never_connected",
-      since: null,
+      state: row.lastSeenAt ? "lost" : "never_connected",
+      since: row.lastSeenAt,
       protocol: null,
-      facts: null,
-      health: null,
-      systems: [],
+      facts: row.facts,
+      health: row.health,
+      systems: row.systems,
     };
+  }
+
+  get name(): string {
+    return this.choices.name;
   }
 
   get connected(): boolean {
@@ -66,7 +90,17 @@ export class RemoteHost {
 
   /** What the API says about this host. */
   toJSON(): Host {
-    return { id: this.id, name: this.name, ...this.view };
+    return { id: this.id, ...this.choices, ...this.view };
+  }
+
+  choose(choices: Partial<Choices>): void {
+    this.choices = { ...this.choices, ...choices };
+    this.hooks.changed(this);
+  }
+
+  /** A time the host said, on the clock of the server. */
+  ourTime(time: string): string {
+    return new Date(Date.parse(time) + this.behindMs).toISOString();
   }
 
   private update(change: Partial<typeof this.view>) {
@@ -78,30 +112,28 @@ export class RemoteHost {
   attach(socket: WebSocket, hello: Hello, protocol: number): void {
     const old = this.socket;
     this.socket = socket;
+    this.settled = false;
+    this.connection += 1;
+    const behind = Date.now() - Date.parse(hello.time);
+    this.behindMs = Math.abs(behind) > CLOCK_MS ? behind : 0;
     old?.close(1000, "The host connected again");
     clearTimeout(this.givingUp);
 
     const unfinished = new Set(hello.unfinished);
     this.giveUp((id) => !unfinished.has(id));
 
-    let alive = true;
-    socket.on("pong", () => (alive = true));
-    const ping = setInterval(() => {
-      if (!alive) return socket.terminate();
-      alive = false;
-      socket.ping();
-    }, PING_MS);
+    keepAlive(socket);
     socket.on("message", (data, isBinary) => {
       if (this.socket === socket) this.receive(socket, data, isBinary);
     });
     socket.on("close", () => {
-      clearInterval(ping);
       if (this.socket !== socket) return;
       this.socket = null;
-      this.givingUp = setTimeout(() => this.giveUp(), LOST_MS);
-      this.givingUp.unref();
+      this.settled = false;
+      this.giveUpLater();
       log.warn("a host was lost", { host: this.id });
       this.update({ state: "lost", since: new Date().toISOString() });
+      this.hooks.lost(this);
     });
 
     log.info("a host connected", { host: this.id, version: hello.version });
@@ -127,7 +159,7 @@ export class RemoteHost {
   request<M extends HostMethod>(
     method: M,
     params: HostParams<M>,
-    { timeoutMs = REQUEST_MS } = {},
+    { timeoutMs = REQUEST_MS, id = newId("s") } = {},
   ): Promise<HostResult<M>> {
     const { socket } = this;
     if (!socket) {
@@ -135,7 +167,29 @@ export class RemoteHost {
         new Problem("host_lost", `${this.name} is not connected`),
       );
     }
-    const id = randomBytes(12).toString("base64url");
+    const answer = this.wait(id, method, timeoutMs);
+    socket.send(JSON.stringify({ type: "request", id, method, params }));
+    return answer;
+  }
+
+  /**
+   * Waits for the answer to a request that was sent before the server
+   * restarted. The next hello tells if the host still knows it.
+   */
+  resume<M extends HostMethod>(
+    id: string,
+    method: M,
+    timeoutMs: number,
+  ): Promise<HostResult<M>> {
+    if (!this.connected) this.giveUpLater();
+    return this.wait(id, method, timeoutMs);
+  }
+
+  private wait<M extends HostMethod>(
+    id: string,
+    method: M,
+    timeoutMs: number,
+  ): Promise<HostResult<M>> {
     const { promise, resolve, reject } = Promise.withResolvers<HostResult<M>>();
     const timer = setTimeout(
       () =>
@@ -151,7 +205,6 @@ export class RemoteHost {
       resolve: resolve as (result: unknown) => void,
       reject,
     });
-    socket.send(JSON.stringify({ type: "request", id, method, params }));
     return promise.finally(() => {
       clearTimeout(timer);
       this.waiting.delete(id);
@@ -161,7 +214,14 @@ export class RemoteHost {
   /** Lets nobody wait any longer. The socket is closed by the server. */
   close(): void {
     clearTimeout(this.givingUp);
+    this.socket = null;
+    this.settled = false;
     this.giveUp();
+  }
+
+  private giveUpLater() {
+    clearTimeout(this.givingUp);
+    this.givingUp = setTimeout(() => this.giveUp(), LOST_MS).unref();
   }
 
   private giveUp(which: (id: string) => boolean = () => true) {

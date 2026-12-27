@@ -1,5 +1,6 @@
 /** Settings an admin can change while the server runs. */
 import { z } from "zod";
+import { NetworkAllow } from "./network.ts";
 
 /**
  * Every setting with its type. A new one needs a line here and one in
@@ -16,6 +17,24 @@ export const Settings = z.object({
   "sessions.idleDays": z.int().min(1).max(365),
   /** A session ends after this long in any case. */
   "sessions.maxDays": z.int().min(1).max(365),
+  /** Machines one person can have open. More wait in the queue. */
+  "machines.perPerson": z.int().min(1).max(1000),
+  /** Machines everyone together can have open. */
+  "machines.total": z.int().min(1).max(10_000),
+  /** The longest time a machine stays open without somebody extending it. */
+  "machines.maxMinutes": z.int().min(1).max(43_200),
+  /** A machine nobody uses for this long is closed. */
+  "machines.idleMinutes": z.int().min(1).max(43_200),
+  /** What machines may reach when a test does not say it. */
+  "network.mode": z.enum(["internet", "off"]),
+  /** Private addresses every machine may reach. */
+  "network.allow": z.array(NetworkAllow).max(200),
+  /**
+   * Addresses no machine may reach, on top of private ones and those the
+   * server finds itself. A server under Docker can't see the public address of
+   * its computer, for example.
+   */
+  "network.block": z.array(z.string().max(64)).max(200),
 });
 export type Settings = z.output<typeof Settings>;
 
@@ -23,6 +42,13 @@ export const defaultSettings: Settings = {
   "server.publicUrl": null,
   "sessions.idleDays": 7,
   "sessions.maxDays": 30,
+  "machines.perPerson": 10,
+  "machines.total": 50,
+  "machines.maxMinutes": 120,
+  "machines.idleMinutes": 20,
+  "network.mode": "internet",
+  "network.allow": [],
+  "network.block": [],
 };
 
 export const SettingsChange = z.strictObject(Settings.partial().shape);

@@ -114,7 +114,7 @@ it("signs in and out", async () => {
   expect(flags).toContain("SameSite=Lax");
   expect(flags).not.toContain("Secure");
   const headers = { Cookie: signIn.cookie };
-  expect((await ask("GET /hosts", { headers })).status).toBe(200);
+  expect((await ask("GET /systems", { headers })).status).toBe(200);
 
   // The database has no token somebody could use.
   const { tokenHash } = services.db.$client
@@ -122,11 +122,11 @@ it("signs in and out", async () => {
     .get() as { tokenHash: string };
   expect(signIn.cookie).not.toContain(tokenHash);
   const stolen = { Cookie: `freshboot_session=${tokenHash}` };
-  expect((await ask("GET /hosts", { headers: stolen })).status).toBe(401);
+  expect((await ask("GET /systems", { headers: stolen })).status).toBe(401);
 
   const out = await ask("POST /auth/sign-out", { headers });
   expect(out.cookie).toBe("freshboot_session=");
-  expect((await ask("GET /hosts", { headers })).status).toBe(401);
+  expect((await ask("GET /systems", { headers })).status).toBe(401);
 });
 
 it("answers the same for a wrong password, name and disabled account", async () => {
@@ -254,7 +254,7 @@ it("lists sessions and ends one, only your own", async () => {
   const end = `DELETE /me/sessions/${other.sessionId}`;
   expect((await ask(end, { headers: eve.headers })).status).toBe(404);
   expect((await ask(end, { headers: ada.headers })).status).toBe(204);
-  expect((await ask("GET /hosts", { headers: other.headers })).status).toBe(
+  expect((await ask("GET /systems", { headers: other.headers })).status).toBe(
     401,
   );
 });
@@ -271,8 +271,8 @@ it("changes a password and signs out everywhere else", async () => {
   expect((await change(PASSWORD, "short")).status).toBe(400);
   expect((await change(PASSWORD, "password123")).status).toBe(422);
   expect((await change(PASSWORD, "another good one")).status).toBe(204);
-  expect((await ask("GET /hosts", { headers })).status).toBe(200);
-  expect((await ask("GET /hosts", { headers: other.headers })).status).toBe(
+  expect((await ask("GET /systems", { headers })).status).toBe(200);
+  expect((await ask("GET /systems", { headers: other.headers })).status).toBe(
     401,
   );
   const signInWith = async (password: string) =>
@@ -306,7 +306,9 @@ it("resets a password with a link that works once", async () => {
   expect(wrong.status).toBe(422);
   expect((await reset(token)).status).toBe(204);
   expect((await reset(token)).status).toBe(422);
-  expect((await ask("GET /hosts", { headers: ada.headers })).status).toBe(401);
+  expect((await ask("GET /systems", { headers: ada.headers })).status).toBe(
+    401,
+  );
   const signIn = await ask("POST /auth/sign-in", {
     body: { username: "ada", password: "another good one" },
   });

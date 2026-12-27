@@ -1,6 +1,6 @@
 import type { IncomingMessage } from "node:http";
 import { sameSecret } from "../crypto/tokens.ts";
-import { BUILTIN_HOST } from "../hosts/registry.ts";
+import { BUILTIN_HOST, type HostRegistry } from "../hosts/registry.ts";
 import {
   readClient,
   type AddressList,
@@ -33,6 +33,7 @@ export interface Gate {
 
 interface Parts {
   hostToken: string;
+  hosts: HostRegistry;
   proxies: AddressList;
   settings: Settings;
   users: Users;
@@ -86,7 +87,7 @@ export class MainGate implements Gate {
   }
 
   identify(request: IncomingMessage): Caller {
-    const { hostToken, keys, sessions, users, devUserId } = this.parts;
+    const { hostToken, hosts, keys, sessions, users, devUserId } = this.parts;
     const { authorization } = request.headers;
     // A wrong token never falls back to a cookie.
     if (authorization !== undefined) {
@@ -94,11 +95,14 @@ export class MainGate implements Gate {
       if (sameSecret(token, hostToken)) {
         return { kind: "host", hostId: BUILTIN_HOST };
       }
-      const key =
-        token.startsWith(KEY_PREFIX) && keys.use(token, this.client(request));
-      return key
-        ? asCaller(key.user, { type: "key", id: key.id })
-        : { kind: "nobody" };
+      if (token.startsWith(KEY_PREFIX)) {
+        const key = keys.use(token, this.client(request));
+        return key
+          ? asCaller(key.user, { type: "key", id: key.id })
+          : { kind: "nobody" };
+      }
+      const hostId = hosts.findByToken(token);
+      return hostId ? { kind: "host", hostId } : { kind: "nobody" };
     }
     const client = this.client(request);
     const cookie = readSessionCookie(request, client);
@@ -125,8 +129,9 @@ export class MainGate implements Gate {
   }
 
   private stillCounts(caller: Caller): boolean {
+    const { hosts, sessions, keys } = this.parts;
+    if (caller.kind === "host") return hosts.find(caller.hostId) !== undefined;
     if (caller.kind !== "user") return true;
-    const { sessions, keys } = this.parts;
     const { via } = caller;
     if (via.type === "dev") return true;
     const user = (via.type === "session" ? sessions : keys).userOf(via.id);

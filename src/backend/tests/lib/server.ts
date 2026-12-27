@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -12,6 +13,7 @@ import type { Role } from "../../../types/accounts.ts";
 import { KEY_PREFIX } from "../../auth/keys.ts";
 import type { Gate } from "../../auth/gate.ts";
 import { hashPassword } from "../../auth/passwords.ts";
+import { Problem } from "../../http/errors.ts";
 import { startServer } from "../../server.ts";
 
 /** For tests of the HTTP parts alone. Nobody is signed in. */
@@ -27,12 +29,12 @@ export const openGate: Gate = {
 export const PASSWORD = "correct horse battery";
 let passwordHash: Promise<string> | undefined;
 
-/** A real server on a free port with an empty data folder. */
+/** A real server on a free port, with an empty data folder unless it gets one. */
 export async function testServer({
   dev = true,
   trustProxy = [] as string[],
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-")),
 } = {}) {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-"));
   const server = await startServer({
     port: 0,
     bind: "127.0.0.1",
@@ -42,7 +44,7 @@ export async function testServer({
   });
   onTestFinished(async () => {
     await server.close();
-    fs.rmSync(dataDir, { recursive: true });
+    fs.rmSync(dataDir, { recursive: true, force: true });
   });
   const url = `http://127.0.0.1:${server.port}`;
   const { users, sessions, keys } = server.services;
@@ -123,14 +125,22 @@ export async function testHost(
   server: TestServer,
   options: {
     unfinished?: string[];
+    /** Nothing means no answer, and a Problem is one too. */
     answers?: Record<string, (params: never, id: string) => unknown>;
+    hello?: object;
+    token?: string;
+    /** False when the test wants to see what happens before that. */
+    settle?: boolean;
   } = {},
 ) {
+  const { hosts, hostToken } = server.services;
   const answers: Record<string, (params: never, id: string) => unknown> = {
     "systems.list": () => ({ systems: [] }),
+    "machine.list": () => ({ machines: [] }),
+    "artifact.list": () => ({ artifacts: [] }),
     ...options.answers,
   };
-  const headers = { Authorization: `Bearer ${server.services.hostToken}` };
+  const headers = { Authorization: `Bearer ${options.token ?? hostToken}` };
   const socket = new WebSocket(`${server.ws}/host/v1/control`, { headers });
   const sent: Extract<Envelope, { type: "request" }>[] = [];
   const welcome = Promise.withResolvers<unknown>();
@@ -144,24 +154,37 @@ export async function testHost(
       message.params as never,
       message.id,
     );
-    if (answer) send({ type: "response", id: message.id, result: answer });
+    if (answer instanceof Problem) {
+      send({ type: "response", id: message.id, error: answer.body });
+    } else if (answer) {
+      send({ type: "response", id: message.id, result: answer });
+    }
   });
   await new Promise((resolve, reject) => {
     socket.once("open", resolve);
     socket.once("error", reject);
   });
+  const settled = options.settle === false || once(hosts.news, "settled");
   send({
     type: "request",
     id: "h_1",
     method: "hello",
-    params: { ...helloParams, unfinished: options.unfinished ?? [] },
+    params: {
+      ...helloParams,
+      // An old time would look like a clock that is wrong.
+      time: new Date().toISOString(),
+      ...options.hello,
+      unfinished: options.unfinished ?? [],
+    },
   });
+  const answered = await welcome.promise;
+  await settled;
   return {
     socket,
     headers,
     /** Requests from the server. */
     sent,
-    welcome: await welcome.promise,
+    welcome: answered,
     send,
     event: <E extends HostEvent>(event: E, data: HostEventData<E>) =>
       send({ type: "event", event, data }),

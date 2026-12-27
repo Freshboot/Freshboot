@@ -25,7 +25,7 @@ browser  -- /api/v1, /ws/v1 -->  server  <-- /host/v1 --  freshboot-host  -- ser
 
 ### Server folders
 
-`src/backend/<area>/` holds one topic: `auth`, `users`, `hosts`, `machines`, `tests`, `apps`, `results`, `share`, `settings`, `audit`, `http`, `db` and `events`. A folder appears with its first code.
+`src/backend/<area>/` holds one topic: `auth`, `users`, `hosts`, `machines` (with the tests they belong to), `files`, `apps`, `results`, `share`, `settings`, `audit`, `http`, `db` and `events`. A folder appears with its first code.
 
 - Routes are in `<area>/routes/` and stay thin: read the input, call the area, return the answer.
 - `services.ts` makes one object of each area at the start. Routes get it as an argument. There are no global objects.
@@ -198,7 +198,7 @@ The host opens a WebSocket to `/host/v1/control` with `Authorization: Bearer <ho
 
 1. The host sends the request `hello` with its protocol version, its facts and checks, and the ids of requests it still works on.
 2. The server answers with the version both use, which is the lower one, and the name of the host.
-3. The server asks for `systems.list` and `machine.list` and corrects what it knows. Events only tell what changes after that.
+3. The server asks for `systems.list`, `machine.list` and `artifact.list` and corrects what it knows. Events only tell what changes after that. The host counts as connected once this is done.
 
 Both sides ping every 15 seconds and drop a connection that does not answer. A host dials again after half a second, then slower up to 30 seconds. A second connection of the same host replaces the first.
 
@@ -267,6 +267,41 @@ The honesty rule: a state is said after it was checked, never because it should 
 
 A host that is gone is not a state of a machine. The server shows its machines as lost until the host is back and `machine.list` tells what is still there.
 
+## Tests and machines on the server
+
+`src/backend/machines` and `src/backend/hosts`.
+
+- Only the server changes what is known about a machine, and it does it because of an event of the host. A route asks the host and does not guess the result.
+- `Records` has the rows and what is only known while it runs, like progress and viewers. Each change goes out as an event from there.
+- The state of a test is not saved, it comes from its machines. A test stays after they are gone, with the timeline, the results of what was done and the files.
+- The timeline has every state, wipe, network change and operation with its start and end.
+
+### Which host
+
+`Queue` looks at all waiting machines, oldest first, each time something ends, a host comes back or a limit changes. A host fits when it has the system ready, is turned on, and has room: 90% of its memory is for machines, and an admin can set the most machines. The host with the fewest machines wins. When a machine waits for a host, no younger one gets that host first. A machine that waits has its place and the reason.
+
+The limits are settings: machines for each person and in total, the longest time, and the time without use after which a machine closes. Input and actions count as use, looking does not. The host closes machines by itself when the time is up, so that works without the server too.
+
+### When a connection breaks
+
+The machines of a lost host are shown as lost, with the state that was known last. After each hello the list of the host is the truth:
+
+- A machine it still has gets the states that were missed.
+- A machine it does not have any more is closed, with the failure `missing`.
+- A machine the server does not know, or that should have been closed, is closed on the host.
+
+The same happens after a restart of the server. A host that is turned off keeps its machines but gets no new ones. It can only be removed when it has no open machines or is lost.
+
+### Actions
+
+Slow ones (install, launch, command, file, screenshot, logs) make an operation: `running`, then `done`, `failed`, `timed_out`, `not_supported`, `cancelled` or `unknown`. `unknown` means the host was lost in between. The route answers when it is over, or with 202 after `wait` seconds, and `GET /api/v1/operations/:id` tells the rest. The host answers an operation even when the server restarted meanwhile.
+
+A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fetch a file while an operation for one of its machines needs it.
+
+### Rules for the network
+
+`NetworkRules` makes the policy of each machine from the settings and what was chosen for the test. The list of blocked addresses always has the public address of the server, looked up again every minute, and blocked wins over allowed. A change goes to all open machines at once. What an admin allows is checked when it is saved: only real addresses and ranges, and none that always stay closed, like this computer itself.
+
 ## Streams
 
 Big data does not go over the control socket. The server sends `stream.open` with a random token. The host dials `/host/v1/stream/<token>` with its host token within 15 seconds. The stream token works once and only for that host.
@@ -284,19 +319,20 @@ Binary messages are the data. Text messages are JSON about it.
 
 Only binary messages. The first byte is the type, numbers are big endian, and the rest depends on the type. `src/types/screen-protocol.ts` and `go/internal/protocol/frames.go` read and write it. `protocol/frames.json` has samples of each as hex.
 
-| Type   | From    | Name      | Content                                                                                                                                                           |
-| ------ | ------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `0x01` | machine | tiles     | sequence u32, time u64, flags u8 (1 exact, 2 more to come), count u16, then per tile x, y, width, height u16, format u8 (1 JPEG, 2 PNG, 3 WebP), length u32, data |
-| `0x02` | machine | video     | sequence u32, time u64, flags u8 (1 key frame), x, y, width, height u16, one H.264 picture                                                                        |
-| `0x03` | machine | audio     | time u64, one Opus packet                                                                                                                                         |
-| `0x04` | machine | cursor    | kind u8: 0 hidden, 1 shape (width, height, hot x, hot y u16, PNG), 2 moved (x, y u16)                                                                             |
-| `0x05` | machine | clipboard | text                                                                                                                                                              |
-| `0x06` | machine | size      | width, height, picture width, picture height, scale percent, rotation, all u16                                                                                    |
-| `0x07` | machine | control   | JSON: `mode`, `access`, `pong`, `ended`                                                                                                                           |
-| `0x10` | viewer  | input     | kind u8: 1 key, 2 pointer, 3 wheel, 4 touch, 5 text, 6 button, 7 let go of everything                                                                             |
-| `0x11` | viewer  | clipboard | text                                                                                                                                                              |
-| `0x12` | viewer  | size      | width, height, scale percent, all u16                                                                                                                             |
-| `0x20` | viewer  | viewer    | JSON: `start`, `pause`, `seen`, `key_frame`, `ping`                                                                                                               |
+| Type   | From    | Name         | Content                                                                                                                                                           |
+| ------ | ------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0x01` | machine | tiles        | sequence u32, time u64, flags u8 (1 exact, 2 more to come), count u16, then per tile x, y, width, height u16, format u8 (1 JPEG, 2 PNG, 3 WebP), length u32, data |
+| `0x02` | machine | video        | sequence u32, time u64, flags u8 (1 key frame), x, y, width, height u16, one H.264 picture                                                                        |
+| `0x03` | machine | audio        | time u64, one Opus packet                                                                                                                                         |
+| `0x04` | machine | cursor       | kind u8: 0 hidden, 1 shape (width, height, hot x, hot y u16, PNG), 2 moved (x, y u16)                                                                             |
+| `0x05` | machine | clipboard    | text                                                                                                                                                              |
+| `0x06` | machine | size         | width, height, picture width, picture height, scale percent, rotation, all u16                                                                                    |
+| `0x07` | machine | control      | JSON: `mode`, `access`, `pong`, `ended`                                                                                                                           |
+| `0x10` | viewer  | input        | kind u8: 1 key, 2 pointer, 3 wheel, 4 touch, 5 text, 6 button, 7 let go of everything                                                                             |
+| `0x11` | viewer  | clipboard    | text                                                                                                                                                              |
+| `0x12` | viewer  | size         | width, height, scale percent, all u16                                                                                                                             |
+| `0x20` | viewer  | viewer       | JSON: `start`, `pause`, `seen`, `key_frame`, `ping`                                                                                                               |
+| `0x21` | viewer  | want control | u8: 1 take it, 0 give it back                                                                                                                                     |
 
 - Times are microseconds on one clock for picture and sound.
 - A viewer first sends `start` with the modes it can show, the most pictures a second and, for the wall, a width. It gets the mode, the size and a whole picture.
@@ -306,7 +342,12 @@ Only binary messages. The first byte is the type, numbers are big endian, and th
 - A pointer that moved goes to everyone. Whoever is in control can ignore it and use the pointer of the browser with the last shape. A hidden pointer can also mean that the machine draws its own.
 - The size message has the real size of the machine and the size of the pictures. Pointer positions are always in the size of the machine.
 - Key codes are the Linux evdev codes in `src/types/keys.ts`.
-- `access` is added by the server. It says who is in control.
+- `access` is added by the server. It says if this viewer is in control, who else is, and with `mayControl` if this viewer may take over.
+- `0x21` is for the server and never reaches a host.
+
+The browser connects to `/ws/v1/machines/:id/screen`. The server asks the host for a stream and passes messages both ways without reading them (`src/backend/machines/screens.ts`). When one side is slow, the server stops reading from the other one, so nothing piles up.
+
+One viewer at a time is in control, and nobody is until they ask with `0x21`. Everyone who may change the machine can take over at any time. The host then gets a "let go of everything" on the stream of the one before, so no key stays down. While someone is in control, input over the API is only taken from that person. The socket closes with 1008 when the viewer may not see the machine any more.
 
 The server sits between browser and host and drops every message from a browser that `mayPass` does not allow: `0x20` is for every viewer, `0x10` to `0x12` only for the person in control. Everything else is dropped. A host never has to know who is watching.
 
@@ -470,6 +511,7 @@ Everything is below `/data`, or `FRESHBOOT_DATA`.
 | `/data/db`        | server | The database                                                                                                                           |
 | `/data/apps`      | server | Files of apps                                                                                                                          |
 | `/data/results`   | server | Screenshots, recordings and logs of tests                                                                                              |
+| `/data/uploads`   | server | Files people sent for a machine. Kept for 6 hours, emptied when the server starts                                                      |
 | `/data/keys`      | server | Secrets, only readable by the user of the server. `host-token` is for the host in the same container, `vault-key` opens sealed secrets |
 | `/data/systems`   | host   | Built systems and their saved state                                                                                                    |
 | `/data/machines`  | host   | One folder for each running machine. Emptied when the host starts                                                                      |

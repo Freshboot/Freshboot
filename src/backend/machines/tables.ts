@@ -1,0 +1,76 @@
+import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import type { MachineState } from "../../types/machines.ts";
+import type {
+  Machine,
+  Operation,
+  OperationKind,
+  OperationState,
+  TestSetup,
+  TimelineEntry,
+} from "../../types/tests.ts";
+
+export const tests = sqliteTable("tests", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  ownerId: text("owner_id"),
+  private: integer({ mode: "boolean" }).notNull(),
+  setup: text({ mode: "json" }).$type<TestSetup>().notNull(),
+  createdAt: text("created_at").notNull(),
+  endedAt: text("ended_at"),
+});
+export type TestRow = typeof tests.$inferSelect;
+
+export const machines = sqliteTable("machines", {
+  /** Also the order in the queue. */
+  number: integer().primaryKey(),
+  id: text().notNull(),
+  testId: text("test_id").notNull(),
+  /** Null while it waits for room. */
+  hostId: text("host_id"),
+  systemId: text("system_id").notNull(),
+  system: text({ mode: "json" }).$type<Machine["system"]>().notNull(),
+  cpus: integer().notNull(),
+  memoryMb: integer("memory_mb").notNull(),
+  run: integer().notNull(),
+  state: text({ mode: "json" }).$type<MachineState>().notNull(),
+  failure: text({ mode: "json" }).$type<Machine["failure"]>(),
+  network: text({ mode: "json" }).$type<Machine["network"]>().notNull(),
+  lifetimeSeconds: integer("lifetime_seconds").notNull(),
+  closeAsked: integer("close_asked", { mode: "boolean" }).notNull(),
+  createdAt: text("created_at").notNull(),
+  closesAt: text("closes_at"),
+  endedAt: text("ended_at"),
+});
+export type MachineRow = typeof machines.$inferSelect;
+
+export const operations = sqliteTable("operations", {
+  id: text().primaryKey(),
+  machineId: text("machine_id").notNull(),
+  run: integer().notNull(),
+  kind: text().$type<OperationKind>().notNull(),
+  subject: text().notNull(),
+  state: text().$type<OperationState>().notNull(),
+  byId: text("by_id"),
+  startedAt: text("started_at").notNull(),
+  giveUpAt: text("give_up_at").notNull(),
+  endedAt: text("ended_at"),
+  error: text({ mode: "json" }).$type<Operation["error"]>(),
+  result: text({ mode: "json" }).$type<Operation["result"]>(),
+});
+export type OperationRow = typeof operations.$inferSelect;
+
+export const timeline = sqliteTable("timeline", {
+  id: integer().primaryKey(),
+  machineId: text("machine_id").notNull(),
+  run: integer().notNull(),
+  what: text().$type<TimelineEntry["what"]>().notNull(),
+  at: text().notNull(),
+  endedAt: text("ended_at"),
+  message: text(),
+  byId: text("by_id"),
+  state: text({ mode: "json" }).$type<MachineState>(),
+  /** The time of a state as the host said it, to find out what is missing. */
+  hostAt: text("host_at"),
+  operationId: text("operation_id"),
+});
+export type TimelineRow = typeof timeline.$inferSelect;
