@@ -32,9 +32,10 @@ const (
 	// saved, and settleTime how long it may take after that to get quiet.
 	bootTime   = 10 * time.Minute
 	settleTime = 3 * time.Minute
-	// A system is quiet when it used less than quietShare of one processor for
-	// quietTime.
+	// A system is quiet when it used less than quietShare of one processor and
+	// quietDisk bytes of its disk in each second of quietTime.
 	quietShare = 0.1
+	quietDisk  = 1 << 20
 	quietTime  = 5 * time.Second
 )
 
@@ -226,7 +227,7 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 	if err := rehearse(boot, link); err != nil {
 		return ended(fmt.Errorf("could not set a name: %w", err))
 	}
-	if err := quiet(ctx, v); err != nil {
+	if err := r.quiet(ctx, image, v); err != nil {
 		return ended(err)
 	}
 	if image.Profile == protocol.Linux {
@@ -234,7 +235,7 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 			return ended(fmt.Errorf("could not clear the free memory: %w", err))
 		}
 	}
-	return ended(quiet(ctx, v))
+	return ended(r.quiet(ctx, image, v))
 }
 
 // signedIn waits until somebody is.
@@ -306,22 +307,37 @@ func (r *Runner) update(ctx context.Context, family string, link *helper.Link, f
 	return err
 }
 
-// quiet waits until a system does nothing, or for settleTime.
-func quiet(ctx context.Context, v *vm.VM) error {
-	since, before := time.Now(), time.Duration(-1)
-	for end := since.Add(settleTime); time.Now().Before(end); {
-		used, err := v.CPUTime()
-		if err != nil {
-			return err
-		}
-		if before >= 0 && float64(used-before) < quietShare*float64(time.Since(since)) {
-			return nil
-		}
-		since, before = time.Now(), used
+// quiet waits until a system does nothing. One that never does can be saved
+// too, its copies are only slower.
+func (r *Runner) quiet(ctx context.Context, image vm.Image, v *vm.VM) error {
+	cpu, err := v.CPUTime()
+	if err != nil {
+		return err
+	}
+	disk, err := v.DiskUse(ctx)
+	if err != nil {
+		return err
+	}
+	for end := time.Now().Add(settleTime); time.Now().Before(end); {
+		since := time.Now()
 		if err := pause(ctx, quietTime); err != nil {
 			return err
 		}
+		cpuNow, err := v.CPUTime()
+		if err != nil {
+			return err
+		}
+		diskNow, err := v.DiskUse(ctx)
+		if err != nil {
+			return err
+		}
+		seconds := time.Since(since).Seconds()
+		if (cpuNow-cpu).Seconds() < quietShare*seconds && float64(diskNow-disk) < quietDisk*seconds {
+			return nil
+		}
+		cpu, disk = cpuNow, diskNow
 	}
+	r.config.Log.Warn("the system does not get quiet, it is saved anyway", "system", image.System)
 	return nil
 }
 

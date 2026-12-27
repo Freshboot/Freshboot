@@ -1,0 +1,260 @@
+//go:build linux
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"fmt"
+	"image/png"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/Freshboot/Freshboot/go/internal/protocol"
+	"github.com/Freshboot/Freshboot/go/internal/systems"
+)
+
+// TestSystem tries a system that was built. scripts/test-system.sh runs it.
+//
+//	FRESHBOOT_TEST_SYSTEM    its id, like debian-13
+//	FRESHBOOT_TEST_BUILT     data folder with the system
+//	FRESHBOOT_TEST_PICTURES  folder that gets screenshots
+//	FRESHBOOT_TEST_APP       a .deb with an app that keeps something in the keyring
+func TestSystem(t *testing.T) {
+	id := protocol.SystemID(os.Getenv("FRESHBOOT_TEST_SYSTEM"))
+	if id == "" {
+		t.Skip("needs scripts/test-system.sh")
+	}
+	all := systems.Definitions()
+	at := slices.IndexFunc(all, func(d systems.Definition) bool { return d.ID == id })
+	if at < 0 {
+		t.Fatalf("there is no %s", id)
+	}
+	b := &builtSystem{server: newServer(t), definition: all[at]}
+	b.run(os.Getenv("FRESHBOOT_TEST_BUILT"))
+	t.Run("a new machine", b.with(b.isClean))
+	t.Run("a new size", b.with(b.changesSize))
+	t.Run("sound", b.with(b.hasSound))
+	t.Run("keys", b.with(b.takesKeys))
+	t.Run("apps", b.with(b.opensApps))
+	t.Run("a keyring", b.with(b.hasOpenKeyring))
+	t.Run("fast", b.fast)
+}
+
+type builtSystem struct {
+	*server
+	definition systems.Definition
+	number     int
+}
+
+// with gives each test its own machine.
+func (b *builtSystem) with(test func(protocol.ID)) func(*testing.T) {
+	return func(t *testing.T) {
+		before := b.T
+		b.T = t
+		defer func() { b.T = before }()
+		machine := b.next()
+		b.until(machine, 1, protocol.Ready)
+		defer b.close(machine)
+		test(machine)
+	}
+}
+
+func (b *builtSystem) next() protocol.ID {
+	b.Helper()
+	b.number++
+	machine := protocol.ID(fmt.Sprintf("try-%d", b.number))
+	b.open(machine, func(params *protocol.OpenParams) {
+		params.System, params.Size = b.definition.ID, b.definition.Sizes[0]
+	})
+	return machine
+}
+
+// picture takes a screenshot and keeps it for a person to look at.
+func (b *builtSystem) picture(machine protocol.ID, name string) (width, height int) {
+	b.Helper()
+	shot := must[protocol.ArtifactResult](b.server, "machine.screenshot", protocol.MachineParams{Machine: machine}).Artifact
+	var start int64
+	content := b.fetch(protocol.StreamTarget{Kind: protocol.StreamArtifact, Artifact: shot.ID, Offset: &start})
+	must[protocol.None](b.server, "artifact.delete", protocol.ArtifactParams{Artifact: shot.ID})
+	if folder := os.Getenv("FRESHBOOT_TEST_PICTURES"); folder != "" {
+		if err := os.WriteFile(filepath.Join(folder, string(b.definition.ID)+"-"+name+".png"), content, 0o644); err != nil { //nolint:gosec // For everyone to look at.
+			b.Error(err)
+		}
+	}
+	shown, err := png.DecodeConfig(bytes.NewReader(content))
+	if err != nil {
+		b.Fatal(err)
+	}
+	return shown.Width, shown.Height
+}
+
+// as runs a command that has to work within a minute.
+func (b *builtSystem) as(machine protocol.ID, as, command string) string {
+	b.Helper()
+	result := must[protocol.ExecResult](b.server, "machine.exec", protocol.ExecParams{Machine: machine, Command: command, As: as, TimeoutSeconds: 55})
+	if result.ExitCode != 0 {
+		b.Fatalf("%q ended with %d: %.2000s%.2000s", command, result.ExitCode, result.Stdout, result.Stderr)
+	}
+	return strings.TrimSpace(result.Stdout)
+}
+
+func (b *builtSystem) isClean(machine protocol.ID) {
+	b.picture(machine, "new")
+	for _, check := range b.definition.Checks {
+		b.as(machine, check.As, check.Run)
+	}
+	// What only comes after a while.
+	time.Sleep(40 * time.Second)
+	b.picture(machine, "later")
+	b.Logf("memory: %s", b.as(machine, protocol.AsAdmin, "free -m | sed -n 2,3p"))
+	b.Logf("busy: %s", b.as(machine, protocol.AsAdmin, "top -b -n 2 -d 5 | tail -n +8 | grep -A6 'PID USER' | tail -n 6"))
+}
+
+// watch opens the screen like a browser.
+func (b *builtSystem) watch(machine protocol.ID, audio bool) *websocket.Conn {
+	b.Helper()
+	conn := b.stream(protocol.StreamTarget{Kind: protocol.StreamScreen, Machine: machine})
+	start, _ := protocol.Encode(protocol.ViewerControl{Type: "start", Modes: []string{"tiles"}, Audio: audio})
+	b.write(conn, append([]byte{protocol.FrameViewer}, start...))
+	return conn
+}
+
+func (b *builtSystem) write(conn *websocket.Conn, message []byte) {
+	b.Helper()
+	if err := conn.Write(b.Context(), websocket.MessageBinary, message); err != nil {
+		b.Fatal(err)
+	}
+}
+
+func (b *builtSystem) changesSize(machine protocol.ID) {
+	conn := b.watch(machine, false)
+	size := []byte{protocol.FrameSetSize}
+	for _, n := range []uint16{1600, 900, 100} {
+		size = binary.BigEndian.AppendUint16(size, n)
+	}
+	began := time.Now()
+	b.write(conn, size)
+	for {
+		if width, height := b.picture(machine, "size"); width == 1600 && height == 900 {
+			break
+		}
+		if time.Since(began) > 10*time.Second {
+			b.Fatal("the screen keeps its size")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	b.Logf("the new size took %d ms", time.Since(began).Milliseconds())
+	time.Sleep(3 * time.Second)
+	b.picture(machine, "size")
+}
+
+func (b *builtSystem) hasSound(machine protocol.ID) {
+	conn := b.watch(machine, true)
+	// A noise that no silence looks like.
+	b.as(machine, protocol.AsUser, "head -c 600000 /dev/urandom > /tmp/noise && (pw-play --raw --format s16 --rate 48000 --channels 2 /tmp/noise || pacat --rate 48000 --channels 2 --format s16le /tmp/noise || paplay --raw /tmp/noise)")
+	ctx, cancel := context.WithTimeout(b.Context(), patience)
+	defer cancel()
+	for loud := 0; loud < 10; {
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			b.Fatalf("only %d loud packets came: %v", loud, err)
+		}
+		if data[0] == protocol.FrameAudio && len(data) > 100 {
+			loud++
+		}
+	}
+}
+
+// Apps that a system has, by what they are for.
+var usualApps = map[protocol.SystemID]map[string]string{
+	"debian-13":    {"browser": "firefox-esr", "files": "thunar", "terminal": "xfce4-terminal", "store": "synaptic"},
+	"ubuntu-26.04": {"browser": "firefox_firefox", "files": "org.gnome.Nautilus", "terminal": "org.gnome.Ptyxis", "store": "snap-store_snap-store"},
+}
+
+func (b *builtSystem) launch(machine protocol.ID, app string) {
+	b.Helper()
+	began := time.Now()
+	seen := must[protocol.LaunchResult](b.server, "machine.launch", protocol.LaunchParams{
+		Machine: machine, Target: protocol.LaunchTarget{Kind: protocol.LaunchApp, ID: app}, TimeoutSeconds: 50,
+	})
+	b.Logf("%s is %s after %d ms", app, seen.Outcome, time.Since(began).Milliseconds())
+	if seen.Outcome != protocol.Opened {
+		b.Errorf("%s is %s", app, seen.Outcome)
+	}
+}
+
+func (b *builtSystem) takesKeys(machine protocol.ID) {
+	b.launch(machine, usualApps[b.definition.ID]["terminal"])
+	time.Sleep(2 * time.Second)
+	must[protocol.None](b.server, "machine.input", protocol.InputParams{Machine: machine, Events: []protocol.InputEvent{
+		{Type: "text", Text: "echo Hello > /tmp/typed"}, {Type: "key", Key: "Enter", Action: "press"},
+	}})
+	b.eventually(machine, protocol.AsUser, "cat /tmp/typed 2>/dev/null || true", "Hello")
+	b.picture(machine, "terminal")
+}
+
+func (b *builtSystem) opensApps(machine protocol.ID) {
+	for _, name := range []string{"files", "browser", "store"} {
+		b.launch(machine, usualApps[b.definition.ID][name])
+		time.Sleep(10 * time.Second)
+		b.picture(machine, name)
+	}
+}
+
+// hasOpenKeyring installs an app that keeps a secret and looks for the window
+// that asks for a password.
+func (b *builtSystem) hasOpenKeyring(machine protocol.ID) {
+	content, err := os.ReadFile(os.Getenv("FRESHBOOT_TEST_APP"))
+	if err != nil {
+		b.Skip("needs FRESHBOOT_TEST_APP")
+	}
+	hash := sha256.Sum256(content)
+	b.mu.Lock()
+	b.files["app"] = content
+	b.mu.Unlock()
+	put := must[protocol.PutFileResult](b.server, "machine.put_file", protocol.PutFileParams{
+		Machine: machine, Folder: protocol.FolderDesktop,
+		File: protocol.FileRef{Name: "app.deb", Size: int64(len(content)), SHA256: hex.EncodeToString(hash[:]), Path: protocol.FilesPath + "app"},
+	})
+	b.as(machine, protocol.AsAdmin, "apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y '"+put.Path+"'")
+	const secrets = "busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/collection/login org.freedesktop.Secret.Collection Items"
+	if before := b.as(machine, protocol.AsUser, secrets); before != "ao 0" {
+		b.Errorf("a new keyring has %s", before)
+	}
+	app := b.as(machine, protocol.AsAdmin, "basename $(dpkg -L $(dpkg-deb -f '"+put.Path+"' Package) | grep '/applications/.*desktop$') .desktop")
+	b.launch(machine, app)
+	time.Sleep(15 * time.Second)
+	b.picture(machine, "keyring")
+	b.as(machine, protocol.AsUser, "! pgrep -f gcr-prompter")
+	if after := b.as(machine, protocol.AsUser, secrets); after == "ao 0" {
+		b.Error("the app kept nothing in the keyring")
+	}
+}
+
+// fast opens many in a row, like the test of the same name with the small system.
+func (b *builtSystem) fast(t *testing.T) {
+	b.T = t
+	var all []int64
+	for range setting("OPENS", 20) {
+		machine := b.next()
+		all = append(all, b.until(machine, 1, protocol.Ready).Timing.TotalMs)
+		b.close(machine)
+		b.until(machine, 1, protocol.Closed)
+	}
+	slices.Sort(all)
+	p95 := all[len(all)*95/100]
+	t.Logf("half %d ms | p95 %d ms | slowest %d ms", all[len(all)/2], p95, all[len(all)-1])
+	if most := int64(setting("P95", 1000)); p95 > most {
+		t.Errorf("p95 is %d ms and may be %d ms", p95, most)
+	}
+}

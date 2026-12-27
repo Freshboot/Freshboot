@@ -110,6 +110,25 @@ func (v *VM) CPUTime() (time.Duration, error) {
 	return time.Duration(ticks) * 10 * time.Millisecond, nil
 }
 
+// DiskUse is how many bytes the machine has read from its disk and written to
+// it so far.
+func (v *VM) DiskUse(ctx context.Context) (int64, error) {
+	var disks []struct {
+		Stats struct {
+			Read    int64 `json:"rd_bytes"`
+			Written int64 `json:"wr_bytes"`
+		} `json:"stats"`
+	}
+	if err := v.monitor.do(ctx, "query-blockstats", nil, &disks); err != nil {
+		return 0, err
+	}
+	var used int64
+	for _, disk := range disks {
+		used += disk.Stats.Read + disk.Stats.Written
+	}
+	return used, nil
+}
+
 // Close kills the process and deletes everything it had. It returns when both
 // are done, and may be called twice.
 func (v *VM) Close() error { return v.close() }
