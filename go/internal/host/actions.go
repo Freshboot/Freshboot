@@ -423,7 +423,15 @@ func (r *run) writeLogs(ctx context.Context, path string, since time.Time, from 
 	}
 	var lost error
 	if from != nil {
-		err = from.Logs(ctx, since, func(entry protocol.LogEntry) bool {
+		// What the system wrote before this copy was made, like while it was
+		// built, is not about this machine.
+		h.mu.Lock()
+		began := r.began
+		h.mu.Unlock()
+		if since.After(began) {
+			began = since
+		}
+		err = from.Logs(ctx, began, func(entry protocol.LogEntry) bool {
 			for len(notes) > 0 && !entry.At.IsZero() && notes[0].At.Before(entry.At) {
 				if !write(notes[0]) {
 					return false

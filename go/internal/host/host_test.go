@@ -261,8 +261,16 @@ func (m *testMachine) Install(ctx context.Context, _ string, _ protocol.InstallP
 	}
 }
 
-func (m *testMachine) Logs(_ context.Context, _ time.Time, each func(protocol.LogEntry) bool) error {
-	each(protocol.LogEntry{At: protocol.Now(), Level: "info", Source: "test", Text: "from the machine"})
+func (m *testMachine) Logs(_ context.Context, since time.Time, each func(protocol.LogEntry) bool) error {
+	for _, entry := range []protocol.LogEntry{
+		// Like the lines of the build of a system, which are in every copy.
+		{At: protocol.Now().Add(-time.Hour), Level: "info", Source: "test", Text: "from before the machine"},
+		{At: protocol.Now(), Level: "info", Source: "test", Text: "from the machine"},
+	} {
+		if !entry.At.Before(since) && !each(entry) {
+			break
+		}
+	}
 	return nil
 }
 

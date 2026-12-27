@@ -325,7 +325,7 @@ A wipe is a close and an open with the same id. `run` counts from 1 and goes up 
 
 - To a machine: the request has a `FileRef` with name, size, SHA-256 and a path below `/host/v1/files/`. The host gets it with a plain `GET` and its host token. The path only works for this file. The host checks size and hash before using it, and keeps up to 10 GB in `/data/cache`, so a build is only downloaded once. A broken download goes on where it stopped.
 - From a machine: screenshots, recordings, logs and lists of changes are artifacts. The host keeps an artifact until the server fetched it over a stream, checked its hash and sent `artifact.delete`. Proof is not lost when a connection breaks or a machine closes.
-- The host also takes some by itself. A screenshot a second after an app opened (or no window was seen), one when something failed and one right before closing, each with that `moment`. The log of a machine right before closing, with 5 seconds to read it at most.
+- The host also takes some by itself. A screenshot a second after an app opened (or no window was seen), one when something failed and one right before closing, each with that `moment`. The log of a machine right before closing, with 5 seconds to read it at most. A log starts when its machine did, so what the system wrote while it was built is not in it.
 - A recording is announced with `recording.started`. A stream of its artifact gives what is there so far, so the server can bring it over while the machine runs. `artifact.ready` or `artifact.dropped` ends it, and `artifact.list` names the ones still being made.
 
 ### Errors

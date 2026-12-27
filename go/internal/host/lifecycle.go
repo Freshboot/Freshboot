@@ -58,6 +58,8 @@ type run struct {
 	ctx  context.Context
 	stop context.CancelFunc
 	logs *connectionLog
+	// began is when the copy was made.
+	began time.Time
 	// shown is closed when session is there. opened is closed when the copy is
 	// ready or never will be.
 	shown, opened chan struct{}
@@ -217,6 +219,7 @@ func (r *run) begin() {
 	}
 	_ = r.to(protocol.State{State: protocol.Starting})
 	began := time.Now()
+	r.began = began.Truncate(time.Millisecond)
 	h.work.Go(func() {
 		err := r.open(began, unused)
 		close(r.opened)
