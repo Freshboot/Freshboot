@@ -659,17 +659,15 @@ func TestNewsWaitForTheServer(t *testing.T) {
 
 func TestStopAndLost(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		l := newLab(t, func(l *lab, c *Config) {
-			oneSpare(l, c)
-			c.MemoryMb = 2000
-		})
+		// Room for two, so the third waits.
+		l := newLab(t, func(_ *lab, c *Config) { c.MemoryMb = 2000 })
 		for _, id := range []protocol.ID{"a", "b", "c"} {
 			l.start(id)
 		}
 		time.Sleep(time.Second)
 		l.Lost()
 		l.expect("a", "starting, ready, closing server_lost, closed")
-		l.expect("c", "queued 2, queued 1, closing server_lost, closed")
+		l.expect("c", "queued 1, closing server_lost, closed")
 		l.start("d")
 		l.Stop()
 		l.expect("d", "starting, closing host_stopped, closed")
