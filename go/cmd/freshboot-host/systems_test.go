@@ -381,14 +381,15 @@ func (b *builtSystem) fast(t *testing.T) {
 	}
 }
 
-// middle gives the pixels where the menu of a click in the middle opens.
+// middle gives the pixels where the menu of a click in the middle opens, above
+// the click or below it.
 func (b *builtSystem) middle(machine protocol.ID) []byte {
 	b.Helper()
 	shown, err := png.Decode(bytes.NewReader(b.screenshot(machine)))
 	if err != nil {
 		b.Fatal(err)
 	}
-	part := image.NewRGBA(image.Rect(660, 420, 760, 520))
+	part := image.NewRGBA(image.Rect(660, 280, 760, 520))
 	draw.Draw(part, part.Rect, shown, part.Rect.Min, draw.Src)
 	return part.Pix
 }
