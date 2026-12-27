@@ -469,7 +469,9 @@ func restartInside(t *testing.T, data string) {
 			Machine: "one", As: protocol.AsAdmin, TimeoutSeconds: 20, Command: command,
 		})
 	}
-	turn("systemctl reboot --force")
+	// Twice --force, or the shutdown can wait 90 s for startx and login of the
+	// test desktop, which ignore being asked to end. The disk is still synced.
+	turn("systemctl reboot --force --force")
 	wanted := name + "\n/var/tmp/kept\n"
 	got := ""
 	for end := time.Now().Add(3 * patience); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
@@ -486,7 +488,7 @@ func restartInside(t *testing.T, data string) {
 	if !strings.HasPrefix(got, wanted) {
 		t.Errorf("after the restart there is %q", got)
 	}
-	turn("systemctl poweroff --force")
+	turn("systemctl poweroff --force --force")
 	if s.until("one", 1, protocol.Closed); !slices.ContainsFunc(s.heard("one", 1), func(state protocol.State) bool {
 		return state.State == protocol.Closing && state.Reason == protocol.CloseTurnedOff
 	}) {
