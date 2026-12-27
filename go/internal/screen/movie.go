@@ -359,7 +359,10 @@ func (m *movie) index(out []byte, whole bool) []byte {
 	const scale = 1000
 	parts := []func([]byte) []byte{}
 	var longest uint32
-	for _, t := range []track{m.video, m.sound} {
+	m.mu.Lock()
+	tracks := []track{m.video, m.sound}
+	m.mu.Unlock()
+	for _, t := range tracks {
 		if !whole {
 			t.end, t.sizes, t.durations, t.keys, t.chunks = 0, nil, nil, nil, nil
 		}

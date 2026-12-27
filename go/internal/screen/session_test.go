@@ -202,7 +202,7 @@ func TestJoinInTheMiddleOfAVideo(t *testing.T) {
 
 func TestSlowViewers(t *testing.T) {
 	needFFmpeg(t)
-	pictures := film(image.Pt(640, 480))
+	pictures := film(large(640, 480))
 	source, session := begin(t, screen.Options{})
 	fast := join(t, session, video)
 	slow := join(t, session, video, func(b *browser) { b.delay = 150 * time.Millisecond })
