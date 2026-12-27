@@ -16,6 +16,18 @@
       ]
     }
   },
+  "more": [
+    {
+      "type": "request",
+      "id": "s_44",
+      "method": "systems.build",
+      "params": {
+        "system": "debian-13",
+        "accepted": [],
+        "refresh": true
+      }
+    }
+  ],
   "responses": [
     {
       "type": "response",

@@ -14,6 +14,7 @@ import (
 
 	"github.com/hashicorp/yamux"
 
+	"github.com/Freshboot/Freshboot/go/internal/inventory"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
@@ -623,6 +624,53 @@ func (l *Link) Logs(ctx context.Context, since time.Time, each func(protocol.Log
 		entry.Text = Clean(entry.Text, MaxLogText)
 		return each(entry)
 	})
+}
+
+// maxInventory is the longest list, in bytes. A normal one has 30 MB.
+const maxInventory = 1 << 30
+
+// Inventory is described at Client.
+func (l *Link) Inventory(ctx context.Context, each func(inventory.Item) error) error {
+	r, err := l.start(ctx, MethodInventory, nil)
+	if err != nil {
+		return err
+	}
+	defer r.close()
+	reader, writer := io.Pipe()
+	go func() {
+		for left := maxInventory; ; {
+			kind, payload, err := r.next()
+			switch {
+			case err != nil:
+			case kind == KindResult:
+				err = io.EOF
+			case kind != KindData:
+				err = broken(errors.New("no list"))
+			case len(payload) > left:
+				err = protocol.Errorf(protocol.CodeTooLarge, "The list of this machine is too long")
+			default:
+				left -= len(payload)
+				_, err = writer.Write(payload)
+			}
+			if err != nil {
+				_ = writer.CloseWithError(err)
+				return
+			}
+		}
+	}()
+	defer func() { _ = reader.Close() }()
+	for list := inventory.NewReader(reader); ; {
+		item, err := list.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := each(item); err != nil {
+			return err
+		}
+	}
 }
 
 // Update is described at Client.

@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/Microsoft/go-winio v0.6.4
+	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/coder/websocket v1.8.17
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/hashicorp/yamux v0.1.2
@@ -17,7 +18,9 @@ require (
 )
 
 require (
+	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/google/btree v1.1.2 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/exp v0.0.0-20250711185948-6ae5c78190dc // indirect
 	golang.org/x/text v0.45.0 // indirect
 )

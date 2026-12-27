@@ -1,0 +1,12 @@
+{
+  "name": "Windows 11",
+  "version": "11",
+  "family": "windows",
+  "form": "desktop",
+  "place": 10,
+  "sizes": [
+    { "cpus": 4, "memoryMb": 4096 },
+    { "cpus": 4, "memoryMb": 8192 }
+  ],
+  "licenses": ["windows"]
+}

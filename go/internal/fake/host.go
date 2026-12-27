@@ -98,11 +98,23 @@ var buildSteps = []struct{ step, message string }{
 }
 
 // Build implements systems.Builder. It takes about two seconds.
-func (builder) Build(ctx context.Context, system protocol.System, _ []protocol.Accepted, report func(protocol.BuildProgress)) (protocol.System, error) {
+func (builder) Build(ctx context.Context, order systems.Order, watch systems.Watch) (system protocol.System, _ error) {
+	for _, one := range systems.Catalog() {
+		if one.ID == order.System {
+			system = one
+		}
+	}
+	machine := newDisplay(system, protocol.Display{Width: 1280, Height: 800}, func(string) {})
+	watch.Screen(machine)
+	defer func() {
+		watch.Screen(nil)
+		_ = machine.Close()
+	}()
+	started := protocol.Now()
 	for at, step := range buildSteps {
 		for _, percent := range []float64{0, 50, 100} {
-			report(protocol.BuildProgress{
-				Step: step.step, Number: at + 1, Steps: len(buildSteps), Percent: &percent, Message: step.message,
+			watch.Progress(protocol.BuildProgress{
+				Step: step.step, Number: at + 1, Steps: len(buildSteps), Percent: &percent, Message: step.message, StartedAt: started,
 			})
 			if err := sleep(ctx, 150*time.Millisecond); err != nil {
 				return system, err
@@ -110,6 +122,20 @@ func (builder) Build(ctx context.Context, system protocol.System, _ []protocol.A
 		}
 	}
 	return built(system), nil
+}
+
+// Unfinished implements systems.Builder.
+func (builder) Unfinished() []systems.Order { return nil }
+
+// Log implements systems.Builder.
+func (builder) Log(_ protocol.SystemID, from int64) (protocol.SystemsLogResult, error) {
+	var text strings.Builder
+	for _, step := range buildSteps {
+		text.WriteString(step.message + "\n")
+	}
+	all := text.String()
+	from = max(0, min(from, int64(len(all))))
+	return protocol.SystemsLogResult{From: from, Next: int64(len(all)), Text: all[from:]}, nil
 }
 
 // Delete implements systems.Builder.

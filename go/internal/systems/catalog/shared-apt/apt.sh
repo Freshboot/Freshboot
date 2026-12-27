@@ -1,0 +1,52 @@
+# For systems with apt.
+export DEBIAN_FRONTEND=noninteractive DEBIAN_PRIORITY=critical NEEDRESTART_SUSPEND=1
+
+# apt_get <from percent> <to percent> <arguments>
+apt_get() {
+  from=$1
+  to=$2
+  shift 2
+  rm -f /run/apt-progress
+  mkfifo /run/apt-progress
+  # The first half is the download.
+  awk -F: -v from="$from" -v to="$to" '
+    /^(dl|pm)status:/ {
+      now = int(from + (to - from) * (($1 == "pmstatus" ? 50 : 0) + $3 / 2) / 100)
+      if (now != last) { print "::progress " now; fflush() }
+      last = now
+    }' /run/apt-progress &
+  apt-get --assume-yes -o DPkg::Lock::Timeout=600 -o Dpkg::Use-Pty=0 -o APT::Status-Fd=3 "$@" 3> /run/apt-progress
+  wait $!
+}
+
+# stop_apt_jobs: the cloud image starts to update itself
+stop_apt_jobs() {
+  systemctl stop apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service unattended-upgrades.service || true
+}
+
+# only_these <packages>: removes what neither these nor the basic system need
+only_these() {
+  # shellcheck disable=SC2046 # They are many words.
+  apt-mark auto $(apt-mark showmanual) > /dev/null
+  # shellcheck disable=SC2046
+  apt-mark manual "$@" $(dpkg-query -W -f '${db:Status-Abbrev} ${Package} ${Priority}\n' |
+    awk '$1 == "ii" && ($3 == "required" || $3 == "important") { print $2 }') > /dev/null
+  apt-get --assume-yes autoremove --purge
+  # Settings of what was removed before.
+  # shellcheck disable=SC2046
+  apt-get --assume-yes purge $(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' | awk '$1 == "rc" { print $2 }')
+}
+
+# grub <options for the kernel>: starts at once and shows it on the screen
+grub() {
+  rm -f /etc/default/grub.d/*cloud*
+  cat > /etc/default/grub <<G
+GRUB_DEFAULT=0
+GRUB_TIMEOUT_STYLE=hidden
+GRUB_TIMEOUT=0
+GRUB_DISTRIBUTOR=\`( . /etc/os-release && echo \${NAME} )\`
+GRUB_CMDLINE_LINUX_DEFAULT="$1"
+GRUB_CMDLINE_LINUX=""
+G
+  update-grub
+}

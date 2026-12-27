@@ -23,6 +23,7 @@ import { Notifier } from "./follow/notify.ts";
 import { HostRegistry } from "./hosts/registry.ts";
 import { HostStreams } from "./hosts/streams.ts";
 import { Systems } from "./hosts/systems.ts";
+import { SystemUpdates } from "./hosts/updates.ts";
 import { AddressList } from "./http/addresses.ts";
 import { Machines } from "./machines/machines.ts";
 import { NetworkRules } from "./machines/network.ts";
@@ -127,6 +128,7 @@ export function createServices(config: Config): Services {
 
   const streams = new HostStreams();
   const systems = new Systems(hosts, events);
+  const updates = new SystemUpdates(hosts, settings);
   const rules = new NetworkRules(settings);
   const records = new Records({ db, events, hosts, users });
   const machines = new Machines({ records, hosts, settings, rules });
@@ -249,6 +251,7 @@ export function createServices(config: Config): Services {
     },
     close() {
       clearInterval(cleaning);
+      updates.close();
       rules.close();
       uploads.close();
       follows.close();

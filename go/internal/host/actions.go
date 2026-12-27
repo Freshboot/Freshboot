@@ -566,6 +566,8 @@ func (h *Host) OpenStream(_ context.Context, target protocol.StreamTarget) (Serv
 		}, nil
 	case protocol.StreamScreen:
 		return h.openScreen(target.Machine)
+	case protocol.StreamBuild:
+		return h.openBuild(target.System)
 	case protocol.StreamTerminal, protocol.StreamFile:
 	default:
 		return nil, protocol.Errorf(protocol.CodeNotSupported, "This host has no stream called %s", target.Kind)

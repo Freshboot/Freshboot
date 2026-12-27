@@ -43,6 +43,13 @@ type BuildProgress struct {
 	StartedAt time.Time `json:"startedAt"`
 }
 
+// Account is who is signed in on a machine. Everyone may know the password: it
+// is the same everywhere and only opens machines that are thrown away.
+type Account struct {
+	User     string `json:"user"`
+	Password string `json:"password"`
+}
+
 // System is one system as this host has it.
 type System struct {
 	ID      SystemID `json:"id"`
@@ -52,8 +59,11 @@ type System struct {
 	Form    string   `json:"form"`
 	State   string   `json:"state"`
 	// Sizes has the default first.
-	Sizes         []MachineSize  `json:"sizes"`
-	Licenses      []ID           `json:"licenses"`
+	Sizes    []MachineSize `json:"sizes"`
+	Licenses []ID          `json:"licenses"`
+	// Note is about its license, for people.
+	Note          string         `json:"note,omitzero"`
+	Account       *Account       `json:"account,omitzero"`
 	Build         *BuildProgress `json:"build,omitzero"`
 	Error         *Error         `json:"error,omitzero"`
 	BuiltAt       time.Time      `json:"builtAt,omitzero"`

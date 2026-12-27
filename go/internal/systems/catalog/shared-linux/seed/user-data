@@ -1,0 +1,7 @@
+#cloud-config
+# Only puts our helper into the cloud image. The host does the rest through it.
+users: []
+runcmd:
+  - mount -o ro /dev/disk/by-label/cidata /mnt
+  - /mnt/freshboot-helper install
+  - umount /mnt

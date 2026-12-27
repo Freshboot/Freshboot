@@ -45,6 +45,8 @@ export const Settings = z.object({
    * Machines don't get to them by this.
    */
   "links.allow": z.array(z.string().max(64)).max(200),
+  /** Updates the packages of every system once it is a month old. */
+  "systems.monthlyUpdates": z.boolean(),
 });
 export type Settings = z.output<typeof Settings>;
 
@@ -62,6 +64,7 @@ export const defaultSettings: Settings = {
   "apps.maxFileMb": 4096,
   "apps.maxStorageGb": 50,
   "links.allow": [],
+  "systems.monthlyUpdates": false,
 };
 
 export const SettingsChange = z.strictObject(Settings.partial().shape);

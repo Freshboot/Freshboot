@@ -61,6 +61,18 @@
           "offset": 1048576
         }
       }
+    },
+    {
+      "type": "request",
+      "id": "s_93",
+      "method": "stream.open",
+      "params": {
+        "token": "Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmE",
+        "target": {
+          "kind": "build",
+          "system": "debian-13"
+        }
+      }
     }
   ]
 }

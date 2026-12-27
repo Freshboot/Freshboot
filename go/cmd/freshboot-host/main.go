@@ -29,9 +29,11 @@ const reserveDisk = 5 << 10
 
 func main() {
 	run := serve
-	if len(os.Args) > 1 && os.Args[1] == "check" {
-		run = check
-		os.Args = append(os.Args[:1], os.Args[2:]...)
+	if len(os.Args) > 1 {
+		if other := map[string]func() error{"check": check, "systems": buildSystems}[os.Args[1]]; other != nil {
+			run = other
+			os.Args = append(os.Args[:1], os.Args[2:]...)
+		}
 	}
 	if err := run(); err != nil {
 		fmt.Fprintln(os.Stderr, "freshboot-host:", err)
@@ -45,17 +47,21 @@ type settings struct {
 	log                 *slog.Logger
 }
 
-// commonFlags are the ones that check has too.
+// commonFlags are the ones that the other commands have too.
 func commonFlags(s *settings) {
 	flag.StringVar(&s.data, "data", "", "folder for systems and machines, or FRESHBOOT_DATA (default /data)")
 	flag.StringVar(&s.qemu, "qemu", env("FRESHBOOT_QEMU", "/opt/qemu"), "folder of QEMU, or FRESHBOOT_QEMU")
 	flag.StringVar(&s.screens.FFmpeg, "ffmpeg", env("FRESHBOOT_FFMPEG", "ffmpeg"), "ffmpeg for video and recordings, or FRESHBOOT_FFMPEG")
 }
 
+func helperFlag(s *settings) {
+	flag.StringVar(&s.helpers, "helpers", env("FRESHBOOT_HELPERS", besideUs()), "folder with the programs for inside machines, or FRESHBOOT_HELPERS")
+}
+
 func serve() error {
 	var s settings
 	commonFlags(&s)
-	flag.StringVar(&s.helpers, "helpers", env("FRESHBOOT_HELPERS", besideUs()), "folder with the programs for inside machines, or FRESHBOOT_HELPERS")
+	helperFlag(&s)
 	server := flag.String("server", env("FRESHBOOT_SERVER", "http://127.0.0.1:8400"), "address of the Freshboot server, or FRESHBOOT_SERVER")
 	tokenFile := flag.String("token-file", env("FRESHBOOT_HOST_TOKEN_FILE", "/data/keys/host-token"), "file with the host token, or FRESHBOOT_HOST_TOKEN_FILE")
 	flag.StringVar(&s.screens.Encoder, "video-encoder", env("FRESHBOOT_VIDEO_ENCODER", screen.EncoderSoftware), "software, vaapi or nvenc, or FRESHBOOT_VIDEO_ENCODER")
@@ -142,9 +148,12 @@ func (s settings) real(ctx context.Context, server, token string, memoryMb int, 
 	meter := &computer.Meter{Data: s.data}
 	facts := computer.Look(version.Version, meter, s.screens.FFmpeg)
 	runners := map[string]host.Runner{}
-	desktops, err := desktop.New(ctx, desktop.Config{Qemu: s.qemu, Data: s.data, Helpers: s.helpers, Log: s.log})
+	store := systems.NewStore(s.data)
+	makers := map[string]systems.Maker{}
+	desktops, err := desktop.New(ctx, desktop.Config{Qemu: s.qemu, Data: s.data, Systems: store, Helpers: s.helpers, Log: s.log})
 	if err == nil {
 		runners[protocol.Windows], runners[protocol.Linux] = desktops, desktops
+		makers[protocol.Linux] = desktops
 		end = desktops.Close
 	}
 	facts.Checks = append(facts.Checks, qemuCheck(desktops, err))
@@ -158,7 +167,7 @@ func (s settings) real(ctx context.Context, server, token string, memoryMb int, 
 		return nil, end, err
 	}
 	backend, err := host.New(host.Config{
-		Facts: facts, Data: s.data, Runners: runners, Builder: systems.Folder{Data: s.data}, Files: files, Usage: meter.Usage,
+		Facts: facts, Data: s.data, Runners: runners, Builder: systems.NewFactory(s.data, store, makers, s.log), Files: files, Usage: meter.Usage,
 		Reserve:  host.Room{MemoryMb: max(512, min(facts.MemoryMb/16, 2048)), DiskMb: reserveDisk},
 		MemoryMb: memoryMb,
 		Spares: func(system protocol.System) int {

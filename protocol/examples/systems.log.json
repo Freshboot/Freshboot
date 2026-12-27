@@ -1,0 +1,24 @@
+{
+  "from": "server",
+  "method": "systems.log",
+  "request": {
+    "type": "request",
+    "id": "s_46",
+    "method": "systems.log",
+    "params": {
+      "system": "debian-13",
+      "from": 0
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_46",
+      "result": {
+        "from": 0,
+        "next": 62,
+        "text": "[18:00:00] Step 1 of 8: Looking for free disk space\nFetched 9 MB\n"
+      }
+    }
+  ]
+}

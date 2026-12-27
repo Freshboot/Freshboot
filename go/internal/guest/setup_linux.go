@@ -224,5 +224,8 @@ func Install(ctx context.Context, port string) error {
 	if _, err := os.Stat("/run/systemd/system"); err != nil {
 		return nil //nolint:nilerr // Inside an image that is not running. It starts with it.
 	}
-	return errors.Join(command(ctx, "systemctl", "daemon-reload"), command(ctx, "systemctl", "restart", serviceUnit))
+	if err := command(ctx, "systemctl", "daemon-reload"); err != nil || own == programPath {
+		return err // It runs already, and may be what started us.
+	}
+	return command(ctx, "systemctl", "restart", serviceUnit)
 }

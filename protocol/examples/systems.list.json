@@ -49,6 +49,11 @@
               }
             ],
             "licenses": [],
+            "note": "Debian is free software. It comes from debian.org",
+            "account": {
+              "user": "user",
+              "password": "freshboot"
+            },
             "build": {
               "step": "download",
               "number": 2,

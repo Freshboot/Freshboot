@@ -81,6 +81,23 @@ type Accepted struct {
 type SystemsBuildParams struct {
 	System   SystemID   `json:"system"`
 	Accepted []Accepted `json:"accepted"`
+	// Refresh updates the packages of the system that is there. Without it
+	// everything starts with a new download.
+	Refresh bool `json:"refresh,omitzero"`
+}
+
+// SystemsLogParams asks for the log of the last build, from a byte on.
+type SystemsLogParams struct {
+	System SystemID `json:"system"`
+	From   int64    `json:"from"`
+}
+
+// SystemsLogResult is a part of the log. There is no more when Next is From.
+type SystemsLogResult struct {
+	// From is 0 instead of what was asked when a new build started a new log.
+	From int64  `json:"from"`
+	Next int64  `json:"next"`
+	Text string `json:"text"`
 }
 
 // SystemParams names a system.
@@ -379,18 +396,22 @@ const (
 	StreamTerminal = "terminal"
 	StreamFile     = "file"
 	StreamArtifact = "artifact"
+	// StreamBuild is the screen of a system that is being built. It is a screen
+	// that nobody can control.
+	StreamBuild = "build"
 )
 
 // StreamTarget says what a stream carries, by its kind.
 type StreamTarget struct {
-	Kind     string `json:"kind"`
-	Machine  ID     `json:"machine,omitzero"`
-	As       string `json:"as,omitzero"`
-	Cols     int    `json:"cols,omitzero"`
-	Rows     int    `json:"rows,omitzero"`
-	Path     string `json:"path,omitzero"`
-	Artifact ID     `json:"artifact,omitzero"`
-	Offset   *int64 `json:"offset,omitzero"`
+	Kind     string   `json:"kind"`
+	Machine  ID       `json:"machine,omitzero"`
+	As       string   `json:"as,omitzero"`
+	Cols     int      `json:"cols,omitzero"`
+	Rows     int      `json:"rows,omitzero"`
+	Path     string   `json:"path,omitzero"`
+	Artifact ID       `json:"artifact,omitzero"`
+	Offset   *int64   `json:"offset,omitzero"`
+	System   SystemID `json:"system,omitzero"`
 }
 
 // StreamOpenParams asks the host to dial StreamPath plus Token.

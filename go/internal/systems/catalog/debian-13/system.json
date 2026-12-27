@@ -1,0 +1,33 @@
+{
+  "name": "Debian 13",
+  "version": "13",
+  "family": "linux",
+  "form": "desktop",
+  "place": 20,
+  "sizes": [
+    { "cpus": 2, "memoryMb": 2048 },
+    { "cpus": 4, "memoryMb": 4096 }
+  ],
+  "diskGb": 64,
+  "buildGb": 20,
+  "account": { "user": "user", "password": "freshboot" },
+  "note": "Debian is free software. It comes from debian.org",
+  "supportEndsAt": "2028-08-09T00:00:00Z",
+  "shared": ["shared-linux", "shared-apt"],
+  "downloads": [
+    {
+      "id": "disk",
+      "url": "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2",
+      "checksums": "https://cloud.debian.org/images/cloud/trixie/latest/SHA512SUMS"
+    }
+  ],
+  "checks": [
+    { "name": "every service runs", "as": "admin", "run": "failed=$(systemctl --failed --no-legend --plain); echo \"$failed\"; [ -z \"$failed\" ]" },
+    { "name": "names on the internet", "as": "user", "run": "getent ahosts deb.debian.org" },
+    { "name": "admin rights with the password", "as": "user", "run": "echo freshboot | sudo -S -k -p '' true" },
+    { "name": "an open keyring", "as": "user", "run": "busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service Unlock ao 1 /org/freedesktop/secrets/collection/login | grep -x 'aoo 1 \"/org/freedesktop/secrets/collection/login\" \"/\"'" },
+    { "name": "a sound card", "as": "user", "run": "pactl list short sinks | grep alsa_output" },
+    { "name": "a screen that stays on", "as": "user", "run": "xset q | grep 'timeout:  0' && ! pgrep -x light-locker && ! pgrep -x xfce4-screensaver" },
+    { "name": "the usual apps", "as": "user", "run": "command -v x-www-browser thunar xfce4-terminal synaptic libreoffice" }
+  ]
+}

@@ -20,6 +20,7 @@ export const auditActions = [
   "host.changed",
   "host.removed",
   "system.build_started",
+  "system.update_started",
   "system.build_cancelled",
   "system.deleted",
   "test.created",

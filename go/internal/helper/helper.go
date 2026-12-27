@@ -13,6 +13,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/Freshboot/Freshboot/go/internal/inventory"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
@@ -63,6 +64,9 @@ type Client interface {
 	SetScreenSize(ctx context.Context, size protocol.Display) error
 	// Logs sends every entry since a time to each, until it returns false.
 	Logs(ctx context.Context, since time.Time, each func(protocol.LogEntry) bool) error
+	// Inventory lists everything in the system, see package inventory. It takes
+	// some seconds. Each item is checked, but what it says is up to the machine.
+	Inventory(ctx context.Context, each func(inventory.Item) error) error
 	// Update replaces the helper with another version of itself and connects to
 	// it. Facts.Program says if that is needed.
 	Update(ctx context.Context, program io.Reader, size int64, sha256 string) (Facts, error)

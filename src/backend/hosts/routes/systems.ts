@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { PageQuery, pageOf } from "../../../types/api.ts";
 import { Id } from "../../../types/common.ts";
-import { SystemId } from "../../../types/systems.ts";
+import { SystemId, SystemLog } from "../../../types/systems.ts";
 import { SystemOffer } from "../../../types/tests.ts";
 import type { AuditAction } from "../../../types/audit.ts";
 import type { Actor } from "../../audit/audit.ts";
@@ -66,18 +66,41 @@ export function systemRoutes({ audit, hosts, systems }: Services): Route[] {
       body: z.object({
         /** Licenses of the system you read and accept. */
         accepted: z.array(Id).max(10).default([]),
+        /**
+         * Only update the packages of the system that is there. This is faster
+         * than a new build and needs no license again.
+         */
+        refresh: z.boolean().default(false),
       }),
-      handle: async ({ params, body: { accepted }, caller, client }) => {
+      handle: async ({ params, body, caller, client }) => {
+        const { accepted, refresh } = body;
         const { host, system } = find(params);
         const by = userOf(caller).name;
         const at = new Date().toISOString();
         await host.request("systems.build", {
           system: system.id,
           accepted: accepted.map((license) => ({ license, by, at })),
+          refresh,
         });
-        write({ caller, client }, "system.build_started", host, system, {
-          accepted,
-        });
+        const action = refresh
+          ? "system.update_started"
+          : "system.build_started";
+        write({ caller, client }, action, host, system, { accepted });
+      },
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/hosts/:id/systems/:system/log",
+      tag: "Systems",
+      summary: "The log of the last build",
+      description:
+        'It comes in parts. Ask again from "next" until nothing new comes.',
+      params: onHost,
+      query: z.object({ from: z.coerce.number().int().min(0).default(0) }),
+      response: SystemLog,
+      handle: ({ params, query: { from } }) => {
+        const { host, system } = find(params);
+        return host.request("systems.log", { system: system.id, from });
       },
     }),
     defineRoute({

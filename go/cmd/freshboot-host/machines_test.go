@@ -71,8 +71,9 @@ func TestMachines(t *testing.T) {
 func buildSystem(t *testing.T, data string) {
 	started := time.Now()
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	store := systems.NewStore(data)
 	runner, err := desktop.New(t.Context(), desktop.Config{
-		Qemu: os.Getenv("FRESHBOOT_TEST_QEMU"), Data: data, Helpers: os.Getenv("FRESHBOOT_TEST_BIN"), Log: log,
+		Qemu: os.Getenv("FRESHBOOT_TEST_QEMU"), Data: data, Systems: store, Helpers: os.Getenv("FRESHBOOT_TEST_BIN"), Log: log,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -82,19 +83,21 @@ func buildSystem(t *testing.T, data string) {
 		ID: testSystem, Name: "Test Linux", Family: protocol.Linux, Version: "13", Form: protocol.Desktop,
 		State: protocol.SystemReady, Sizes: []protocol.MachineSize{testSize}, Licenses: []protocol.ID{},
 	}
-	dir := systems.Dir(data, testSystem)
-	if _, err := os.Stat(filepath.Join(dir, "system.json")); err != nil {
+	if _, done, err := store.Use(testSystem); err == nil {
+		done()
+	} else {
+		dir := filepath.Join(data, "systems", string(testSystem), "test")
 		if err := os.RemoveAll(dir); err != nil {
 			t.Fatal(err)
 		}
 		install(t, runner.Engine(), dir)
-		if err := systems.Write(data, system); err != nil {
+		if err := store.Put(system, "test"); err != nil {
 			t.Fatal(err)
 		}
 		t.Logf("installed the system in %v", time.Since(started).Round(time.Second))
 	}
 	if err := runner.Prepare(t.Context(), system, testSize); err != nil {
-		_ = os.Remove(filepath.Join(dir, "system.json"))
+		_, _ = store.Delete(system)
 		t.Fatal(err)
 	}
 	t.Logf("the system was ready after %v", time.Since(started).Round(time.Second))

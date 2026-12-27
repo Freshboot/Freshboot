@@ -19,6 +19,7 @@ import (
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 	"github.com/Freshboot/Freshboot/go/internal/screen"
 	"github.com/Freshboot/Freshboot/go/internal/screen/screentest"
+	"github.com/Freshboot/Freshboot/go/internal/systems"
 )
 
 // lab is a host with 5 GB of memory and machines that only exist here. The size
@@ -280,7 +281,11 @@ func (testBuilder) List() ([]protocol.System, error) {
 	}}, nil
 }
 
-func (testBuilder) Build(ctx context.Context, system protocol.System, _ []protocol.Accepted, _ func(protocol.BuildProgress)) (protocol.System, error) {
+func (testBuilder) Unfinished() []systems.Order { return nil }
+
+func (testBuilder) Log(protocol.SystemID, int64) (none protocol.SystemsLogResult, _ error) { return none, nil }
+
+func (testBuilder) Build(ctx context.Context, _ systems.Order, _ systems.Watch) (system protocol.System, _ error) {
 	select {
 	case <-time.After(time.Minute):
 		return system, errors.New("no")

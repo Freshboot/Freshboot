@@ -1,0 +1,11 @@
+{
+  "name": "Android 17 tablet",
+  "version": "17",
+  "family": "android",
+  "form": "tablet",
+  "place": 80,
+  "sizes": [
+    { "cpus": 4, "memoryMb": 2560 }
+  ],
+  "licenses": ["android_sdk"]
+}

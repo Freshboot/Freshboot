@@ -1,0 +1,11 @@
+{
+  "name": "Android 16 phone",
+  "version": "16",
+  "family": "android",
+  "form": "phone",
+  "place": 50,
+  "sizes": [
+    { "cpus": 4, "memoryMb": 2560 }
+  ],
+  "licenses": ["android_sdk"]
+}

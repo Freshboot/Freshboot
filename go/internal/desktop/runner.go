@@ -42,8 +42,10 @@ const (
 type Config struct {
 	// Qemu is the folder of our QEMU.
 	Qemu string
-	// Data has the folder systems, and gets one for the running machines.
+	// Data gets a folder for the running machines.
 	Data string
+	// Systems are the ones that were built.
+	Systems *systems.Store
 	// FirstUser is described at vm.Config.
 	FirstUser int
 	// Helpers is the folder with the helper programs for each kind of system.
@@ -51,7 +53,7 @@ type Config struct {
 	Log     *slog.Logger
 }
 
-// Runner implements host.Runner for Windows and Linux.
+// Runner implements host.Runner for Windows and Linux, and builds the systems.
 type Runner struct {
 	config Config
 	engine *vm.Engine
@@ -60,7 +62,10 @@ type Runner struct {
 	helpers map[string]program
 }
 
-var _ host.Runner = (*Runner)(nil)
+var (
+	_ host.Runner   = (*Runner)(nil)
+	_ systems.Maker = (*Runner)(nil)
+)
 
 // New starts the engine. It also deletes the machines a crash left behind.
 func New(ctx context.Context, config Config) (*Runner, error) {
@@ -113,34 +118,56 @@ func (r *Runner) Engine() *vm.Engine { return r.engine }
 // Close closes every machine that is still open.
 func (r *Runner) Close() { r.engine.Close() }
 
-func (r *Runner) image(system protocol.System) (vm.Image, error) {
-	return vm.LoadImage(systems.Dir(r.config.Data, system.ID))
+// image gives the files of a system. They stay until done is called.
+func (r *Runner) image(system protocol.System) (_ vm.Image, done func(), err error) {
+	dir, done, err := r.config.Systems.Use(system.ID)
+	if err != nil {
+		return vm.Image{}, nil, err
+	}
+	image, err := vm.LoadImage(dir)
+	if err != nil {
+		done()
+		return image, nil, err
+	}
+	return image, done, nil
 }
 
 // Fits implements host.Runner.
 func (r *Runner) Fits(system protocol.System, size protocol.MachineSize) error {
-	image, err := r.image(system)
+	image, done, err := r.image(system)
 	if err != nil {
 		return err
 	}
+	defer done()
 	return r.engine.Fits(image, size)
 }
 
 // Prepare implements host.Runner.
 func (r *Runner) Prepare(ctx context.Context, system protocol.System, size protocol.MachineSize) error {
-	image, err := r.image(system)
+	image, done, err := r.image(system)
 	if err != nil {
 		return err
 	}
+	defer done()
 	return r.engine.Prepare(ctx, image, size)
 }
 
 // Open implements host.Runner.
 func (r *Runner) Open(ctx context.Context, spec host.Spec) (host.Machine, error) {
-	image, err := r.image(spec.System)
+	image, done, err := r.image(spec.System)
 	if err != nil {
 		return nil, err
 	}
+	// The machine has every file open once it runs.
+	defer done()
+	m, err := r.open(ctx, image, spec)
+	if err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+func (r *Runner) open(ctx context.Context, image vm.Image, spec host.Spec) (*machine, error) {
 	v, err := r.engine.Open(ctx, image, vm.Spec{Machine: spec.Name, Size: spec.Size, Display: spec.Display})
 	if err != nil {
 		return nil, err
@@ -173,21 +200,25 @@ func (r *Runner) connect(v *vm.VM, spec host.Spec) (_ *machine, err error) {
 // settle waits until a system can be saved: somebody is signed in, it has our
 // helper, and it has nothing left to do.
 func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
-	// It is never closed, since that would show in the saved state.
+	// Neither the network nor the helper is closed before the machine is, since
+	// that would show in the saved state.
+	wall, err := r.wall.Attach(v.Network(), internet, func(protocol.Connection) {})
+	if err != nil {
+		return err
+	}
+	go func() {
+		<-v.Done()
+		_ = wall.Close()
+	}()
 	link := helper.New(v.Helper())
 	ended := func(err error) error { return errors.Join(err, v.Err()) }
 	boot, cancel := context.WithTimeout(ctx, bootTime)
 	defer cancel()
-	facts, err := link.Connect(boot)
-	for err == nil && !facts.Session {
-		if err = pause(boot, 200*time.Millisecond); err == nil {
-			facts, err = link.Facts(boot)
-		}
-	}
+	facts, err := signedIn(boot, link)
 	if err != nil {
-		return ended(fmt.Errorf("nobody was signed in: %w", err))
+		return ended(err)
 	}
-	if err := r.update(ctx, image.Profile, link, facts); err != nil {
+	if err := r.update(ctx, image.Profile, link, facts, true); err != nil {
 		return ended(fmt.Errorf("could not update the helper: %w", err))
 	}
 	// Once before it is saved, so what the system reads and starts for this is
@@ -195,7 +226,48 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 	if err := rehearse(boot, link); err != nil {
 		return ended(fmt.Errorf("could not set a name: %w", err))
 	}
+	if err := quiet(ctx, v); err != nil {
+		return ended(err)
+	}
+	if image.Profile == protocol.Linux {
+		if err := clearMemory(boot, link); err != nil {
+			return ended(fmt.Errorf("could not clear the free memory: %w", err))
+		}
+	}
 	return ended(quiet(ctx, v))
+}
+
+// signedIn waits until somebody is.
+func signedIn(ctx context.Context, link *helper.Link) (helper.Facts, error) {
+	facts, err := link.Connect(ctx)
+	for err == nil && !facts.Session {
+		if err = pause(ctx, 200*time.Millisecond); err == nil {
+			facts, err = link.Facts(ctx)
+		}
+	}
+	if err != nil {
+		return facts, fmt.Errorf("nobody was signed in: %w", err)
+	}
+	return facts, nil
+}
+
+// clearMemory fills the free memory of a Linux system with zeros. It was used
+// while the system started, and the saved state would keep what is in it.
+func clearMemory(ctx context.Context, link *helper.Link) error {
+	const line = `set -e
+free=$(awk '/^MemFree:/ { print int($2 / 1024) - 100 }' /proc/meminfo)
+[ "$free" -gt 0 ] || exit 0
+folder=$(mktemp -d)
+mount -t tmpfs -o size=100% none "$folder"
+head -c "${free}M" /dev/zero > "$folder/zeros" || true
+umount "$folder"
+rmdir "$folder"`
+	var out limited
+	code, err := link.Run(ctx, helper.Command{Line: line, As: protocol.AsAdmin, Stdout: &out, Stderr: &out})
+	if err == nil && code != 0 {
+		err = errors.New(helper.Clean(out.String(), 500))
+	}
+	return err
 }
 
 // rehearse gives a system an identity that each copy replaces with its own.
@@ -210,8 +282,9 @@ func rehearse(ctx context.Context, link *helper.Link) error {
 	return pause(ctx, helper.IdentityRest+time.Second)
 }
 
-// update gives the system the helper of this version.
-func (r *Runner) update(ctx context.Context, family string, link *helper.Link, facts helper.Facts) error {
+// update gives the system the helper of this version. It can wait until the
+// part in the desktop is there again.
+func (r *Runner) update(ctx context.Context, family string, link *helper.Link, facts helper.Facts, session bool) error {
 	ours := r.helpers[family]
 	if ours.sha256 == "" || facts.Program == ours.sha256 {
 		return nil
@@ -225,7 +298,7 @@ func (r *Runner) update(ctx context.Context, family string, link *helper.Link, f
 	ctx, cancel := context.WithTimeout(ctx, settleTime)
 	defer cancel()
 	facts, err = link.Update(ctx, program, ours.size, ours.sha256)
-	for err == nil && !facts.Session {
+	for err == nil && session && !facts.Session {
 		if err = pause(ctx, 200*time.Millisecond); err == nil {
 			facts, err = link.Facts(ctx)
 		}

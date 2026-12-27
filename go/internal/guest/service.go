@@ -241,6 +241,7 @@ var serviceHandlers = map[string]handler{
 	helper.MethodProcesses: listProcesses,
 	helper.MethodWatch:     watchProcess,
 	helper.MethodLogs:      logs,
+	helper.MethodInventory: takeInventory,
 	helper.MethodRun:       run,
 }
 

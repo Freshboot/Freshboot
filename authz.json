@@ -133,6 +133,9 @@
     "POST /api/v1/hosts/:id/systems/:system/build": {
       "access": "admin"
     },
+    "GET /api/v1/hosts/:id/systems/:system/log": {
+      "access": "admin"
+    },
     "POST /api/v1/hosts/:id/systems/:system/cancel": {
       "access": "admin"
     },

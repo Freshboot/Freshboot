@@ -50,7 +50,7 @@ const (
 	// stopTime is how long an orderly end may take. Docker kills after 10.
 	stopTime = 8 * time.Second
 	// buildDisk is what a build may need, in MB.
-	buildDisk = 20_000
+	buildDisk = 25_000
 )
 
 // Host runs machines. It implements Backend.
@@ -118,6 +118,7 @@ func (h *Host) Start(send func(protocol.Event) bool) {
 	for _, system := range h.systems {
 		h.prepareSystem(system)
 	}
+	h.resumeBuilds()
 	h.schedule()
 	h.mu.Unlock()
 	h.work.Go(func() { h.every(tickEvery, h.tick) })
@@ -247,127 +248,15 @@ func (h *Host) ListSystems(context.Context, protocol.None) (protocol.SystemsList
 	return protocol.SystemsListResult{Systems: slices.Clone(h.systems)}, nil
 }
 
-type build struct{ cancel context.CancelFunc }
-
-// BuildSystem implements Backend.
-func (h *Host) BuildSystem(_ context.Context, params protocol.SystemsBuildParams) (none protocol.None, err error) {
+// SystemLog implements Backend.
+func (h *Host) SystemLog(_ context.Context, params protocol.SystemsLogParams) (protocol.SystemsLogResult, error) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
-	system, err := h.system(params.System)
-	switch {
-	case err != nil:
-		return none, err
-	case h.stopping:
-		return none, errStopping
-	case h.builds[system.ID] != nil:
-		return none, protocol.Errorf(protocol.CodeConflict, "%s is being built already", system.Name)
+	_, err := h.system(params.System)
+	h.mu.Unlock()
+	if err != nil {
+		return protocol.SystemsLogResult{}, err
 	}
-	for _, license := range system.Licenses {
-		if !slices.ContainsFunc(params.Accepted, func(a protocol.Accepted) bool { return a.License == license }) {
-			return none, protocol.Errorf("license_needed", "Somebody has to accept the license of %s first", system.Name)
-		}
-	}
-	ctx, cancel := context.WithCancel(h.ctx)
-	h.builds[system.ID] = &build{cancel}
-	was := *system
-	h.work.Go(func() {
-		defer cancel()
-		h.build(ctx, was, params.Accepted)
-	})
-	return none, nil
-}
-
-// build makes a system. One that worked before keeps working until the new one
-// is there, and when that fails.
-func (h *Host) build(ctx context.Context, was protocol.System, accepted []protocol.Accepted) {
-	started := protocol.Now()
-	change := func(with func(*protocol.System)) {
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		system, err := h.system(was.ID)
-		if err != nil {
-			return
-		}
-		with(system)
-		h.send(protocol.SystemsChanged{System: *system})
-	}
-	report := func(progress protocol.BuildProgress) {
-		progress.StartedAt = started
-		change(func(s *protocol.System) {
-			if s.State != protocol.SystemReady {
-				s.State = protocol.SystemBuilding
-			}
-			s.Build = &progress
-		})
-	}
-	made, err := h.buildWithRoom(ctx, was, accepted, report)
-	change(func(s *protocol.System) {
-		delete(h.builds, was.ID)
-		switch {
-		case err == nil:
-			*s = made
-			for key := range h.prepared {
-				if key.system == was.ID {
-					delete(h.prepared, key)
-				}
-			}
-			h.prepareSystem(made)
-		case ctx.Err() != nil:
-			s.State, s.Error = was.State, was.Error
-		default:
-			h.log.Error("building a system failed", "system", was.ID, "error", err)
-			s.Error = protocol.AsError(err)
-			if was.State != protocol.SystemReady {
-				s.State = protocol.SystemFailed
-			}
-		}
-		s.Build = nil
-	})
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.schedule()
-}
-
-func (h *Host) buildWithRoom(ctx context.Context, system protocol.System, accepted []protocol.Accepted, report func(protocol.BuildProgress)) (protocol.System, error) {
-	need := Room{system.Sizes[0].MemoryMb + overheadMb, buildDisk}
-	if message := h.neverFits(need); message != "" {
-		return system, protocol.Errorf(protocol.CodeNoRoom, "%s", message)
-	}
-	for said := ""; ; {
-		h.mu.Lock()
-		missing := h.missing(need)
-		var room *claim
-		if missing == "" {
-			room = h.take(need)
-		}
-		h.mu.Unlock()
-		if room != nil {
-			defer h.release(room)
-			break
-		}
-		if missing != said {
-			report(protocol.BuildProgress{Step: "wait", Number: 1, Steps: 1, Message: waitingFor(missing, need)})
-			said = missing
-		}
-		select {
-		case <-ctx.Done():
-			return system, ctx.Err()
-		case <-time.After(tickEvery):
-		}
-	}
-	return h.config.Builder.Build(ctx, system, accepted, report)
-}
-
-// CancelBuild implements Backend.
-func (h *Host) CancelBuild(_ context.Context, params protocol.SystemParams) (protocol.None, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	running := h.builds[params.System]
-	if running == nil {
-		return protocol.None{}, protocol.Errorf(protocol.CodeNotFound, "Nothing is being built")
-	}
-	running.cancel()
-	return protocol.None{}, nil
+	return h.config.Builder.Log(params.System, params.From)
 }
 
 // DeleteSystem implements Backend.

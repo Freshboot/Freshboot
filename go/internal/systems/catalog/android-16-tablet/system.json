@@ -1,0 +1,11 @@
+{
+  "name": "Android 16 tablet",
+  "version": "16",
+  "family": "android",
+  "form": "tablet",
+  "place": 60,
+  "sizes": [
+    { "cpus": 4, "memoryMb": 2560 }
+  ],
+  "licenses": ["android_sdk"]
+}

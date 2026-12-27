@@ -88,14 +88,45 @@ func (e *Engine) Create(ctx context.Context, image Image, from string) (Image, e
 	if err != nil {
 		return image, err
 	}
-	if err := copyFile(ctx, filepath.Join(image.Dir, varsFile), e.share(profile.Vars)); err != nil {
+	return e.finish(ctx, image, e.share(profile.Vars))
+}
+
+// Copy makes a system out of an installed one, to change it with Build. The one
+// it comes from can be used meanwhile.
+func (e *Engine) Copy(ctx context.Context, from Image, dir string) (Image, error) {
+	image := from
+	image.Dir = dir
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return image, err
+	}
+	if err := e.img(ctx, "convert", "-O", "qcow2", filepath.Join(from.Dir, diskFile), filepath.Join(dir, diskFile)); err != nil {
+		return image, err
+	}
+	return e.finish(ctx, image, filepath.Join(from.Dir, varsFile))
+}
+
+func (e *Engine) finish(ctx context.Context, image Image, vars string) (Image, error) {
+	if err := copyFile(ctx, filepath.Join(image.Dir, varsFile), vars); err != nil {
 		return image, err
 	}
 	//nolint:gosec // See readable.
-	if err := os.Chmod(disk, readable); err != nil {
+	if err := os.Chmod(filepath.Join(image.Dir, diskFile), readable); err != nil {
 		return image, err
 	}
 	return image, writeJSON(filepath.Join(image.Dir, infoFile), image)
+}
+
+// Compact writes the disk again without what the system deleted. No machine may
+// use it.
+func (e *Engine) Compact(ctx context.Context, image Image) error {
+	disk := filepath.Join(image.Dir, diskFile)
+	fresh := disk + ".new"
+	defer func() { _ = os.Remove(fresh) }()
+	if err := e.img(ctx, "convert", "-O", "qcow2", disk, fresh); err != nil {
+		return err
+	}
+	//nolint:gosec // See readable.
+	return errors.Join(os.Chmod(fresh, readable), os.Rename(fresh, disk))
 }
 
 func (e *Engine) img(ctx context.Context, args ...string) error {

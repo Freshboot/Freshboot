@@ -7,7 +7,7 @@ import { z } from "zod";
 import { Code, Count, ErrorBody, Id, Message, Time } from "./common.ts";
 import { MachineState } from "./machines.ts";
 import { Connection, NetworkConditions, NetworkPolicy } from "./network.ts";
-import { MachineSize, System, SystemId } from "./systems.ts";
+import { MachineSize, System, SystemId, SystemLog } from "./systems.ts";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -109,6 +109,11 @@ export const StreamTarget = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("file"), machine: Id, path: Path }),
   /** Reads an artifact, from an offset after a break. */
   z.object({ kind: z.literal("artifact"), artifact: Id, offset: Count }),
+  /**
+   * The screen of a system that is being built, to watch only. It ends with the
+   * step, and some steps have none.
+   */
+  z.object({ kind: z.literal("build"), system: SystemId }),
 ]);
 export type StreamTarget = z.infer<typeof StreamTarget>;
 
@@ -126,6 +131,11 @@ export const hostMethods = {
       accepted: z
         .array(z.object({ license: Id, by: z.string().max(200), at: Time }))
         .max(10),
+      /**
+       * Only updates the packages of the system that is there. Without it
+       * everything starts with a new download.
+       */
+      refresh: z.boolean().optional(),
     }),
     result: Nothing,
   },
@@ -136,6 +146,11 @@ export const hostMethods = {
   "systems.delete": {
     params: z.object({ system: SystemId }),
     result: Nothing,
+  },
+  /** A part of what the last build wrote, for when it went wrong. */
+  "systems.log": {
+    params: z.object({ system: SystemId, from: Count }),
+    result: SystemLog,
   },
   /** Answers once the machine is taken on. machine.state tells the rest. */
   "machine.open": {

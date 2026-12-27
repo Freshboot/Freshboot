@@ -295,6 +295,8 @@ export const SystemOffer = System.pick({
   form: true,
   sizes: true,
   licenses: true,
+  note: true,
+  account: true,
   supportEndsAt: true,
 }).extend({
   /** A connected host has it, so a machine can open now. */

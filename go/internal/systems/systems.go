@@ -1,10 +1,17 @@
 // Package systems knows the systems Freshboot can build and builds them.
+//
+// A system is a folder in catalog with a system.json, see Definition. How the
+// systems of a family are made is up to a Maker. The Builder does the rest:
+// downloads, steps, progress, the log, going on after a crash, and the switch
+// from an old system to a new one.
 package systems
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
+	"github.com/Freshboot/Freshboot/go/internal/screen"
 )
 
 // Builder makes systems on this host. It only does the work: the host program
@@ -15,43 +22,33 @@ type Builder interface {
 	// Build returns the system once a test copy of it was opened and checked. A
 	// build that fails or is cancelled never touches a system that works.
 	// Machines may use the old one until they close.
-	Build(ctx context.Context, system protocol.System, accepted []protocol.Accepted, report func(protocol.BuildProgress)) (protocol.System, error)
+	Build(ctx context.Context, order Order, watch Watch) (protocol.System, error)
+	// Unfinished are builds that ended with the host program. Build goes on
+	// where they were.
+	Unfinished() []Order
 	// Delete returns the system as it is without its files.
 	Delete(system protocol.System) (protocol.System, error)
+	// Log reads a part of what the last build of a system wrote.
+	Log(system protocol.SystemID, from int64) (protocol.SystemsLogResult, error)
 }
 
-// Catalog lists every system of this version, none of them built.
-func Catalog() []protocol.System {
-	desktop := func(id protocol.SystemID, name, family, version string, sizes ...protocol.MachineSize) protocol.System {
-		return protocol.System{ID: id, Name: name, Family: family, Version: version, Form: protocol.Desktop, Sizes: sizes}
-	}
-	android := func(version, form string) protocol.System {
-		return protocol.System{
-			ID:     protocol.SystemID("android-" + version + "-" + form),
-			Name:   "Android " + version + " " + form,
-			Family: protocol.Android, Version: version, Form: form,
-			Sizes:    []protocol.MachineSize{{CPUs: 4, MemoryMb: 2560}},
-			Licenses: []protocol.ID{"android_sdk"},
-		}
-	}
-	windows := desktop("windows-11", "Windows 11", protocol.Windows, "11",
-		protocol.MachineSize{CPUs: 4, MemoryMb: 4096}, protocol.MachineSize{CPUs: 4, MemoryMb: 8192})
-	windows.Licenses = []protocol.ID{"windows"}
-	all := []protocol.System{
-		windows,
-		desktop("debian-13", "Debian 13", protocol.Linux, "13",
-			protocol.MachineSize{CPUs: 2, MemoryMb: 2048}, protocol.MachineSize{CPUs: 4, MemoryMb: 4096}),
-		desktop("ubuntu-26.04", "Ubuntu 26.04", protocol.Linux, "26.04",
-			protocol.MachineSize{CPUs: 4, MemoryMb: 4096}, protocol.MachineSize{CPUs: 4, MemoryMb: 8192}),
-		desktop("fedora-45", "Fedora 45", protocol.Linux, "45",
-			protocol.MachineSize{CPUs: 4, MemoryMb: 4096}, protocol.MachineSize{CPUs: 4, MemoryMb: 8192}),
-		android("16", protocol.Phone),
-		android("16", protocol.Tablet),
-		android("17", protocol.Phone),
-		android("17", protocol.Tablet),
-	}
-	for i := range all {
-		all[i].State = protocol.SystemNotBuilt
-	}
-	return all
+// Order says what to build.
+type Order struct {
+	System protocol.SystemID `json:"system"`
+	// Refresh updates the system that is there. Without it everything starts
+	// with a new download.
+	Refresh  bool                `json:"refresh"`
+	Accepted []protocol.Accepted `json:"accepted"`
 }
+
+// Watch hears about a build while it runs.
+type Watch interface {
+	Progress(protocol.BuildProgress)
+	// Screen is called with the screen of the machine that is being set up, and
+	// with nil when it is gone.
+	Screen(screen.Source)
+}
+
+// ErrCancelled is the cause of the context when a person stopped a build. When
+// it ended for another reason, the next start goes on with it.
+var ErrCancelled = errors.New("the build was cancelled")

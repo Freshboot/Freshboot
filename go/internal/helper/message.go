@@ -123,6 +123,7 @@ const (
 	MethodScreenSize   = "screen_size"
 	MethodLogs         = "logs"
 	MethodUpdate       = "update"
+	MethodInventory    = "inventory"
 )
 
 // FileParams describes a file that follows as data.
