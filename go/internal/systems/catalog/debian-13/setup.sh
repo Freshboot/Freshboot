@@ -51,6 +51,19 @@ user_file .config/xfce4/xfconf/xfce-perchannel-xml/displays.xml <<'X'
   <property name="Notify" type="int" value="0"/>
 </channel>
 X
+mkdir -p /etc/X11/xorg.conf.d
+printf 'Section "ServerFlags"\n  Option "BlankTime" "0"\nEndSection\n' > /etc/X11/xorg.conf.d/10-stay-on.conf
+# The window manager remembers the name the computer had when it started, and
+# each copy gets a new one. So it takes every program for one from another
+# computer and adds "(on FB-7K2Q)" to its title. This is that text without it.
+apt_get 90 91 install gettext
+msgfmt --output-file /usr/share/locale/en_US/LC_MESSAGES/xfwm4.mo - <<'P'
+msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "%s (on %s)"
+msgstr "%s"
+P
 firefox_starts_clean /etc/firefox/defaults/pref/first-run.js
 
 say 92 "Removing what only servers need"

@@ -79,6 +79,11 @@ func Compare(a, b Item) int {
 	if a.place() != b.place() {
 		return cmp.Compare(a.place(), b.place())
 	}
+	// A backslash is part of a normal name on Linux.
+	separator := byte('\\')
+	if strings.HasPrefix(a.Name, "/") {
+		separator = '/'
+	}
 	short := min(len(a.Name), len(b.Name))
 	for i := range short {
 		x, y := a.Name[i], b.Name[i]
@@ -87,10 +92,10 @@ func Compare(a, b Item) int {
 		}
 		if a.place() == File {
 			// The end of a name is before everything else.
-			if separator(x) {
+			if x == separator {
 				return -1
 			}
-			if separator(y) {
+			if y == separator {
 				return 1
 			}
 		}
@@ -98,8 +103,6 @@ func Compare(a, b Item) int {
 	}
 	return cmp.Compare(len(a.Name), len(b.Name))
 }
-
-func separator(c byte) bool { return c == '/' || c == '\\' }
 
 // Writer writes a list. The items have to come in order.
 type Writer struct {
@@ -167,7 +170,8 @@ func (r *Reader) Next() (Item, error) {
 	}
 	item, err := parse(r.lines.Text())
 	if err != nil {
-		return Item{}, err
+		// When reading stopped in the middle of a line, that is what went wrong.
+		return Item{}, cmp.Or(r.lines.Err(), err)
 	}
 	if r.any && Compare(r.last, item) >= 0 {
 		return Item{}, errList

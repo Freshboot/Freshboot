@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 func TestList(t *testing.T) {
@@ -60,6 +61,11 @@ func TestOrder(t *testing.T) {
 	if !slices.IsSortedFunc(items, Compare) {
 		t.Error("the order of paths is not the one of a walk")
 	}
+	for _, names := range [][2]string{{`/a-1`, `/a\x2d`}, {`C:\a\b`, `C:\a b`}} {
+		if Compare(Item{Kind: File, Name: names[0]}, Item{Kind: File, Name: names[1]}) >= 0 {
+			t.Errorf("%s does not come before %s", names[0], names[1])
+		}
+	}
 	if Compare(Item{Kind: File, Name: "/a"}, Item{Kind: Folder, Name: "/a"}) != 0 {
 		t.Error("a path has two places")
 	}
@@ -78,6 +84,17 @@ func TestBrokenLists(t *testing.T) {
 		if errors.Is(err, io.EOF) {
 			t.Errorf("%.40q was read", text)
 		}
+	}
+}
+
+func TestStoppedInALine(t *testing.T) {
+	stopped := errors.New("the machine is gone")
+	reader := NewReader(io.MultiReader(strings.NewReader("F\t/a\nF\t/b\t9"), iotest.ErrReader(stopped)))
+	if _, err := reader.Next(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.Next(); !errors.Is(err, stopped) {
+		t.Errorf("got %v", err)
 	}
 }
 

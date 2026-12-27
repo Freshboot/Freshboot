@@ -61,12 +61,16 @@ no_background() {
     anacron.service anacron.timer apport-autoreport.path apport-autoreport.timer apt-daily.timer apt-daily-upgrade.timer \
     apt-news.service dpkg-db-backup.timer dnf-makecache.timer dnf5-makecache.timer e2scrub_all.timer esm-cache.service \
     fstrim.timer fwupd-refresh.timer logrotate.timer man-db.timer motd-news.timer plocate-updatedb.timer \
-    snapd.snap-repair.timer systemd-timesyncd.service chronyd.service chrony.service \
+    snapd.snap-repair.timer systemd-timesyncd.service chrony.service chronyd.service \
     ua-timer.timer unattended-upgrades.service update-notifier-download.timer update-notifier-motd.timer \
     serial-getty@ttyS0.service \
     sleep.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
   do
-    if systemctl cat "$unit" > /dev/null 2>&1; then systemctl mask --now "$unit"; fi
+    if systemctl cat "$unit" > /dev/null 2>&1; then
+      # This also takes away its other names, which can't be masked.
+      systemctl disable --now "$unit" > /dev/null 2>&1 || true
+      systemctl mask --now "$unit"
+    fi
   done
 }
 

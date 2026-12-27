@@ -28,7 +28,7 @@
     { "name": "names on the internet", "as": "user", "run": "getent ahosts archive.ubuntu.com" },
     { "name": "admin rights with the password", "as": "user", "run": "echo freshboot | sudo -S -k -p '' true" },
     { "name": "an open keyring", "as": "user", "run": "busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service Unlock ao 1 /org/freedesktop/secrets/collection/login | grep -x 'aoo 1 \"/org/freedesktop/secrets/collection/login\" \"/\"'" },
-    { "name": "a sound card", "as": "user", "run": "pactl list short sinks | grep alsa_output" },
+    { "name": "a sound card", "as": "user", "run": "pw-cli list-objects Node | grep alsa_output" },
     { "name": "a screen that stays on", "as": "user", "run": "[ \"$(gsettings get org.gnome.desktop.session idle-delay)\" = 'uint32 0' ] && [ \"$(gsettings get org.gnome.desktop.screensaver lock-enabled)\" = false ]" },
     { "name": "the usual apps", "as": "user", "run": "command -v nautilus ptyxis && snap list firefox snap-store" }
   ]

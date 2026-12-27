@@ -17,7 +17,9 @@ apt_get() {
     esac
     echo "::progress $((from + (to - from) * (half + ${percent%%.*} / 2) / 100))"
   done < /run/apt-progress &
-  apt-get --assume-yes -o DPkg::Lock::Timeout=600 -o Dpkg::Use-Pty=0 -o APT::Status-Fd=3 "$@" 3> /run/apt-progress
+  # Nobody needs half a system after a crash, so it does not wait for the disk.
+  apt-get --assume-yes -o DPkg::Lock::Timeout=600 -o Dpkg::Use-Pty=0 -o Dpkg::Options::=--force-unsafe-io \
+    -o APT::Status-Fd=3 "$@" 3> /run/apt-progress
   wait $!
 }
 
@@ -33,7 +35,8 @@ only_these() {
   # shellcheck disable=SC2046
   apt-mark manual "$@" $(dpkg-query -W -f '${db:Status-Abbrev} ${Package} ${Priority}\n' |
     awk '$1 == "ii" && ($3 == "required" || $3 == "important") { print $2 }') > /dev/null
-  apt-get --assume-yes autoremove --purge
+  # What was only suggested goes too.
+  apt-get --assume-yes -o APT::AutoRemove::SuggestsImportant=false autoremove --purge
   # Settings of what was removed before.
   # shellcheck disable=SC2046
   apt-get --assume-yes purge $(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' | awk '$1 == "rc" { print $2 }')

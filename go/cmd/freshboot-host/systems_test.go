@@ -41,6 +41,15 @@ func TestSystem(t *testing.T) {
 	}
 	b := &builtSystem{server: newServer(t), definition: all[at]}
 	b.run(os.Getenv("FRESHBOOT_TEST_BUILT"))
+	// Another host program built it, so it may be saved again first.
+	first := b.next()
+	for end := time.Now().Add(3 * time.Minute); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+		if states := b.heard(first, 1); len(states) > 0 && states[len(states)-1].State != protocol.Queued {
+			break
+		}
+	}
+	b.until(first, 1, protocol.Ready)
+	b.close(first)
 	t.Run("a new machine", b.with(b.isClean))
 	t.Run("a new size", b.with(b.changesSize))
 	t.Run("sound", b.with(b.hasSound))
@@ -235,7 +244,7 @@ func (b *builtSystem) hasOpenKeyring(machine protocol.ID) {
 	b.launch(machine, app)
 	time.Sleep(15 * time.Second)
 	b.picture(machine, "keyring")
-	b.as(machine, protocol.AsUser, "! pgrep -f gcr-prompter")
+	b.as(machine, protocol.AsUser, "! pgrep -f [g]cr-prompter")
 	if after := b.as(machine, protocol.AsUser, secrets); after == "ao 0" {
 		b.Error("the app kept nothing in the keyring")
 	}

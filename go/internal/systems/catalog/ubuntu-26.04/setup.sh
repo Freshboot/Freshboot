@@ -51,6 +51,7 @@ AutomaticLogin=$user
 G
 open_keyring
 echo yes | user_file .config/gnome-initial-setup-done
+echo yes | user_file .config/gnome-initial-setup/upgrade-26.04-done
 hide_autostart update-notifier
 firefox_starts_clean /etc/firefox/defaults/pref/first-run.js
 
