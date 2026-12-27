@@ -163,14 +163,19 @@ it("takes as long for an unknown account as for a known one", async () => {
   const hash = await hashPassword(PASSWORD);
   const time = async (stored: string | null) => {
     const start = performance.now();
-    for (let i = 0; i < 5; i++) await verifyPassword("wrong password", stored);
+    await verifyPassword("wrong password", stored);
     return performance.now() - start;
   };
   await time(hash);
-  const [known, unknown] = [await time(hash), await time(null)];
+  let [known, unknown] = [0, 0];
+  // In turns, so a busy computer slows down both.
+  for (let i = 0; i < 5; i++) {
+    known += await time(hash);
+    unknown += await time(null);
+  }
   expect(unknown).toBeGreaterThan(known / 3);
   expect(unknown).toBeLessThan(known * 3);
-});
+}, 30_000);
 
 it("makes guessing slower and slower", async () => {
   const { ask, account } = await testServer({ dev: false });
