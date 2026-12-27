@@ -12,47 +12,82 @@ const root = path.resolve(import.meta.dirname, "../..");
 export interface Stack {
   server: RunningServer;
   url: string;
+  /** Starts it again on the same data, and waits for the host. */
+  restartServer(): Promise<void>;
   startHost(): Promise<void>;
   stopHost(): Promise<void>;
+  close(): Promise<void>;
+  /** Connects one more fake host. */
+  addHost(name: string): Promise<void>;
+  /** The processes of all hosts that run. */
+  hostPids(): number[];
 }
 
 async function openStack(dataDir: string): Promise<Stack> {
-  const server = await startServer({
-    port: 0,
-    bind: "127.0.0.1",
-    dataDir,
-    trustProxy: [],
-    dev: true,
-  });
+  const start = (port: number) =>
+    startServer({
+      port,
+      bind: "127.0.0.1",
+      dataDir,
+      trustProxy: [],
+      dev: true,
+    });
+  const server = await start(0);
   const url = `http://127.0.0.1:${server.port}`;
   let host: ChildProcess | undefined;
-  return {
+  const others: ChildProcess[] = [];
+  const run = async (tokenFile: string) => {
+    const connected = once(stack.server.services.hosts.news, "settled");
+    const program = spawn(
+      path.join(root, "go/bin/freshboot-host"),
+      ["--fake", `--server=${url}`, `--token-file=${tokenFile}`],
+      { stdio: "inherit" },
+    );
+    const failed = once(program, "exit").then(() => {
+      throw new Error("the fake host stopped, run npm run build:go first");
+    });
+    failed.catch(() => {});
+    await Promise.race([connected, failed]);
+    return program;
+  };
+  const isRunning = (program: ChildProcess) =>
+    program.exitCode === null && program.signalCode === null;
+  const end = async (program: ChildProcess) => {
+    if (!isRunning(program)) return;
+    const ended = once(program, "exit");
+    program.kill();
+    await ended;
+  };
+  const stack: Stack = {
     server,
     url,
+    async restartServer() {
+      await stack.server.close();
+      stack.server = await start(server.port);
+      await once(stack.server.services.hosts.news, "settled");
+    },
     async startHost() {
-      const connected = once(server.services.hosts.news, "connected");
-      host = spawn(
-        path.join(root, "go/bin/freshboot-host"),
-        [
-          "--fake",
-          `--server=${url}`,
-          `--token-file=${path.join(dataDir, "keys/host-token")}`,
-        ],
-        { stdio: "inherit" },
-      );
-      const failed = once(host, "exit").then(() => {
-        throw new Error("the fake host stopped, run npm run build:go first");
-      });
-      failed.catch(() => {});
-      await Promise.race([connected, failed]);
+      host = await run(path.join(dataDir, "keys/host-token"));
+    },
+    async addHost(name) {
+      const { token } = stack.server.services.hosts.create(name);
+      const file = path.join(dataDir, `token-${others.length}`);
+      fs.writeFileSync(file, token, { mode: 0o600 });
+      others.push(await run(file));
     },
     async stopHost() {
-      if (!host || host.exitCode !== null || host.signalCode) return;
-      const ended = once(host, "exit");
-      host.kill();
-      await ended;
+      if (host) await end(host);
     },
+    async close() {
+      await Promise.all([host, ...others].map((one) => one && end(one)));
+      await stack.server.close();
+    },
+    hostPids: () =>
+      [host, ...others]
+        .filter((one) => one && isRunning(one))
+        .map((one) => one?.pid ?? 0),
   };
+  return stack;
 }
 
 /** Playwright's test with a fresh stack that has a host connected. */
@@ -65,8 +100,7 @@ export const test = base.extend<{ stack: Stack }>({
       await stack.startHost();
       await use(stack);
     } finally {
-      await stack.stopHost();
-      await stack.server.close();
+      await stack.close();
       fs.rmSync(dataDir, { recursive: true });
     }
   },
