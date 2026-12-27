@@ -86,7 +86,7 @@ On top of those only: `SideList`, menus, small dialogs, confirms and toasts. No 
 
 ## Sub pages
 
-- Editors, share and other pages opened from a screen open inside their tab with `InlineView` or `SubPage`
+- Editors, share and other pages opened from a screen open inside their page with `InlineView` or `SubPage`
   (`sub-page.tsx`): a header row with Back, the title and actions at the right. Escape and the browser back button go
   back.
 - Nothing covers the sidebar or the frame.
@@ -99,6 +99,8 @@ On top of those only: `SideList`, menus, small dialogs, confirms and toasts. No 
 - `ConnectionScreen` (`connection/`) is the only connecting, failed and dropped screen.
 - `EmptyState` for every empty view, with one main action. `Slider` shows its value with `valueText`, and places on it
   with `marks`.
+- `Tree` (`tree.tsx`) is the only tree. `FindBox` (`find-box.tsx`) is the only box that finds things across the app.
+- `SecretDialog` shows a link or key that can't be shown again. `SystemIcon` is the icon of a system in a row.
 - `ToolTab` is a tool pill, `BarTab` a window tab (`frame-kit.tsx`). `BarMenu` is every menu that opens up from the
   bottom bar. `Facts` shows label and value pairs.
 - `DeviceFrame` (`device-frame.tsx`) is the body of a phone or tablet around its screen.
@@ -139,7 +141,7 @@ bars, live data and things being dragged move. With reduced motion on, the spinn
 - `node scripts/check-borders.mjs --url <page> --scroll` reads what a page really draws and fails on a wrong line
   color or width, double lines, gaps at corners, missing lines, wrong backgrounds, square corners on boxed parts,
   floats and filled controls, fields on the color under them, and menu labels that don't line up. `--gallery <dev
-url>` runs the whole gallery, `--self-test` checks the checker.
+url>` runs the whole gallery, `--app` every screen of the built app, `--self-test` checks the checker.
 - `npm run test:a11y` (after both builds) runs axe-core on the app and the gallery, then walks the gallery with Tab
   alone. A finding that is not a fault goes in `scripts/a11y/exceptions.json` with a reason.
 - Some rules have no tool and are checked in review: the add button look, docs link placement, sub pages staying in

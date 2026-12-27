@@ -1,0 +1,59 @@
+import { useSyncExternalStore } from "react";
+
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  window.addEventListener("popstate", listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener("popstate", listener);
+  };
+}
+
+/** The address of the page that is shown. */
+export function usePath(): string {
+  return useSyncExternalStore(subscribe, () => window.location.pathname);
+}
+
+/** Goes to a page. `replace` leaves no way back to the one before. */
+export function navigate(to: string, { replace = false } = {}) {
+  if (to === window.location.pathname) return;
+  window.history[replace ? "replaceState" : "pushState"]({}, "", to);
+  for (const listener of listeners) listener();
+}
+
+export type Route =
+  | { page: "tests" | "new-test" | "apps" | "results" | "systems" | "missing" }
+  | { page: "test"; test: string }
+  | { page: "machine"; test: string; machine: string }
+  | { page: "settings"; section: string | null };
+
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** What an address shows. */
+export function routeOf(path: string): Route {
+  const parts = path.split("/").filter(Boolean);
+  const [first = "tests", second, third] = parts;
+  if (parts.length > 3 || (second && !ID.test(second))) {
+    return { page: "missing" };
+  }
+  if (first === "tests") {
+    if (!second) return { page: "tests" };
+    if (second === "new" && !third) return { page: "new-test" };
+    if (!third) return { page: "test", test: second };
+    if (ID.test(third)) {
+      return { page: "machine", test: second, machine: third };
+    }
+    return { page: "missing" };
+  }
+  if (third) return { page: "missing" };
+  if (first === "settings") {
+    return { page: "settings", section: second ?? null };
+  }
+  if (!second && (first === "apps" || first === "results")) {
+    return { page: first };
+  }
+  if (!second && first === "systems") return { page: first };
+  return { page: "missing" };
+}

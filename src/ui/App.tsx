@@ -1,107 +1,107 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { BrandLogo } from "@/components/brand-logo";
-import { ErrorLine } from "@/components/form-row";
-import { ShortFormLayout } from "@/components/layouts/layouts";
-import { SectionCard } from "@/components/section-card";
-import { followEvents, get } from "@/lib/api";
-import { Host, pageOf } from "@/types/api";
+import { AuthFrame } from "@/auth/AuthFrame";
+import { ExpiredPage } from "@/auth/ExpiredPage";
+import { FirstAccountPage } from "@/auth/FirstAccountPage";
+import { LinkPage } from "@/auth/LinkPage";
+import { SignInPage } from "@/auth/SignInPage";
+import { Button } from "@/components/button";
+import { startLive } from "@/data/live";
+import { refreshSession, session, useMe } from "@/data/session";
+import { ErrorBoundary } from "@/ErrorBoundary";
+import { ErrorPage } from "@/ErrorPage";
+import "@/find/default-sources";
+import { navigate, routeOf, usePath, type Route } from "@/lib/router";
+import { AppsPage, MissingPage, NewTestPage } from "@/pages/OtherPages";
+import { SystemsPage } from "@/pages/SystemsPage";
+import { ResultsPage, TestsPage } from "@/pages/TestListPages";
+import { MachinePage, TestPage } from "@/pages/TestPages";
+import { AppShell } from "@/shell/AppShell";
 
-function useHosts() {
-  const [hosts, setHosts] = useState<Host[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [online, setOnline] = useState(true);
+const RETRY_MS = 3000;
 
-  useEffect(() => {
-    let load = new AbortController();
-    const stop = followEvents({
-      onOnline: setOnline,
-      onReset() {
-        load.abort();
-        load = new AbortController();
-        const { signal } = load;
-        get("/hosts?limit=200", pageOf(Host), signal).then(
-          ({ items }) => {
-            setHosts(items);
-            setError(null);
-          },
-          (problem: Error) => {
-            if (!signal.aborted) setError(problem.message);
-          },
-        );
-      },
-      on: {
-        "host.changed": (host) =>
-          setHosts(
-            (all) =>
-              all &&
-              [...all.filter(({ id }) => id !== host.id), host].sort((a, b) =>
-                a.id < b.id ? -1 : 1,
-              ),
-          ),
-      },
-    });
-    return () => {
-      load.abort();
-      stop();
-    };
-  }, []);
+// The theme editor and the tables behind settings load when first opened.
+const SettingsPage = lazy(() => import("@/settings/SettingsPage"));
 
-  return { hosts, error, online };
+function pageFor(route: Route) {
+  switch (route.page) {
+    case "tests":
+      return <TestsPage />;
+    case "new-test":
+      return <NewTestPage />;
+    case "test":
+      return <TestPage id={route.test} />;
+    case "machine":
+      return <MachinePage id={route.test} machine={route.machine} />;
+    case "apps":
+      return <AppsPage />;
+    case "results":
+      return <ResultsPage />;
+    case "systems":
+      return <SystemsPage />;
+    case "settings":
+      return <SettingsPage section={route.section} />;
+    case "missing":
+      return <MissingPage />;
+  }
 }
 
-function HostRow({ host }: { host: Host }) {
-  const { t } = useTranslation();
-  const { facts } = host;
-  const details = facts && [
-    t("hosts.cores", { count: facts.cpu.cores }),
-    t("hosts.memory", { gb: Math.round(facts.memoryMb / 1024) }),
-    t("hosts.systems", { count: host.systems.length }),
-    ...(facts.fake ? [t("hosts.fake")] : []),
-  ];
+function SignedIn() {
+  const { user, role } = useMe();
+  const path = usePath();
+  const admin = role === "admin";
+  useEffect(() => startLive(admin), [user.id, admin]);
+  useEffect(() => {
+    if (path === "/") navigate("/tests", { replace: true });
+  }, [path]);
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h3 className="font-strong">{host.name}</h3>
-      <p>{t(`hosts.state.${host.state}`)}</p>
-      {details && (
-        <p className="w-full text-small text-fg-dim">{details.join(" | ")}</p>
-      )}
-    </li>
+    <AppShell>
+      <ErrorBoundary key={path} fallback={<ErrorPage />}>
+        <Suspense>{pageFor(routeOf(path))}</Suspense>
+      </ErrorBoundary>
+    </AppShell>
+  );
+}
+
+function Unreachable() {
+  const { t } = useTranslation();
+  useEffect(() => {
+    const timer = setInterval(() => void refreshSession(), RETRY_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <AuthFrame title={t("frame.offlineTitle")} hint={t("frame.offline")}>
+      <Button onClick={() => void refreshSession()}>
+        {t("connection.retry")}
+      </Button>
+    </AuthFrame>
   );
 }
 
 export function App() {
   const { t } = useTranslation();
-  const { hosts, error, online } = useHosts();
-  return (
-    <main className="flex h-full flex-col">
-      <ShortFormLayout
-        header={
-          <div className="flex items-center gap-2">
-            <span aria-hidden className="flex">
-              <BrandLogo />
-            </span>
-            <h1 className="text-large font-strong">{t("app.name")}</h1>
-          </div>
-        }
-      >
-        <SectionCard title={t("hosts.title")}>
-          <div role="status" className="empty:hidden">
-            {!online && <p>{t("hosts.offline")}</p>}
-            {online && !hosts && !error && <p>{t("hosts.loading")}</p>}
-          </div>
-          {error && (
-            <ErrorLine>{t("hosts.failed", { message: error })}</ErrorLine>
-          )}
-          {hosts && (
-            <ul className="flex flex-col gap-3">
-              {hosts.map((host) => (
-                <HostRow key={host.id} host={host} />
-              ))}
-            </ul>
-          )}
-        </SectionCard>
-      </ShortFormLayout>
-    </main>
-  );
+  const status = session.use((state) => state.status);
+  const path = usePath();
+  useEffect(() => void refreshSession(), []);
+
+  // These links work whether or not somebody is signed in here.
+  if (path === "/invite" || path === "/reset") return <LinkPage key={path} />;
+  switch (status) {
+    case "loading":
+      return (
+        <p role="status" className="p-3 text-fg-dim">
+          {t("common.loading")}
+        </p>
+      );
+    case "unreachable":
+      return <Unreachable />;
+    case "setup":
+      return <FirstAccountPage />;
+    case "signed_out":
+      return <SignInPage />;
+    case "expired":
+      return <ExpiredPage />;
+    case "signed_in":
+      return <SignedIn />;
+  }
 }

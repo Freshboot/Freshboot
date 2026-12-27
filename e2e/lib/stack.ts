@@ -23,14 +23,15 @@ export interface Stack {
   hostPids(): number[];
 }
 
-async function openStack(dataDir: string): Promise<Stack> {
+/** `dev` false means real accounts and sign in. */
+async function openStack(dataDir: string, dev: boolean): Promise<Stack> {
   const start = (port: number) =>
     startServer({
       port,
       bind: "127.0.0.1",
       dataDir,
       trustProxy: [],
-      dev: true,
+      dev,
       ui: path.join(root, "e2e/.run/ui"),
     });
   const server = await start(0);
@@ -92,11 +93,12 @@ async function openStack(dataDir: string): Promise<Stack> {
 }
 
 /** Playwright's test with a fresh stack that has a host connected. */
-export const test = base.extend<{ stack: Stack }>({
-  // eslint-disable-next-line no-empty-pattern
-  stack: async ({}, use) => {
+export const test = base.extend<{ stack: Stack; dev: boolean }>({
+  // Set with test.use({ dev: false }) to sign in for real.
+  dev: [true, { option: true }],
+  stack: async ({ dev }, use) => {
     const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-e2e-"));
-    const stack = await openStack(dataDir);
+    const stack = await openStack(dataDir, dev);
     try {
       await stack.startHost();
       await use(stack);

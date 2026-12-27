@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { XIcon } from "@/components/icons";
+import { SearchIcon, XIcon } from "@/components/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip";
 
 /**
@@ -398,6 +398,32 @@ export const BarButton = React.forwardRef<
     />
   );
 });
+
+/** Looks like a search field and opens the Find box. */
+export const FindButton = React.forwardRef<
+  HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string }
+>(function FindButton({ label, className, ...props }, ref) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className={cn(
+        "flex h-control min-w-0 flex-1 items-center gap-2 rounded-control line-box bg-field px-2 text-start text-normal text-fg-dim outline-none focus-visible:border-focus pointer-coarse:min-h-touch",
+        className,
+      )}
+      {...props}
+    >
+      <SearchIcon className="size-icon shrink-0" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+    </button>
+  );
+});
+
+/** A warning across the top of the page area, like a lost connection. */
+export function Banner({ children }: { children: React.ReactNode }) {
+  return <p className="shrink-0 px-3 py-1 text-warn line-b">{children}</p>;
+}
 
 /** A line between rows inside the sidebar. */
 export function FrameRule({ className }: { className?: string }) {

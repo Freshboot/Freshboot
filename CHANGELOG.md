@@ -32,3 +32,10 @@
 - Private tests that only their owner and admins see
 - More than one host, each can be turned off or removed
 - Dark and light themes that follow the system
+- Web app with a sidebar of open tests and their machines, which can be resized and hidden, and fits a phone
+- Find box (Ctrl or Cmd and K) for pages, tests, systems, settings and actions
+- Every page has its own address, so reload and the back button keep your place
+- Pages for the first account, sign in, invite links and new password links
+- Settings for your profile, password, sessions and API keys, and for admins people, limits, network defaults and the audit log
+- Accent color, density, font and your own theme
+- The web app can be installed from the browser

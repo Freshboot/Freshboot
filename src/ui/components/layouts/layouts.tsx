@@ -116,6 +116,7 @@ export function ListDetailLayout({
   footer,
   showDetail,
   onBack,
+  history = true,
   className,
 }: {
   list: React.ReactNode;
@@ -128,12 +129,14 @@ export function ListDetailLayout({
   /** On a phone: true shows the item, false the list. */
   showDetail?: boolean;
   onBack?: () => void;
+  /** False when the item has its own address, which back already leaves. */
+  history?: boolean;
   className?: string;
 }) {
   const isMobile = useIsMobile();
   // On a phone the item is a sub page: Back, Escape and browser back.
   const phoneDetail = isMobile && !!showDetail && !!onBack;
-  useBrowserBack(phoneDetail, () => onBack?.());
+  useBrowserBack(history && phoneDetail, () => onBack?.());
   const listPane = (
     <Pane
       as="nav"

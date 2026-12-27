@@ -2,11 +2,140 @@
   "app": {
     "name": "Freshboot"
   },
+  "nav": {
+    "home": "Home",
+    "pages": "Pages",
+    "tests": "Tests",
+    "apps": "Apps",
+    "results": "Results",
+    "systems": "Systems",
+    "newTest": "New test"
+  },
+  "frame": {
+    "toolRow": "Page tools",
+    "breadcrumb": "Where you are",
+    "menu": "Menu",
+    "sidebar": "Sidebar",
+    "resizeSidebar": "Resize the sidebar",
+    "hideSidebar": "Hide the sidebar",
+    "showSidebar": "Show the sidebar",
+    "statusBar": "Status",
+    "offline": "The server can't be reached. What you see may be old. Trying again",
+    "offlineShort": "Server not reachable",
+    "offlineTitle": "No connection",
+    "loadFailed": "Could not load: {{message}}",
+    "machinesOpen_one": "{{count}} machine open",
+    "machinesOpen_other": "{{count}} machines open",
+    "machinesUnknown": "Machines unknown",
+    "hostMemory": "Host memory",
+    "treeFailed": "Could not load the tests",
+    "treeEmpty": "No open tests",
+    "treeEmptyHint": "Open tests and their machines show here",
+    "openTests": "Open tests"
+  },
+  "find": {
+    "title": "Find",
+    "anything": "Find anything",
+    "nothing": "Nothing found",
+    "pages": "Pages",
+    "actions": "Actions",
+    "changeLook": "Change theme or look",
+    "lookWords": "dark light accent color density font"
+  },
+  "notices": {
+    "title": "Notices",
+    "count_one": "{{count}} notice",
+    "count_other": "{{count}} notices",
+    "none": "Nothing needs you",
+    "hostLost": "Lost the connection to {{name}}",
+    "buildFailed": "{{system}} failed to build on {{host}}",
+    "machineFailed": "{{system}} failed in {{test}}"
+  },
+  "jobs": {
+    "title": "Jobs",
+    "count_one": "{{count}} job",
+    "count_other": "{{count}} jobs",
+    "none": "No jobs running",
+    "building": "Building {{system}}",
+    "kind": {
+      "install": "Installing",
+      "launch": "Opening the app",
+      "command": "Running a command",
+      "put_file": "Copying a file",
+      "screenshot": "Taking a screenshot",
+      "logs": "Collecting logs"
+    }
+  },
+  "machine": {
+    "hostLost": "Host lost",
+    "state": {
+      "queued": "Waiting for room",
+      "starting": "Starting",
+      "ready": "Ready",
+      "copying": "Copying the file",
+      "installing": "Installing",
+      "opening": "Opening the app",
+      "opened": "App is open",
+      "no_window": "No window seen",
+      "unverified": "Not checked",
+      "failed": "Failed",
+      "closing": "Closing",
+      "closed": "Closed"
+    }
+  },
+  "tests": {
+    "one": "Test",
+    "name": "Name",
+    "machines": "Machines",
+    "owner": "Owner",
+    "created": "Created",
+    "host": "Host",
+    "noHost": "None yet",
+    "noMachine": "This test has no such machine",
+    "emptyHint": "A test is a group of machines you open together",
+    "emptyViewer": "Tests other people open show here",
+    "state": {
+      "title": "State",
+      "queued": "Waiting",
+      "opening": "Opening",
+      "running": "Running",
+      "problem": "Problem",
+      "finished": "Finished"
+    }
+  },
+  "results": {
+    "empty": "No results yet",
+    "emptyHint": "A test stays here after its machines close"
+  },
+  "apps": {
+    "empty": "No apps yet",
+    "emptyHint": "Adding apps here is not built yet"
+  },
+  "newTest": {
+    "notYet": "Making a test here is not built yet",
+    "notYetHint": "Use the API for now",
+    "notAllowed": "Your role can look but can't open tests"
+  },
+  "missing": {
+    "title": "Page not found",
+    "hint": "There is nothing at this address",
+    "home": "Go to tests"
+  },
+  "systems": {
+    "name": "Name",
+    "empty": "No systems yet",
+    "emptyHint": "Systems show once a host is connected",
+    "state": {
+      "title": "State",
+      "ready": "Ready",
+      "building": "Building",
+      "failed": "Build failed",
+      "not_built": "Not built",
+      "no_host": "No host connected"
+    }
+  },
   "hosts": {
     "title": "Hosts",
-    "loading": "Loading hosts",
-    "failed": "Could not load the hosts: {{message}}",
-    "offline": "The server does not answer. Trying again",
     "state": {
       "never_connected": "Never connected",
       "connected": "Connected",
@@ -18,6 +147,214 @@
     "memory": "{{gb}} GB memory",
     "systems_one": "{{count}} system",
     "systems_other": "{{count}} systems"
+  },
+  "auth": {
+    "username": "User name",
+    "email": "Email",
+    "emailOptional": "Email (optional)",
+    "password": "Password",
+    "passwordAgain": "Password again",
+    "newPassword": "New password",
+    "passwordRule_one": "At least {{count}} character",
+    "passwordRule_other": "At least {{count}} characters",
+    "passwordsDiffer": "The two passwords are not the same",
+    "usernameRule": "Use 2 to 32 letters, digits, dots, dashes or underscores",
+    "createAccount": "Create account",
+    "firstTitle": "Create the first account",
+    "firstHint": "It can change everything, including other accounts",
+    "signIn": "Sign in",
+    "signInTitle": "Sign in",
+    "wrongSignIn": "The name or the password is wrong",
+    "signOut": "Sign out",
+    "expiredTitle": "Your session ended",
+    "expiredHint": "Sign in again to carry on where you were",
+    "setPassword": "Set password",
+    "linkTitle": "One time link",
+    "goToSignIn": "Go to sign in",
+    "resetDoneTitle": "Password set",
+    "resetDoneHint": "You can sign in with it now",
+    "resetTitle": "Set a new password",
+    "resetHint": "For the account {{name}}",
+    "inviteTitle": "You are invited",
+    "inviteHint": {
+      "viewer": "Create an account that can look at tests",
+      "member": "Create an account that can open tests",
+      "admin": "Create an account that can change everything"
+    }
+  },
+  "errors": {
+    "noAnswer": "The server did not answer",
+    "tooMany_one": "Too many tries. Wait {{count}} second",
+    "tooMany_other": "Too many tries. Wait {{count}} seconds",
+    "wrongPassword": "The password is wrong",
+    "linkNotValid": "This link does not work any more. Ask for a new one",
+    "broken": "Something went wrong on this page",
+    "brokenHint": "Loading it again usually helps",
+    "reload": "Reload"
+  },
+  "roles": {
+    "name": {
+      "viewer": "Viewer",
+      "member": "Member",
+      "admin": "Admin"
+    },
+    "hint": {
+      "viewer": "Looks at tests and results",
+      "member": "Also opens tests",
+      "admin": "Also manages people and the server"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "search": "Search settings",
+    "saved": "Saved",
+    "groups": {
+      "you": "You",
+      "server": "Server"
+    },
+    "sections": {
+      "profile": "Profile",
+      "password": "Password",
+      "sessions": "Sessions",
+      "keys": "API keys",
+      "look": "Look",
+      "people": "People and invites",
+      "limits": "Limits",
+      "network": "Network defaults",
+      "server": "Address and sign in",
+      "audit": "Audit log"
+    },
+    "profile": {
+      "emailHint": "Only admins see it. Freshboot sends no mail"
+    },
+    "password": {
+      "current": "Current password",
+      "change": "Change password",
+      "changed": "Password changed. Your other sessions were signed out"
+    },
+    "sessions": {
+      "this": "This one",
+      "unknown": "Unknown device",
+      "detail": "{{address}} | last used {{time}}",
+      "end": "Sign out this session",
+      "endTitle": "Sign out this session?",
+      "endHint": "That device has to sign in again",
+      "ended": "Session signed out"
+    },
+    "keys": {
+      "none": "No API keys",
+      "new": "New API key",
+      "name": "Name",
+      "lasts": "Lasts",
+      "for": {
+        "0": "Until deleted",
+        "30": "30 days",
+        "90": "90 days",
+        "365": "1 year"
+      },
+      "addresses": "Allowed addresses",
+      "addressesHint": "One per line, like 10.0.0.0/8. Empty allows everywhere",
+      "create": "Create key",
+      "ends": "ends {{date}}",
+      "never": "does not end",
+      "used": "last used {{date}}",
+      "unused": "never used",
+      "delete": "Delete {{name}}",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteHint": "Anything that uses this key stops working",
+      "deleted": "Key deleted",
+      "secretTitle": "Your new key",
+      "secretHint": "Copy it now. It is not shown again"
+    },
+    "look": {
+      "system": "Follow the system",
+      "browserHint": "Look settings are kept in this browser",
+      "own": "Your theme",
+      "ownName": "My theme",
+      "makeOwn": "Make your own theme",
+      "editOwn": "Edit your theme",
+      "removeOwn": "Delete your theme",
+      "removeTitle": "Delete your theme?"
+    },
+    "limits": {
+      "perPerson": "Machines per person",
+      "queueHint": "More wait in the queue",
+      "total": "Machines in total",
+      "maxMinutes": "Longest life in minutes",
+      "maxMinutesHint": "A machine closes after this unless somebody extends it",
+      "idleMinutes": "Idle limit in minutes",
+      "idleMinutesHint": "A machine nobody uses for this long is closed"
+    },
+    "network": {
+      "title": "Network defaults",
+      "mode": "Machines can reach",
+      "modeHint": "What a machine may reach when a test does not say",
+      "internet": "The internet",
+      "off": "Nothing",
+      "allow": "Allowed private addresses",
+      "allowHint": "One per line, like 10.0.0.5 or 10.0.0.0/24 80,443",
+      "block": "Blocked addresses",
+      "blockHint": "One per line, on top of private addresses",
+      "badLine": "Each line is an address, then ports like 80,443"
+    },
+    "server": {
+      "address": "Address",
+      "publicUrl": "Public address",
+      "publicUrlHint": "Where people open Freshboot. Used in invite and reset links",
+      "sessions": "Sign in sessions",
+      "idleDays": "Unused days",
+      "idleDaysHint": "A session nobody uses this long ends",
+      "maxDays": "Longest days",
+      "maxDaysHint": "A session ends after this in any case"
+    }
+  },
+  "people": {
+    "role": "Role",
+    "accounts": "Accounts",
+    "disabled": "Disabled",
+    "makeRole": "Change role to {{role}}",
+    "lastSignIn": "Last sign in",
+    "neverSignedIn": "Never",
+    "resetLink": "Make a password reset link",
+    "linkMade": "Link made",
+    "signOut": "Sign out everywhere",
+    "signOutTitle": "Sign {{name}} out everywhere?",
+    "signedOut": "Signed out everywhere",
+    "enable": "Enable account",
+    "disable": "Disable account",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "Their sessions and API keys go with the account",
+    "deleted": "Account deleted",
+    "invite": "Invite a person",
+    "days": "Link works for",
+    "forDays_one": "{{count}} day",
+    "forDays_other": "{{count}} days",
+    "createInvite": "Create invite link",
+    "openInvites": "Unused invites",
+    "inviteName": "Invite for a {{role}}",
+    "inviteEnds": "ends {{date}}",
+    "deleteInvite": "Delete invite",
+    "inviteDeleted": "Invite deleted",
+    "linkTitle": "One time link",
+    "linkHint": "Give it to the person yourself. It works once and is not shown again"
+  },
+  "audit": {
+    "check": "Check the log",
+    "checkOk_one": "{{count}} entry checked, nothing was changed",
+    "checkOk_other": "{{count}} entries checked, nothing was changed",
+    "checkBroken": "Entry {{id}} does not fit the ones before it",
+    "action": "Action",
+    "everything": "Everything",
+    "none": "Nothing written down",
+    "time": "Time",
+    "who": "Who",
+    "nobody": "Not signed in",
+    "target": "On",
+    "address": "From",
+    "result": "Result",
+    "worked": "Worked",
+    "failed": "Failed",
+    "more": "Load more"
   },
   "accent": {
     "custom": "Custom color",

@@ -5,8 +5,8 @@ test("the hosts page follows the host live", async ({ page, stack }) => {
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
   });
-  await page.goto("/");
-  const row = page.getByRole("listitem");
+  await page.goto("/systems");
+  const row = page.getByRole("listitem").filter({ hasText: "This server" });
   await expect(row).toContainText("This server");
   await expect(row.getByText("Connected", { exact: true })).toBeVisible();
   await expect(row).toContainText("8 systems");

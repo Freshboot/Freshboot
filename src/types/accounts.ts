@@ -42,6 +42,7 @@ export const Me = z.object({
   /** "dev" is the account everyone has in development mode. */
   via: z.enum(["session", "key", "dev"]),
 });
+export type Me = z.infer<typeof Me>;
 
 export const AuthState = z.object({
   /** There is no account yet, the first one becomes admin. */

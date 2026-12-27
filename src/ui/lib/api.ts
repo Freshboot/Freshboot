@@ -10,12 +10,53 @@ import {
 /** A request the server turned down, with its code and message. */
 export class RequestFailed extends Error {
   readonly code: string;
+  readonly status: number;
+  /** Seconds to wait, when the server says so. */
+  readonly retryAfter: number | null;
 
-  constructor(code: string, message: string) {
+  constructor(
+    code: string,
+    message: string,
+    status: number,
+    retryAfter: number | null,
+  ) {
     super(message);
     this.name = "RequestFailed";
     this.code = code;
+    this.status = status;
+    this.retryAfter = retryAfter;
   }
+}
+
+let unauthorized = () => {};
+
+/** Runs when the server says the request came from nobody. */
+export function onUnauthorized(run: () => void) {
+  unauthorized = run;
+}
+
+async function request(
+  method: "GET" | "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const response = await fetch(`/api/v1${path}`, {
+    method,
+    signal,
+    headers:
+      body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (response.ok) return response;
+  const problem = ApiError.safeParse(await response.json().catch(() => null));
+  const { code, message } = problem.data?.error ?? {
+    code: "internal",
+    message: `${response.status} ${response.statusText}`,
+  };
+  if (response.status === 401) unauthorized();
+  const after = Number(response.headers.get("Retry-After"));
+  throw new RequestFailed(code, message, response.status, after || null);
 }
 
 /** Gets one thing from the API and checks its shape. */
@@ -24,15 +65,27 @@ export async function get<T extends z.ZodType>(
   type: T,
   signal?: AbortSignal,
 ): Promise<z.output<T>> {
-  const response = await fetch(`/api/v1${path}`, { signal });
-  if (!response.ok) {
-    const problem = ApiError.safeParse(await response.json().catch(() => null));
-    const { code, message } = problem.data?.error ?? {
-      code: "internal",
-      message: `${response.status} ${response.statusText}`,
-    };
-    throw new RequestFailed(code, message);
-  }
+  const response = await request("GET", path, undefined, signal);
+  return type.parse(await response.json());
+}
+
+/** A change whose answer nobody needs. */
+export async function send(
+  method: "POST" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+): Promise<void> {
+  await request(method, path, body);
+}
+
+/** A change that answers with something, checked like `get`. */
+export async function ask<T extends z.ZodType>(
+  method: "POST" | "PATCH",
+  path: string,
+  body: unknown,
+  type: T,
+): Promise<z.output<T>> {
+  const response = await request(method, path, body);
   return type.parse(await response.json());
 }
 

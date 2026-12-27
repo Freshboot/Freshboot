@@ -121,7 +121,10 @@ export function AccentPicker({
         selected={!current}
         onSelect={() => onChange(null)}
       />
-      {ACCENT_SWATCHES.map((color) => (
+      {ACCENT_SWATCHES.filter(
+        // The first swatch already shows the theme's own color.
+        (color) => color !== themeAccent || color === current,
+      ).map((color) => (
         <Swatch
           key={color}
           color={color}

@@ -20,7 +20,10 @@ describe("AccentPicker", () => {
     const [first] = radios();
     expect(first.getAttribute("aria-checked")).toBe("true");
     expect(first.getAttribute("aria-label")).toBe("accent.themeDefault");
-    fireEvent.click(radios()[3]);
+    // The theme's own color is not offered twice.
+    // The default, eight other colors and the custom one.
+    expect(radios()).toHaveLength(10);
+    fireEvent.click(radios()[2]);
     expect(onChange).toHaveBeenCalledWith("#a855f7");
     fireEvent.click(first);
     expect(onChange).toHaveBeenLastCalledWith(null);

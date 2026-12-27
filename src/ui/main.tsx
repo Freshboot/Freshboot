@@ -4,6 +4,8 @@ import "@/lib/strict-zod";
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { ErrorPage } from "./ErrorPage";
 import { Toaster } from "@/components/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/tooltip";
@@ -29,7 +31,9 @@ createRoot(root).render(
             <Gallery />
           </Suspense>
         ) : (
-          <App />
+          <ErrorBoundary fallback={<ErrorPage />}>
+            <App />
+          </ErrorBoundary>
         )}
         <Toaster position="bottom-right" />
       </TooltipProvider>

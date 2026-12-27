@@ -503,6 +503,18 @@ Every change by a person is an entry: `audit.write(context, …)` with an action
 
 `freshboot-server list-users` and `freshboot-server reset-password <user>` work without signing in, also while the server runs. They are `node main.js` with arguments and need `FRESHBOOT_DATA`. Run them as the user of the server.
 
+## Web UI
+
+`src/ui`. The shared parts are in `components/` (see its README). The rest:
+
+- `shell/`: the frame with the sidebar, the tool row and the status bar, and the sheet on a phone. `Page` gives a page its tool row, heading and window title.
+- `lib/router.ts`: a few lines of our own instead of a router library. Every place has an address, like `/tests/:id/:machine` or `/settings/:section`, so reload and back work. There are no tabs inside the app.
+- `data/`: `session.ts` knows who is signed in. `live.ts` holds the one event stream of the app, with open tests, systems, hosts and jobs. A page loads the rest with `useLoad`, which loads again on an event or `reset`.
+- `find/`: the Find box. What it can find comes from sources added with `registerFindSource`.
+- `auth/`, `settings/` and `pages/`: the screens.
+
+A button someone may not use is not shown (`useCan`), and the server checks again. Look settings are kept in the browser. `scripts/lib/app.mjs` lists every screen for the accessibility and border checks, so a new screen goes in there.
+
 ## Database
 
 SQLite in `/data/db/freshboot.db`, with better-sqlite3 and drizzle. Calls are synchronous. `atomic` does several changes as one. One server uses a database at a time: it holds a lock on `server.lock`, which the kernel frees when the process dies.
