@@ -5,6 +5,7 @@ package computer
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
@@ -92,7 +93,29 @@ func TestLook(t *testing.T) {
 		}
 		seen[check.ID] = check.Status
 	}
-	if seen["video"] != protocol.CheckWarning || len(seen) != 9 {
+	if seen["video"] != protocol.CheckWarning || len(seen) != 10 {
 		t.Errorf("got %v", seen)
+	}
+}
+
+func TestClock(t *testing.T) {
+	root := t.TempDir()
+	folder := filepath.Join(root, "sys/devices/system/clocksource/clocksource0")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ current, available, status, says string }{
+		{"tsc", "tsc hpet acpi_pm", protocol.CheckOK, "without a detour"},
+		{"kvm-clock", "kvm-clock tsc acpi_pm", protocol.CheckWarning, "Write tsc to"},
+		{"hpet", "hpet acpi_pm", protocol.CheckWarning, "no tsc"},
+	} {
+		for name, text := range map[string]string{"current_clocksource": test.current, "available_clocksource": test.available} {
+			if err := os.WriteFile(filepath.Join(folder, name), []byte(text+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if status, says := clock(&Meter{root: root}); status != test.status || !strings.Contains(says, test.says) {
+			t.Errorf("%s gives %s, %s", test.current, status, says)
+		}
 	}
 }

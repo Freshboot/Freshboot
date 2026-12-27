@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -70,6 +71,8 @@ func Look(version string, meter *Meter, ffmpeg string) protocol.HelloParams {
 	} else {
 		add("nested", protocol.CheckOK, "This server is a real computer")
 	}
+	status, message := clock(meter)
+	add("clock", status, "%s", message)
 
 	if facts.MemoryMb < enoughMemory {
 		add("memory", protocol.CheckWarning, "%s of memory, %s free. A Windows machine needs about 4 GB", size(facts.MemoryMb), size(usage.Free.MemoryMb))
@@ -89,7 +92,7 @@ func Look(version string, meter *Meter, ffmpeg string) protocol.HelloParams {
 	default:
 		add("disk-speed", protocol.CheckOK, "The disk writes %.0f MB per second", speed)
 	}
-	status, message := fileSystem(meter.Data)
+	status, message = fileSystem(meter.Data)
 	add("file-system", status, "%s", message)
 
 	if path, err := exec.LookPath(ffmpeg); err != nil {
@@ -98,6 +101,21 @@ func Look(version string, meter *Meter, ffmpeg string) protocol.HelloParams {
 		add("video", protocol.CheckOK, "Video is made with %s", path)
 	}
 	return facts
+}
+
+// clock looks at the clock of the server. KVM only gives a machine one that it can
+// read by itself when that is tsc. Without it Windows stops thousands of times in
+// a second.
+func clock(meter *Meter) (status, message string) {
+	const files = "/sys/devices/system/clocksource/clocksource0/"
+	name := meter.read(files + "current_clocksource")
+	switch {
+	case name == "tsc" || name == "":
+		return protocol.CheckOK, "Machines can read the clock of this server without a detour"
+	case slices.Contains(strings.Fields(meter.read(files+"available_clocksource")), "tsc"):
+		return protocol.CheckWarning, "This server uses the clock " + name + ", which makes Windows machines slow. Write tsc to " + files + "current_clocksource on the server"
+	}
+	return protocol.CheckWarning, "This server uses the clock " + name + " and has no tsc clock, so Windows machines are slow on it"
 }
 
 func size(mb int) string {
