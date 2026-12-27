@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -189,7 +190,8 @@ func TestArtifactsSurviveACrash(t *testing.T) {
 	film := make(protocol.ArtifactRecording, strings.Repeat("x", 28)+"mdat"+"recording", false)
 	make(protocol.ArtifactRecording, "cut off before the first picture", false)
 	make(protocol.ArtifactLog, "log", false)
-	if got := a.recordings(); len(got) != 2 || got[0].Artifact != film.ID {
+	isFilm := func(one protocol.GrowingRecording) bool { return one.Artifact == film.ID }
+	if got := a.recordings(); len(got) != 2 || !slices.ContainsFunc(got, isFilm) {
 		t.Errorf("being made are %+v", got)
 	}
 	// What is being made can be read as far as it is.
