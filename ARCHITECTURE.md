@@ -392,6 +392,22 @@ A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fe
 
 `NetworkRules` makes the policy of each machine from the settings and what was chosen for the test. The list of blocked addresses always has the public address of the server, looked up again every minute, and blocked wins over allowed. In a container it also has the gateway, which is the computer under Docker. When an admin signs in by an address like `192.168.1.5` instead of a name, that address is this server too, so it is added to the `network.block` setting. A change goes to all open machines at once. What an admin allows is checked when it is saved: only real addresses and ranges, and none that always stay closed, like this computer itself.
 
+## Results
+
+`src/backend/results`. A test whose machines are all closed is its result. Nothing is copied or moved for that.
+
+- Each machine keeps what was tested as it was when it was opened: app, version, build, file and hash, system with its version and build date, host, size, network and person. Deleting an app or a host later changes nothing in a result.
+- A mark (works, problem, not checked) with a comment can be set for a test and for each machine. Only people set it. Notes are entries of the timeline.
+- The server brings files over as soon as a host has them, at most 4 at a time from one host. A running recording is brought over every 5 seconds, so closing is quick and little is lost with a host. If a host never comes back to finish it, the server keeps what it has as `incomplete`.
+- A file is `recording` while it grows, `arriving` while its end is on the way, then `complete` or `incomplete`.
+- Recording is on unless the person turns it off for a test or an admin for the server (`results.record`). It can be started and stopped while a machine runs.
+- A clip is a part of a recording copied into a new MP4 without encoding it again, so it begins at the key frame before the chosen start. The arm64 server image has no ffmpeg and answers `not_supported`.
+- An edited screenshot is a new file that says which one it was made from.
+- A download is a zip made while it is sent. `report.html` in it has no scripts and needs no server. Logs are in it as readable text.
+- Once an hour, finished tests older than `results.keepDays` are removed, then the oldest until all files fit in `results.maxStorageGb`. Pinned tests and tests with open machines stay. Each removal is in the audit log.
+- A file is served to whoever may see its test, always as a download, with the type its kind has and a policy under which nothing can run. Its name came from a machine, so it picks neither type nor path.
+- Text from a machine is shown as plain text with control characters spelled out (`src/types/text.ts`).
+
 ## Apps and builds
 
 `src/backend/apps`. An app has builds, a build has files, and each system gets one of them. A web address is a build with no file.
@@ -737,7 +753,7 @@ Rootless Docker and rootless Podman work too. There the person who runs the cont
 | `FRESHBOOT_GITHUB_API`        | `https://api.github.com` | Where GitHub releases are read. Another one is for tests |
 | `FRESHBOOT_SERVER`            | `http://127.0.0.1:8400`  | Where the host finds the server                          |
 | `FRESHBOOT_HOST_TOKEN_FILE`   | `/data/keys/host-token`  | File with the token of the host                          |
-| `FRESHBOOT_FFMPEG`            | `ffmpeg`                 | The ffmpeg for video and recordings                      |
+| `FRESHBOOT_FFMPEG`            | `ffmpeg`                 | The ffmpeg for video, recordings and clips               |
 | `FRESHBOOT_VIDEO_ENCODER`     | `software`               | Or `vaapi` or `nvenc`                                    |
 | `FRESHBOOT_QEMU`              | `/opt/qemu`              | Folder of our QEMU                                       |
 | `FRESHBOOT_HELPERS`           | beside the host program  | Folder with the helpers for inside machines              |

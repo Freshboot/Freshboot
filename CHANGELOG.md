@@ -73,3 +73,11 @@
 - An app can follow a repo on GitHub, GitLab, Gitea or Forgejo, also on your own server, and new releases become builds by themselves
 - A follow can open a test of each new release with recording on, behind the tests of people
 - Notices in the app and webhooks as JSON or for Discord, Slack and ntfy, for new builds and their tests
+- Results keep the video, screenshots, logs and timeline of every machine after it is closed, with the app, system and host it was tested on
+- Screenshots are also taken when an app opened, when something failed and right before closing
+- Watch recordings with speed and jumps to the moments of a test, and download a part as its own video
+- Draw boxes, arrows and text on a copy of a screenshot, or blur a spot
+- Search and filter logs, and jump from the timeline to that moment in the log or video
+- Mark a test or machine as works or problem, add notes, and compare two tests of the same app
+- Download everything of a test as one zip with a report that opens without a server
+- Results are removed after 30 days or when they need too much room, pinned ones stay
