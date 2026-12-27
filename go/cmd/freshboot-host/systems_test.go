@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf16"
 
 	"github.com/coder/websocket"
 
@@ -57,9 +59,47 @@ func TestSystem(t *testing.T) {
 	t.Run("sound", b.with(b.hasSound))
 	t.Run("keys", b.with(b.takesKeys))
 	t.Run("apps", b.with(b.opensApps))
-	t.Run("a keyring", b.with(b.hasOpenKeyring))
+	if b.definition.Family == "linux" {
+		t.Run("a keyring", b.with(b.hasOpenKeyring))
+	}
 	t.Run("fast", b.fast)
 }
+
+// What the tests run in a machine.
+type commands struct{ memory, busy, noise, typed, readTyped string }
+
+var commandsOf = map[string]commands{
+	"linux": {
+		memory: "free -m | sed -n 2,3p",
+		busy:   "top -b -n 2 -d 5 | tail -n +8 | grep -A6 'PID USER' | tail -n 6",
+		// A noise that no silence looks like.
+		noise:     "head -c 600000 /dev/urandom > /tmp/noise && (pw-play --raw --format s16 --rate 48000 --channels 2 /tmp/noise || pacat --rate 48000 --channels 2 --format s16le /tmp/noise || paplay --raw /tmp/noise)",
+		typed:     "echo Hello > /tmp/typed",
+		readTyped: "cat /tmp/typed 2>/dev/null || true",
+	},
+	"windows": {
+		memory: powershell(`$o = Get-CimInstance Win32_OperatingSystem; [int]($o.FreePhysicalMemory / 1024), [int]($o.TotalVisibleMemorySize / 1024) -join ' MB free of '`),
+		busy: powershell(`$old = @{}; Get-Process | ForEach-Object { $old[$_.Id] = $_.CPU }; Start-Sleep 5; ` +
+			`Get-Process | ForEach-Object { [pscustomobject]@{ Seconds = [math]::Round($_.CPU - $old[$_.Id], 2); Name = $_.Name } } | Sort-Object Seconds -Descending | Select-Object -First 6 | Out-String`),
+		noise: powershell(`$n = 600000; $d = New-Object byte[] $n; (New-Object Random).NextBytes($d); $m = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $m; ` +
+			`$t = [Text.Encoding]::ASCII; $w.Write($t.GetBytes('RIFF')); $w.Write([int]($n + 36)); $w.Write($t.GetBytes('WAVEfmt ')); $w.Write([int]16); $w.Write([int16]1); $w.Write([int16]2); ` +
+			`$w.Write([int]48000); $w.Write([int]192000); $w.Write([int16]4); $w.Write([int16]16); $w.Write($t.GetBytes('data')); $w.Write([int]$n); $w.Write($d); $m.Position = 0; ` +
+			`(New-Object Media.SoundPlayer $m).PlaySync()`),
+		typed:     `cmd /c "echo Hello> C:\Users\Public\typed"`,
+		readTyped: `if exist C:\Users\Public\typed type C:\Users\Public\typed`,
+	},
+}
+
+// powershell gives a command that needs no quotes, whatever is in the script.
+func powershell(script string) string {
+	var wide []byte
+	for _, unit := range utf16.Encode([]rune("$ProgressPreference = 'SilentlyContinue'; " + script)) {
+		wide = binary.LittleEndian.AppendUint16(wide, unit)
+	}
+	return "powershell.exe -NoProfile -NonInteractive -EncodedCommand " + base64.StdEncoding.EncodeToString(wide)
+}
+
+func (b *builtSystem) commands() commands { return commandsOf[b.definition.Family] }
 
 type builtSystem struct {
 	*server
@@ -133,8 +173,8 @@ func (b *builtSystem) isClean(machine protocol.ID) {
 	// What only comes after a while.
 	time.Sleep(40 * time.Second)
 	b.picture(machine, "later")
-	b.Logf("memory: %s", b.as(machine, protocol.AsAdmin, "free -m | sed -n 2,3p"))
-	b.Logf("busy: %s", b.as(machine, protocol.AsAdmin, "top -b -n 2 -d 5 | tail -n +8 | grep -A6 'PID USER' | tail -n 6"))
+	b.Logf("memory: %s", b.as(machine, protocol.AsAdmin, b.commands().memory))
+	b.Logf("busy: %s", b.as(machine, protocol.AsAdmin, b.commands().busy))
 }
 
 // watch opens the screen like a browser.
@@ -177,8 +217,7 @@ func (b *builtSystem) changesSize(machine protocol.ID) {
 
 func (b *builtSystem) hasSound(machine protocol.ID) {
 	conn := b.watch(machine, true)
-	// A noise that no silence looks like.
-	b.as(machine, protocol.AsUser, "head -c 600000 /dev/urandom > /tmp/noise && (pw-play --raw --format s16 --rate 48000 --channels 2 /tmp/noise || pacat --rate 48000 --channels 2 --format s16le /tmp/noise || paplay --raw /tmp/noise)")
+	b.as(machine, protocol.AsUser, b.commands().noise)
 	ctx, cancel := context.WithTimeout(b.Context(), patience)
 	defer cancel()
 	for loud := 0; loud < 10; {
@@ -197,6 +236,10 @@ var usualApps = map[protocol.SystemID]map[string]string{
 	"debian-13":    {"browser": "firefox-esr", "files": "thunar", "terminal": "xfce4-terminal", "store": "synaptic"},
 	"fedora-45":    {"browser": "org.mozilla.firefox", "files": "org.kde.dolphin", "terminal": "org.kde.konsole", "store": "org.kde.discover"},
 	"ubuntu-26.04": {"browser": "firefox_firefox", "files": "org.gnome.Nautilus", "terminal": "org.gnome.Ptyxis", "store": "snap-store_snap-store"},
+	"windows-11": {
+		"browser": "MSEdge", "files": "Microsoft.Windows.Explorer", "terminal": "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App",
+		"store": "Microsoft.WindowsStore_8wekyb3d8bbwe!App",
+	},
 }
 
 func (b *builtSystem) launch(machine protocol.ID, app string) {
@@ -215,9 +258,9 @@ func (b *builtSystem) takesKeys(machine protocol.ID) {
 	b.launch(machine, usualApps[b.definition.ID]["terminal"])
 	time.Sleep(2 * time.Second)
 	must[protocol.None](b.server, "machine.input", protocol.InputParams{Machine: machine, Events: []protocol.InputEvent{
-		{Type: "text", Text: "echo Hello > /tmp/typed"}, {Type: "key", Key: "Enter", Action: "press"},
+		{Type: "text", Text: b.commands().typed}, {Type: "key", Key: "Enter", Action: "press"},
 	}})
-	b.eventually(machine, protocol.AsUser, "cat /tmp/typed 2>/dev/null || true", "Hello")
+	b.eventually(machine, protocol.AsUser, b.commands().readTyped, "Hello")
 	b.picture(machine, "terminal")
 }
 

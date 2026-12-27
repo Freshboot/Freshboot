@@ -15,6 +15,7 @@ var (
 	wevtapi  = windows.NewLazySystemDLL("wevtapi.dll")
 	ntdll    = windows.NewLazySystemDLL("ntdll.dll")
 	icu      = windows.NewLazySystemDLL("icu.dll")
+	netapi32 = windows.NewLazySystemDLL("netapi32.dll")
 
 	procGetWindowText        = user32.NewProc("GetWindowTextW")
 	procGetWindowRect        = user32.NewProc("GetWindowRect")
@@ -50,6 +51,9 @@ var (
 	procEvtFormatMessage         = wevtapi.NewProc("EvtFormatMessage")
 
 	procResumeProcess = ntdll.NewProc("NtResumeProcess")
+
+	procNetLocalGroupEnum       = netapi32.NewProc("NetLocalGroupEnum")
+	procNetLocalGroupGetMembers = netapi32.NewProc("NetLocalGroupGetMembers")
 
 	procZoneByName = icu.NewProc("ucal_getWindowsTimeZoneID")
 )

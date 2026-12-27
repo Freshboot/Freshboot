@@ -45,10 +45,11 @@ type downloads struct {
 	client *http.Client
 	// firstWait is the pause after the first failure. It doubles.
 	firstWait time.Duration
+	microsoft microsoft
 }
 
 func newDownloads(dir string) downloads {
-	return downloads{dir: dir, firstWait: time.Second, client: &http.Client{
+	return downloads{dir: dir, microsoft: realMicrosoft, firstWait: time.Second, client: &http.Client{
 		Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: stalled},
 		CheckRedirect: func(request *http.Request, via []*http.Request) error {
 			if via[0].URL.Scheme == "https" && request.URL.Scheme != "https" {
@@ -85,8 +86,7 @@ func (d downloads) get(ctx context.Context, job *Job, one Download, key []byte) 
 	if err := os.MkdirAll(d.dir, 0o700); err != nil {
 		return "", err
 	}
-	prefix := string(job.Definition.ID) + "_" + one.ID + "_"
-	file := filepath.Join(d.dir, prefix+wanted[:32])
+	file := d.place(job, one.ID, wanted)
 	if _, err := os.Stat(file); err == nil {
 		job.Progress(0, "Checking the file that is there already")
 		if damaged := check(ctx, file, wanted); damaged == nil {
@@ -96,6 +96,9 @@ func (d downloads) get(ctx context.Context, job *Job, one Download, key []byte) 
 			return "", err
 		}
 		job.Logf("It is damaged")
+	}
+	if one.onlyHere {
+		return "", os.ErrNotExist
 	}
 	for again := false; ; again = true {
 		fresh, err := d.download(ctx, job, one.URL, file+".part")
@@ -117,17 +120,27 @@ func (d downloads) get(ctx context.Context, job *Job, one Download, key []byte) 
 		}
 		return "", err
 	}
+	return file, d.keep(job, one.ID, file)
+}
+
+// place is where a download is kept.
+func (d downloads) place(job *Job, id, hash string) string {
+	return filepath.Join(d.dir, string(job.Definition.ID)+"_"+id+"_"+hash[:32])
+}
+
+// keep gives a finished download its name.
+func (d downloads) keep(job *Job, id, file string) error {
 	if err := os.Rename(file+".part", file); err != nil {
-		return "", err
+		return err
 	}
 	// Older versions of the same file are never needed again.
-	others, _ := filepath.Glob(filepath.Join(d.dir, prefix+"*"))
+	others, _ := filepath.Glob(filepath.Join(d.dir, string(job.Definition.ID)+"_"+id+"_*"))
 	for _, other := range others {
 		if other != file {
 			_ = os.Remove(other)
 		}
 	}
-	return file, nil
+	return nil
 }
 
 // wanted is the hash that the file has to have, in hex.
@@ -246,7 +259,7 @@ func (d downloads) once(ctx context.Context, address string) ([]byte, error) {
 // download goes on with the part that is there. fresh says that everything came
 // in one go.
 func (d downloads) download(ctx context.Context, job *Job, address, into string) (fresh bool, err error) {
-	job.Progress(0, "Downloading "+path.Base(address)+" from "+hostOf(address))
+	job.Progress(0, "Downloading "+nameIn(address)+" from "+hostOf(address))
 	out, err := os.OpenFile(into, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return false, err

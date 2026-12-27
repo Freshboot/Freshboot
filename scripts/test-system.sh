@@ -16,6 +16,7 @@ trap 'rm -rf "$work"' EXIT
 export CGO_ENABLED=0
 go build -trimpath -o "$work/freshboot-host" ./cmd/freshboot-host
 go build -trimpath -o "$work/freshboot-helper-linux-amd64" ./cmd/freshboot-helper
+GOOS=windows go build -trimpath -o "$work/freshboot-helper-windows-amd64.exe" ./cmd/freshboot-helper
 go test -c -o "$work/host.test" ./cmd/freshboot-host
 
 FRESHBOOT_TEST_SYSTEM=$system FRESHBOOT_TEST_BUILT=$data FRESHBOOT_TEST_QEMU=$qemu FRESHBOOT_TEST_BIN=$work \

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
@@ -141,6 +142,7 @@ func (s *Store) List() ([]protocol.System, error) {
 			built := &all[at]
 			built.State, built.Version = found.System.State, found.System.Version
 			built.BuiltAt, built.DiskMb = found.System.BuiltAt, found.System.DiskMb
+			built.Source, built.ExpiresAt = found.System.Source, found.System.ExpiresAt
 		default:
 			all = append(all, found.System)
 		}
@@ -159,7 +161,7 @@ func (s *Store) Delete(system protocol.System) (protocol.System, error) {
 		return system, err
 	}
 	system.State, system.Error, system.DiskMb = protocol.SystemNotBuilt, nil, 0
-	system.BuiltAt = protocol.System{}.BuiltAt
+	system.BuiltAt, system.ExpiresAt, system.Source = time.Time{}, time.Time{}, nil
 	return system, os.RemoveAll(dir)
 }
 

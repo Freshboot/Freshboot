@@ -42,6 +42,9 @@ type Definition struct {
 	Note          string     `json:"note"`
 	SupportEndsAt time.Time  `json:"supportEndsAt,omitzero"`
 	Downloads     []Download `json:"downloads"`
+	// Microsoft says that Windows itself comes from there, or from a file that
+	// somebody has. See windows.
+	Microsoft bool `json:"microsoft"`
 	// Shared are folders in catalog that the maker also gets, for what several
 	// systems have in common.
 	Shared []string `json:"shared"`
@@ -64,6 +67,8 @@ type Download struct {
 	// connection says that the list is right.
 	Key       string `json:"key"`
 	Signature string `json:"signature"`
+	// onlyHere does not download anything.
+	onlyHere bool
 }
 
 // Check is a command that has to work in a finished system.
@@ -161,6 +166,16 @@ func load(catalog fs.FS) ([]Definition, error) {
 		return cmp.Or(cmp.Compare(a.Place, b.Place), cmp.Compare(a.ID, b.ID))
 	})
 	return all, nil
+}
+
+// DiskToBuild is how much of the disk of the host a build may need, in MB.
+func DiskToBuild(id protocol.SystemID) int {
+	for _, d := range Definitions() {
+		if d.ID == id && d.BuildGb > 0 {
+			return d.BuildGb * 1000
+		}
+	}
+	return 20_000
 }
 
 // Catalog lists every system of this version, none of them built.

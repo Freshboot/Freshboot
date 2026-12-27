@@ -2,7 +2,7 @@
 
 How Freshboot is built and the rules its parts agree on. When code and this file disagree, one of them is a bug. Change both in the same commit.
 
-Freshboot is in early development. The server and the host program work for Linux and Windows machines, and Debian and Ubuntu are built from nothing. Installing apps, building Windows and Android only have their interfaces so far.
+Freshboot is in early development. The server and the host program work for Linux and Windows machines, and Windows 11, Debian and Ubuntu are built from nothing. Installing apps and Android only have their interfaces so far.
 
 ## The parts
 
@@ -37,22 +37,22 @@ browser  -- /api/v1, /ws/v1 -->  server  <-- /host/v1 --  freshboot-host  -- ser
 
 `go/internal/` has one package per job. `cmd/freshboot-host` puts them together.
 
-| Package     | Job                                                                                      |
-| ----------- | ---------------------------------------------------------------------------------------- |
-| `protocol`  | The messages in this file as Go types                                                    |
-| `host`      | The connection to the server, and the life of every machine: room, states, limits, files |
-| `desktop`   | A Windows or Linux machine, made of `vm`, `netwall`, `screen` and `helper`               |
-| `computer`  | Measures this server and checks if it can run machines                                   |
-| `vm`        | Runs QEMU, saves a running system and opens copies of it                                 |
-| `android`   | Runs phones and tablets with Google's emulator                                           |
-| `netwall`   | The network of every machine and its rules                                               |
-| `screen`    | Picture, sound and input, for viewers and recordings                                     |
-| `helper`    | Talks to the helper inside a machine                                                     |
-| `guest`     | The helper itself: what runs inside a machine                                            |
-| `systems`   | The list of systems, how to build them and where they are kept                           |
-| `inventory` | The format of the list of everything in a system                                         |
-| `iso`       | Writes the small CD a system is set up with                                              |
-| `fake`      | Made up systems and machines for development and CI. The only place that makes up things |
+| Package     | Job                                                                                       |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| `protocol`  | The messages in this file as Go types                                                     |
+| `host`      | The connection to the server, and the life of every machine: room, states, limits, files  |
+| `desktop`   | A Windows or Linux machine, made of `vm`, `netwall`, `screen` and `helper`                |
+| `computer`  | Measures this server and checks if it can run machines                                    |
+| `vm`        | Runs QEMU, saves a running system and opens copies of it                                  |
+| `android`   | Runs phones and tablets with Google's emulator                                            |
+| `netwall`   | The network of every machine and its rules                                                |
+| `screen`    | Picture, sound and input, for viewers and recordings                                      |
+| `helper`    | Talks to the helper inside a machine                                                      |
+| `guest`     | The helper itself: what runs inside a machine                                             |
+| `systems`   | The list of systems, how to build them and where they are kept                            |
+| `inventory` | The format of the list of everything in a system                                          |
+| `iso`       | Writes the small CD a system is set up with, and reads the CDs of Windows and its drivers |
+| `fake`      | Made up systems and machines for development and CI. The only place that makes up things  |
 
 The interfaces between them:
 
@@ -71,32 +71,53 @@ A system is a folder in `go/internal/systems/catalog/<id>`, and it is part of th
 
 A build runs these steps:
 
-| Step       | What                                                                                                      |
-| ---------- | --------------------------------------------------------------------------------------------------------- |
-| `space`    | Is there room on the disk                                                                                 |
-| `download` | Gets the files of the publisher, or takes them from `/data/downloads`, and checks them                    |
-| `install`  | Boots the cloud image with a small CD. All that does is to install our helper                             |
-| `setup`    | `setup.sh` makes the desktop through the helper. Then it restarts and `finish.sh` runs in the new desktop |
-| `check`    | Runs the checks of the definition, again for a minute if one fails, then turns the system off             |
-| `compact`  | Makes the disk small. After this step a build survives a restart of the host                              |
-| `save`     | `Prepare`: boots it again, waits until it is quiet and saves it while it runs                             |
-| `test`     | Opens a copy, looks for an empty screen or open windows, runs the checks again and makes the clean list   |
+| Step       | What                                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| `space`    | Is there room on the disk                                                                               |
+| `download` | Gets the files of the publisher, or takes them from `/data/downloads`, and checks them                  |
+| `install`  | Linux boots its cloud image, Windows runs its setup. A small CD has the answers and installs our helper |
+| `setup`    | `setup` changes the system through the helper. Then it restarts and `finish` runs in the new desktop    |
+| `check`    | Runs the checks of the definition, again for a minute if one fails, then turns the system off           |
+| `compact`  | Makes the disk small. After this step a build survives a restart of the host                            |
+| `save`     | `Prepare`: boots it again, waits until it is quiet and saves it while it runs                           |
+| `test`     | Opens a copy, looks for an empty screen or open windows, runs the checks again and makes the clean list |
 
-The first two are the same for every system, the others come from the `Maker`. `desktop` has the one for Linux.
+The first two are the same for every system, the others come from the `Maker`. `desktop` has the one for Linux and Windows. The scripts end in `.sh` for Linux and `.ps1` for Windows.
 
 - The new system goes into a folder of its own, `<id>/<time>/`. The last thing a build does is to write its name into `<id>/system.json`. So one that fails, is cancelled or crashes never touches the system that works. Machines keep the old folder until the last one that uses it is closed.
 - A download has to have a checksum that the publisher signed, with the key in the folder of the system. Debian does not sign the checksums of its cloud images. There only the encrypted connection to debian.org vouches for them.
 - A line like `::progress 40 Installing the desktop` from a script is what people see. Everything else goes to `build.log`, which `systems.log` gives in parts. While a machine is being set up, people can watch its screen with a stream of the kind `build`.
-- An update (`refresh`) starts with a copy of the disk that is there and runs `update.sh` instead of `setup.sh`. The setting `systems.monthlyUpdates` does that for systems older than 30 days. It is off at first.
+- `::version` and `::expires` say what was installed and until when it works. `build.json` in the folder of the build keeps both, and where the files came from.
+- An update (`refresh`) starts with a copy of the disk that is there and runs `update` instead of `setup`. The setting `systems.monthlyUpdates` does that for systems older than 30 days. It is off at first.
 - A build that the host program took down goes on by itself, at most 3 times.
 
 The account of Linux systems is `user` with the password `freshboot`. It is signed in by itself. Its keyring has no password, or the first app that keeps a secret would ask for one.
 
 Fedora is the KDE Plasma edition, made from the cloud image with the package group of that edition. For a new version, compare its packages with the edition's own disk: a few apps of the group are not on that disk. SELinux stays enforcing. Its keyring is KWallet, which can only make a new wallet with a window, so `wallet.py` does what the sign in module of KWallet does (`ksecretd --pam-login`) with an empty password. KWallet opens such a wallet without asking, on first use. The check that stores a secret fails when a new KDE does this differently.
 
+### Windows
+
+Freshboot never comes with Windows. A host gets it from the first of these that works, and says which one it was and why the one before did not:
+
+1. An ISO that an admin gave, as an upload or as a file in `/data/iso`, with an own product key if there is one.
+2. The normal ISO from the download page of Microsoft, the way a browser gets it. Microsoft says its SHA-256 on the page. Pro is installed with the public key that Microsoft has for setups. It does not activate anything.
+3. The evaluation of Windows 11 Enterprise. It has no published hash, so its size and the encrypted connection vouch for it. It works for 90 days. The server builds it again when 14 days are left, and shows the date until then.
+
+When an admin chose one of them, only that one is tried. Every address, also each one it is sent on to, has to be HTTPS on a host of Microsoft.
+
+- The edition, language and build are read from `install.wim` in the ISO. Without an own key the setup installs Pro, or Enterprise if that is the only one.
+- Windows is not activated, and nothing here tries to. The person who runs Freshboot has to have the license. The key they give is only in the answers for the setup, and `setup.ps1` deletes those.
+- The checks for a TPM and Secure Boot are skipped with the values that Microsoft has for labs. The drivers are the signed ones of the virtio-win project.
+- `seed/freshboot/specialize.cmd` runs before the first account is made, for what has to be there before somebody signs in. Everything else is in `setup.ps1`.
+- Edge, the Store, Defender and SmartScreen work like on every new computer. Automatic updates, tasks on a schedule, SysMain, sleep, the lock screen and windows with tips are off, because every copy starts at the same moment of the same day and would do all of it at once. Somebody can still look for updates in the settings. Smart App Control is off too, since a new Windows tries it for some weeks and then decides alone if it stays.
+- Windows has no network while it is installed. Else it loads updates in the middle of its first start, and installs them when it turns off.
+- Windows starts some services two minutes after the others, so it is only saved when it runs for three.
+- The display driver is added after the setup, whose screen stays black with it.
+- Administrators get their rights without a question. To test the question itself, move the slider in "Change User Account Control settings" up, or set `ConsentPromptBehaviorAdmin` to 5 in `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`. Both work at once.
+
 ### The clean list
 
-`clean.gz` in the folder of a system has everything a new machine has: files, packages, services, what starts by itself, accounts and settings. It is made in the test copy, so it has what every copy has. `Link.Inventory` makes the same list of any machine, and both are in the same order, so they can be compared side by side. The format is in the package `inventory`. A file has its size and time, and a hash only when it is smaller than 64 kB and in a folder where people and programs keep settings.
+`clean.gz` in the folder of a system has everything a new machine has: files, packages or programs, services, what starts by itself, accounts and settings. It is made in the test copy, so it has what every copy has. `Link.Inventory` makes the same list of any machine, and both are in the same order, so they can be compared side by side. The format is in the package `inventory`. A file has its size and time, and a hash only when it is smaller than 64 kB and in a folder where people and programs keep settings. The store of Windows with its own parts, `WinSxS`, is left out.
 
 ## How a machine opens
 
@@ -113,6 +134,8 @@ Before a system is saved it gets an identity once as a rehearsal. What it reads 
 The memory of a copy is a private map of the saved file. All copies share its pages in the memory of the host, and the kernel makes an own page for a copy when it writes to one. The disk is a new layer over the saved one, over the installed one. QEMU gets the saved files already open and only for reading, so no copy can change them or see another one.
 
 When the server is a virtual machine itself, each new page also costs work in the server around it. On most that is little. On one with a Ryzen 5 3600 and Linux 7.0 around it, about every second copy got new memory 15 times slower for as long as it was open, while opening and computing stayed fast. The runners of GitHub don't do this. The time goes into the page tables of the outer server, so nothing in Freshboot changes it. The test with real machines prints how long 16 MB take.
+
+The clock of the server matters for Windows. Only when the kernel of the server uses `tsc`, KVM gives a machine a clock that it can read by itself. A virtual server often uses `kvm-clock`, and then each look at the time stops the machine. Windows does that 40,000 times in a second when it is busy, which was half of everything that stopped it. The host warns about it. `echo tsc > /sys/devices/system/clocksource/clocksource0/current_clocksource` changes it until the next restart of the server.
 
 The first picture and the first app are what need most new pages. On such a server the desktop of Debian 13 is ready in half a second, but a menu needs about 2 seconds when it is opened at once, and the first app in Ubuntu 26.04 can take 30. On another virtual server, with a Debian 13 that opened in 0.2 seconds, the menu took 0.9 seconds at once and 0.3 a few seconds later. Reading the programs into memory before the save was tried and makes no difference.
 

@@ -68,7 +68,8 @@ var profiles = map[string]Profile{
 		Devices: devices, Globals: globals,
 	},
 	"windows": {
-		Machine: board,
+		// No driver for its SMBus is signed by Microsoft.
+		Machine: board + ",smbus=off",
 		// One by one: with hv-passthrough a machine can't be saved.
 		CPU: processor + ",hv-relaxed,hv-vapic,hv-spinlocks=0x1fff,hv-time,hv-vpindex,hv-runtime," +
 			"hv-synic,hv-stimer,hv-frequencies,hv-tlbflush,hv-ipi",

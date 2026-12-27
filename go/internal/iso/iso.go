@@ -1,5 +1,5 @@
-// Package iso writes CD images, to hand files to a system that is being
-// installed.
+// Package iso reads and writes CD images: the ones that systems are installed
+// from, and small ones with the answers to their questions.
 package iso
 
 import (
@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -18,67 +19,132 @@ const (
 	// Where everything is, in sectors.
 	atDescriptors = 16
 	atTables      = 19
-	atFolders     = 23
 	// maxName is what Joliet allows.
 	maxName = 64
 )
 
-// Write makes an image with these files in one folder. The names are kept as
-// they are with Joliet, which Windows and Linux both read.
+// folder is one folder of the image that is written. Folders are in the order
+// of the path tables: the ones above first, then by name.
+type folder struct {
+	path  string
+	above int
+	names []string
+	// at and size are where its list is, once with short names and once with
+	// Joliet.
+	at, size [2]int
+}
+
+// Write makes an image with these files. Their names may have folders, with /
+// between them. The names are kept as they are with Joliet, which Windows and
+// Linux both read.
 func Write(to io.Writer, label string, files map[string][]byte) error {
-	names := make([]string, 0, len(files))
-	for name, content := range files {
-		if name == "" || len(utf16.Encode([]rune(name))) > maxName || strings.ContainsAny(name, `/\:;*?`) {
-			return fmt.Errorf("%q can't be the name of a file on a CD", name)
+	names := slices.Sorted(maps.Keys(files))
+	folders := []*folder{{}}
+	where := map[string]int{"": 0}
+	for _, name := range names {
+		for part := range strings.SplitSeq(name, "/") {
+			if part == "" || len(utf16.Encode([]rune(part))) > maxName || strings.ContainsAny(part, `\:;*?`) {
+				return fmt.Errorf("%q can't be the name of a file on a CD", name)
+			}
 		}
-		if len(content) > math.MaxInt32 {
+		if len(files[name]) > math.MaxInt32 {
 			return fmt.Errorf("%s is too large", name)
 		}
-		names = append(names, name)
 	}
-	slices.Sort(names)
+	// Level by level, so a folder always comes after the one above it.
+	for depth, more := 1, true; more; depth++ {
+		more = false
+		for _, name := range names {
+			parts := strings.Split(name, "/")
+			if len(parts) <= depth {
+				continue
+			}
+			more = true
+			path := strings.Join(parts[:depth], "/")
+			if _, there := where[path]; there {
+				continue
+			}
+			if _, clash := files[path]; clash {
+				return fmt.Errorf("%q is a file and a folder", path)
+			}
+			where[path] = len(folders)
+			folders = append(folders, &folder{path: path, above: where[strings.Join(parts[:depth-1], "/")]})
+		}
+	}
+	for _, name := range names {
+		parent := folders[where[parentOf(name)]]
+		parent.names = append(parent.names, name)
+	}
+	for _, one := range folders[1:] {
+		parent := folders[one.above]
+		parent.names = append(parent.names, one.path)
+	}
+	for _, one := range folders {
+		slices.Sort(one.names)
+	}
 
-	// The size of a folder does not depend on where the files are.
-	folder := func(at, size int, long bool, starts []int) []byte {
+	starts := make(map[string]int, len(names))
+	// The size of a list does not depend on where the files are.
+	list := func(one *folder, long int) []byte {
 		var out []byte
 		add := func(name []byte, at, size int, flags byte) {
-			one := record(name, at, size, flags)
-			if room := sector - len(out)%sector; len(one) > room {
+			entry := record(name, at, size, flags)
+			if room := sector - len(out)%sector; len(entry) > room {
 				out = append(out, make([]byte, room)...)
 			}
-			out = append(out, one...)
+			out = append(out, entry...)
 		}
-		add([]byte{0}, at, size, 2)
-		add([]byte{1}, at, size, 2)
-		for i, name := range names {
-			short := fmt.Appendf(nil, "FILE%04d.;1", i)
-			if long {
-				short = wide(name)
+		parent := folders[one.above]
+		add([]byte{0}, one.at[long], one.size[long], 2)
+		add([]byte{1}, parent.at[long], parent.size[long], 2)
+		for i, name := range one.names {
+			at, isFolder := where[name]
+			short := shortName(i, isFolder)
+			if long == 1 {
+				short = wide(baseOf(name))
 			}
-			add(short, starts[i], len(files[name]), 0)
+			if isFolder {
+				add(short, folders[at].at[long], folders[at].size[long], 2)
+			} else {
+				add(short, starts[name], len(files[name]), 0)
+			}
 		}
 		return pad(out)
 	}
-	starts := make([]int, len(names))
-	shortSize, longSize := len(folder(0, 0, false, starts)), len(folder(0, 0, true, starts))
-	atLong := atFolders + shortSize/sector
-	next := atLong + longSize/sector
-	for i, name := range names {
-		starts[i] = next
+	var tableSize [2]int
+	for long := range tableSize {
+		tableSize[long] = len(table(binary.LittleEndian, folders, long))
+	}
+	next := atTables + 2*(sectors(tableSize[0])+sectors(tableSize[1]))
+	for long := range 2 {
+		for _, one := range folders {
+			one.size[long] = len(list(one, long))
+			one.at[long] = next
+			next += one.size[long] / sector
+		}
+	}
+	for _, name := range names {
+		starts[name] = next
 		next += sectors(len(files[name]))
 	}
 
 	var head bytes.Buffer
 	head.Write(make([]byte, atDescriptors*sector))
-	head.Write(descriptor(1, label, next, atTables, atFolders, shortSize))
-	head.Write(descriptor(2, label, next, atTables+2, atLong, longSize))
-	head.Write(pad([]byte("\xffCD001\x01")))
-	for _, at := range []int{atFolders, atLong} {
-		head.Write(table(binary.LittleEndian, at))
-		head.Write(table(binary.BigEndian, at))
+	at := atTables
+	for long, size := range tableSize {
+		head.Write(descriptor(byte(long+1), label, next, at, sectors(size), size, folders[0].at[long], folders[0].size[long]))
+		at += 2 * sectors(size)
 	}
-	head.Write(folder(atFolders, shortSize, false, starts))
-	head.Write(folder(atLong, longSize, true, starts))
+	head.Write(pad([]byte("\xffCD001\x01")))
+	for long := range 2 {
+		head.Write(pad(table(binary.LittleEndian, folders, long)))
+		head.Write(pad(table(binary.BigEndian, folders, long)))
+	}
+	for long := range 2 {
+		for _, one := range folders {
+			head.Write(list(one, long))
+		}
+	}
 	if _, err := to.Write(head.Bytes()); err != nil {
 		return err
 	}
@@ -88,6 +154,20 @@ func Write(to io.Writer, label string, files map[string][]byte) error {
 		}
 	}
 	return nil
+}
+
+func parentOf(name string) string {
+	return name[:max(0, strings.LastIndexByte(name, '/'))]
+}
+
+func baseOf(name string) string { return name[strings.LastIndexByte(name, '/')+1:] }
+
+// shortName is for systems that don't know Joliet. Nobody reads these.
+func shortName(number int, isFolder bool) []byte {
+	if isFolder {
+		return fmt.Appendf(nil, "DIR%05d", number)
+	}
+	return fmt.Appendf(nil, "FILE%04d.;1", number)
 }
 
 func sectors(size int) int { return (size + sector - 1) / sector }
@@ -125,13 +205,29 @@ func record(name []byte, at, size int, flags byte) []byte {
 	return out
 }
 
-func table(order binary.AppendByteOrder, at int) []byte {
-	return pad(append(order.AppendUint16(order.AppendUint32([]byte{1, 0}, uint32(at)), 1), 0, 0))
+// table has every folder, for systems that find them that way, like Windows.
+func table(order binary.AppendByteOrder, folders []*folder, long int) (out []byte) {
+	for _, one := range folders {
+		name := []byte{0}
+		if one.path != "" {
+			// The number only has to be the one that the list above has.
+			at := slices.Index(folders[one.above].names, one.path)
+			if name = shortName(at, true); long == 1 {
+				name = wide(baseOf(one.path))
+			}
+		}
+		out = append(out, byte(len(name)), 0)
+		out = order.AppendUint16(order.AppendUint32(out, uint32(one.at[long])), uint16(one.above+1))
+		if out = append(out, name...); len(name)%2 == 1 {
+			out = append(out, 0)
+		}
+	}
+	return out
 }
 
 // descriptor describes the whole CD, once with short names (1) and once with
 // Joliet (2).
-func descriptor(kind byte, label string, all, table, folder, folderSize int) []byte {
+func descriptor(kind byte, label string, all, table, tableSectors, tableSize, folder, folderSize int) []byte {
 	text := func(value string, size int) []byte {
 		if kind == 2 {
 			filled := wide(value + strings.Repeat(" ", size))
@@ -148,9 +244,9 @@ func descriptor(kind byte, label string, all, table, folder, folderSize int) []b
 	}
 	out = append(out, escape...)
 	out = bothShort(bothShort(bothShort(out, 1), 1), sector)
-	out = both(out, 10) // The size of a path table with one folder.
+	out = both(out, tableSize)
 	out = binary.LittleEndian.AppendUint32(binary.LittleEndian.AppendUint32(out, uint32(table)), 0)
-	out = binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint32(out, uint32(table+1)), 0)
+	out = binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint32(out, uint32(table+tableSectors)), 0)
 	out = append(out, record([]byte{0}, folder, folderSize, 2)...)
 	out = append(out, text("", 128*4+37*3)...)
 	const never = "0000000000000000\x00"

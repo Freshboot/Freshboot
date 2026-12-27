@@ -3,6 +3,7 @@
 package systems
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sync"
 	"time"
@@ -65,14 +67,25 @@ type Job struct {
 	Downloads map[string]string
 	// Log takes everything that helps to find out what went wrong.
 	Log io.Writer
-	// Version can be set when the system has a more exact one.
-	Version string
+	// Windows is only there for Windows, and after the downloads.
+	Windows *Windows
+	// Made is what the build finds out about the system.
+	Made Made
 
 	watch   Watch
 	mu      sync.Mutex
 	now     protocol.BuildProgress
 	told    time.Time
 	started time.Time
+}
+
+// Made is what is only known once a system is built.
+type Made struct {
+	// Version is more exact than the one of the definition.
+	Version string             `json:"version,omitzero"`
+	Source  *protocol.MadeFrom `json:"source,omitzero"`
+	// ExpiresAt is when an evaluation ends.
+	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 }
 
 // NewJob is a build without a Factory, for tests of a Maker.
@@ -132,7 +145,10 @@ type Factory struct {
 	*Store
 	// Makers has one for each family that this host can build.
 	Makers map[string]Maker
+	// Uploads gives the content of a file that somebody uploaded to the server.
+	Uploads func(ctx context.Context, file protocol.FileRef, progress func(done int64)) (io.ReadCloser, error)
 
+	data        string
 	definitions []Definition
 	logger      *slog.Logger
 	downloads   downloads
@@ -144,7 +160,7 @@ var _ Builder = (*Factory)(nil)
 // deleted, but for builds that can go on.
 func NewFactory(data string, store *Store, makers map[string]Maker, log *slog.Logger) *Factory {
 	f := &Factory{
-		Store: store, Makers: makers, definitions: Definitions(), logger: log,
+		Store: store, Makers: makers, data: data, definitions: Definitions(), logger: log,
 		downloads: newDownloads(filepath.Join(data, "downloads")),
 	}
 	f.clean()
@@ -159,6 +175,7 @@ type unfinished struct {
 	// Done is the last step that lasts, and Starts how often it was started.
 	Done   string `json:"done"`
 	Starts int    `json:"starts"`
+	Made   Made   `json:"made,omitzero"`
 }
 
 // builds gives the folders of builds of a system.
@@ -226,8 +243,12 @@ func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none pro
 		return none, protocol.Errorf(protocol.CodeNotSupported, "This version can't build %s", order.System)
 	}
 	d := all[at]
+	order = f.renew(order)
+	if order.Source != nil && !d.Microsoft {
+		return none, protocol.Errorf(protocol.CodeBadRequest, "%s is always made from the files of its publisher", d.Name)
+	}
 	maker := f.Makers[d.Family]
-	if maker == nil || len(d.Downloads) == 0 {
+	if maker == nil || len(d.Downloads) == 0 && !d.Microsoft {
 		return none, protocol.Errorf(protocol.CodeNotSupported, "This version can't build %s yet", d.Name)
 	}
 	hash, err := d.hash()
@@ -237,7 +258,7 @@ func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none pro
 
 	folder, was := f.left(d.ID)
 	starts := was.Starts
-	if was.Hash != hash || was.Order.Refresh != order.Refresh || starts >= maxStarts {
+	if was.Hash != hash || was.Order.Refresh != order.Refresh || !reflect.DeepEqual(was.Order.Source, order.Source) || starts >= maxStarts {
 		was, starts = unfinished{}, 0
 	}
 	now := time.Now().UTC()
@@ -263,7 +284,7 @@ func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none pro
 	}
 	defer func() { _ = log.Close() }()
 	job := &Job{
-		Definition: d, Dir: dir, Downloads: map[string]string{}, Version: d.Version,
+		Definition: d, Dir: dir, Downloads: map[string]string{}, Made: was.Made,
 		Log: &limitedWriter{log, maxLog}, watch: watch, started: protocol.Now(),
 	}
 	defer func() {
@@ -287,13 +308,18 @@ func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none pro
 		}
 		defer done()
 		job.Old = old
+		// An update changes neither of them.
+		if used, err := f.read(d.ID); err == nil {
+			job.Made.Source, job.Made.ExpiresAt = used.System.Source, used.System.ExpiresAt
+		}
 	}
 	if err := f.steps(ctx, job, maker, &was); err != nil {
 		return none, err
 	}
 
 	made := d.System()
-	made.State, made.Version, made.BuiltAt = protocol.SystemReady, job.Version, protocol.Now()
+	made.State, made.Version, made.BuiltAt = protocol.SystemReady, cmp.Or(job.Made.Version, d.Version), protocol.Now()
+	made.Source, made.ExpiresAt = job.Made.Source, job.Made.ExpiresAt
 	made.DiskMb = int(diskUse(dir) >> 20)
 	if err := os.Remove(filepath.Join(dir, unfinishedFile)); err != nil {
 		return none, err
@@ -305,13 +331,31 @@ func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none pro
 	return made, nil
 }
 
+// renewBefore is how long before the end of an evaluation it is built again.
+const renewBefore = 14 * 24 * time.Hour
+
+// renew turns an update of an evaluation that ends soon into a new build, since
+// an update does not give it more time.
+func (f *Factory) renew(order Order) Order {
+	used, err := f.read(order.System)
+	if !order.Refresh || err != nil || used.System.ExpiresAt.IsZero() || time.Until(used.System.ExpiresAt) > renewBefore {
+		return order
+	}
+	order.Refresh = false
+	// When it only was the second choice, the first one gets another try.
+	if from := used.System.Source; from != nil && from.Why == "" && from.Kind == protocol.FromEvaluation {
+		order.Source = &protocol.BuildSource{Kind: protocol.FromEvaluation}
+	}
+	return order
+}
+
 func (f *Factory) steps(ctx context.Context, job *Job, maker Maker, was *unfinished) error {
 	steps := []Step{{ID: "space", Message: "Looking for free disk space", Do: func(context.Context) error {
 		return enoughSpace(job.Dir, job.Definition)
 	}}}
 	if job.Old == "" {
 		steps = append(steps, Step{ID: "download", Message: "Downloading " + job.Definition.Name, Do: func(ctx context.Context) error {
-			return f.download(ctx, job)
+			return f.download(ctx, job, was.Order.Source)
 		}})
 	}
 	own, end := maker.Make(job)
@@ -333,7 +377,7 @@ func (f *Factory) steps(ctx context.Context, job *Job, maker Maker, was *unfinis
 			return failed(step, err)
 		}
 		if step.Lasts {
-			was.Done, was.Starts = step.ID, 1
+			was.Done, was.Starts, was.Made = step.ID, 1, job.Made
 			if err := writeJSON(filepath.Join(job.Dir, unfinishedFile), was); err != nil {
 				return err
 			}
@@ -351,7 +395,7 @@ func failed(step Step, err error) error {
 	return protocol.Errorf("build_failed", "%s did not work: %s", step.Message, helper.Clean(err.Error(), 1000))
 }
 
-func (f *Factory) download(ctx context.Context, job *Job) error {
+func (f *Factory) download(ctx context.Context, job *Job, source *protocol.BuildSource) error {
 	files, err := job.Definition.Files()
 	if err != nil {
 		return err
@@ -368,6 +412,9 @@ func (f *Factory) download(ctx context.Context, job *Job) error {
 			return err
 		}
 		job.Downloads[one.ID] = path
+	}
+	if job.Definition.Microsoft {
+		return f.windows(ctx, job, source)
 	}
 	return nil
 }

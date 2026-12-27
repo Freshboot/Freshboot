@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -8,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -39,6 +41,9 @@ func buildSystems() error {
 	commonFlags(&s)
 	helperFlag(&s)
 	refresh := flag.Bool("refresh", false, "only update the packages of the system that is there")
+	from := flag.String("from", "", "what to build Windows from: publisher, evaluation or the path of an ISO file")
+	key := flag.String("key", "", "file with your license key for Windows, for an own ISO file")
+	pictures := flag.String("pictures", "", "folder that gets pictures of the screen while it builds")
 	accept := flag.String("accept", "", "licenses that you read and accept, like windows")
 	flag.Usage = func() {
 		fmt.Fprint(os.Stderr, systemsUsage, "\n")
@@ -75,7 +80,43 @@ func buildSystems() error {
 			order.Accepted = append(order.Accepted, protocol.Accepted{License: protocol.ID(license), At: protocol.Now()})
 		}
 	}
-	return s.build(ctx, store, order)
+	var err error
+	if order.Source, err = s.source(*from, *key); err != nil {
+		return err
+	}
+	return s.build(ctx, store, order, *pictures)
+}
+
+// source reads what somebody wants to build from. Files from elsewhere are linked
+// into the folder for them.
+func (s settings) source(from, keyFile string) (*protocol.BuildSource, error) {
+	source := &protocol.BuildSource{Kind: from}
+	if keyFile != "" {
+		key, err := os.ReadFile(keyFile)
+		if err != nil {
+			return nil, err
+		}
+		source.Key = strings.TrimSpace(string(key))
+	}
+	switch from {
+	case "", protocol.FromPublisher, protocol.FromEvaluation:
+		if from == "" && source.Key == "" {
+			return nil, nil //nolint:nilnil // Nil means that nobody cares.
+		}
+		return source, nil
+	}
+	path, err := filepath.Abs(from)
+	if err != nil {
+		return nil, err
+	}
+	source.Kind, source.Name = protocol.FromFile, filepath.Base(path)
+	folder := filepath.Join(s.data, systems.OwnFolder)
+	if filepath.Dir(path) == folder {
+		return source, nil
+	}
+	link := filepath.Join(folder, source.Name)
+	_ = os.Remove(link + ".new")
+	return source, errors.Join(os.MkdirAll(folder, 0o700), os.Symlink(path, link+".new"), os.Rename(link+".new", link))
 }
 
 func list(store *systems.Store) error {
@@ -93,7 +134,7 @@ func list(store *systems.Store) error {
 	return nil
 }
 
-func (s settings) build(ctx context.Context, store *systems.Store, order systems.Order) error {
+func (s settings) build(ctx context.Context, store *systems.Store, order systems.Order, pictures string) error {
 	all := systems.Definitions()
 	at := slices.IndexFunc(all, func(d systems.Definition) bool { return d.ID == order.System })
 	if at < 0 {
@@ -109,12 +150,12 @@ func (s settings) build(ctx context.Context, store *systems.Store, order systems
 		return err
 	}
 	defer desktops.Close()
-	factory := systems.NewFactory(s.data, store, map[string]systems.Maker{protocol.Linux: desktops}, s.log)
+	factory := systems.NewFactory(s.data, store, map[string]systems.Maker{protocol.Windows: desktops, protocol.Linux: desktops}, s.log)
 	work, cancel := context.WithCancelCause(context.Background())
 	defer cancel(nil)
 	// Whoever stops this command does not want the rest later.
 	defer context.AfterFunc(ctx, func() { cancel(systems.ErrCancelled) })()
-	made, err := factory.Build(work, order, &printer{})
+	made, err := factory.Build(work, order, &printer{pictures: pictures})
 	if errors.Is(err, context.Canceled) {
 		return systems.ErrCancelled
 	}
@@ -129,6 +170,9 @@ func (s settings) build(ctx context.Context, store *systems.Store, order systems
 type printer struct {
 	message string
 	percent float64
+	// pictures is a folder for pictures of the screen, or empty.
+	pictures string
+	stop     func()
 }
 
 // Progress implements systems.Watch.
@@ -146,4 +190,35 @@ func (p *printer) Progress(now protocol.BuildProgress) {
 }
 
 // Screen implements systems.Watch. A terminal can't show it.
-func (*printer) Screen(screen.Source) {}
+func (p *printer) Screen(source screen.Source) {
+	if p.stop != nil {
+		p.stop()
+		p.stop = nil
+	}
+	if p.pictures == "" || source == nil {
+		return
+	}
+	session, err := screen.New(source, screen.Options{})
+	if err != nil {
+		return
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	p.stop = stop
+	go p.keepPictures(ctx, session)
+}
+
+// keepPictures writes one whenever the screen looks different.
+func (p *printer) keepPictures(ctx context.Context, session *screen.Session) {
+	var last []byte
+	for ctx.Err() == nil {
+		picture, err := session.Screenshot(ctx)
+		if err == nil && !bytes.Equal(picture, last) {
+			last = picture
+			_ = os.WriteFile(filepath.Join(p.pictures, time.Now().Format("150405")+".png"), picture, 0o600)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(5 * time.Second):
+		}
+	}
+}

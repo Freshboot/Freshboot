@@ -1,0 +1,22 @@
+. .\common.ps1
+# What Windows made or turned on again meanwhile.
+Stop-Background
+
+Say 10 'Waiting for the index of the start menu'
+Start-Sleep 60
+
+Say 30 'Letting Defender look at everything once'
+# It uses half of the processor when nobody says something else.
+$half = (Get-MpPreference).ScanAvgCPULoadFactor
+Set-MpPreference -ScanAvgCPULoadFactor 100
+try { Start-MpScan -ScanType QuickScan } catch { Write-Output "Defender did not finish: $_" }
+Set-MpPreference -ScanAvgCPULoadFactor $half
+
+Say 80 'Cleaning up'
+Clear-DnsClientCache
+Clear-RecycleBin -Force -ErrorAction SilentlyContinue
+foreach ($folder in $env:TEMP, "$env:windir\Temp", "$env:windir\SoftwareDistribution\Download") {
+    Get-ChildItem $folder -Force -Exclude 'freshboot-setup' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+}
+Show-Version
+Say 100 'Done'

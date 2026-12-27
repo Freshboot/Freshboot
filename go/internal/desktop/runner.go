@@ -29,14 +29,20 @@ import (
 
 const (
 	// bootTime is how long a system may take to start and sign in before it is
-	// saved, and settleTime how long it may take after that to get quiet.
+	// saved, and updateTime how long it may take after that to get quiet.
 	bootTime   = 10 * time.Minute
-	settleTime = 3 * time.Minute
+	updateTime = 5 * time.Minute
 	// A system is quiet when it used less than quietShare of one processor and
-	// quietDisk bytes of its disk in each second of quietTime.
-	quietShare = 0.1
-	quietDisk  = 1 << 20
-	quietTime  = 5 * time.Second
+	// quietDisk bytes of its disk in each second of quietTime. Windows that does
+	// nothing still uses 0.15 when the server is a virtual machine itself.
+	quietShare        = 0.1
+	quietShareWindows = 0.25
+	quietDisk         = 1 << 20
+	quietTime         = 5 * time.Second
+	quietLimit        = 10 * time.Minute
+	// lateServices is how long after its start Windows still starts services. It
+	// begins with the ones that can wait after two minutes.
+	lateServices = 3 * time.Minute
 )
 
 // Config says where everything is.
@@ -213,6 +219,7 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 	}()
 	link := helper.New(v.Helper())
 	ended := func(err error) error { return errors.Join(err, v.Err()) }
+	started := time.Now()
 	boot, cancel := context.WithTimeout(ctx, bootTime)
 	defer cancel()
 	facts, err := signedIn(boot, link)
@@ -226,6 +233,11 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 	// in memory in every copy, which is faster.
 	if err := rehearse(boot, link); err != nil {
 		return ended(fmt.Errorf("could not set a name: %w", err))
+	}
+	if image.Profile == protocol.Windows {
+		if err := pause(ctx, time.Until(started.Add(lateServices))); err != nil {
+			return ended(err)
+		}
 	}
 	if err := r.quiet(ctx, image, v); err != nil {
 		return ended(err)
@@ -296,7 +308,7 @@ func (r *Runner) update(ctx context.Context, family string, link *helper.Link, f
 	}
 	defer func() { _ = program.Close() }()
 	r.config.Log.Info("updating the helper", "from", facts.Version)
-	ctx, cancel := context.WithTimeout(ctx, settleTime)
+	ctx, cancel := context.WithTimeout(ctx, updateTime)
 	defer cancel()
 	facts, err = link.Update(ctx, program, ours.size, ours.sha256)
 	for err == nil && session && !facts.Session {
@@ -318,7 +330,11 @@ func (r *Runner) quiet(ctx context.Context, image vm.Image, v *vm.VM) error {
 	if err != nil {
 		return err
 	}
-	for end := time.Now().Add(settleTime); time.Now().Before(end); {
+	share := quietShare
+	if image.Profile == protocol.Windows {
+		share = quietShareWindows
+	}
+	for end := time.Now().Add(quietLimit); time.Now().Before(end); {
 		since := time.Now()
 		if err := pause(ctx, quietTime); err != nil {
 			return err
@@ -332,7 +348,7 @@ func (r *Runner) quiet(ctx context.Context, image vm.Image, v *vm.VM) error {
 			return err
 		}
 		seconds := time.Since(since).Seconds()
-		if (cpuNow-cpu).Seconds() < quietShare*seconds && float64(diskNow-disk) < quietDisk*seconds {
+		if (cpuNow-cpu).Seconds() < share*seconds && float64(diskNow-disk) < quietDisk*seconds {
 			return nil
 		}
 		cpu, disk = cpuNow, diskNow

@@ -6,9 +6,12 @@ import type { RemoteHost } from "./remote-host.ts";
 const LOOK_MS = 10 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 const OLD_MS = 30 * DAY_MS;
+/** How long before its end an evaluation is made new. The host has the same. */
+const RENEW_MS = 14 * DAY_MS;
 
 /**
- * Updates systems that are a month old, when an admin turned that on. A host
+ * Updates systems that are a month old, when an admin turned that on. An
+ * evaluation that ends soon is always made new, or it would stop working. A host
  * does one at a time, and one that failed is tried again a day later.
  */
 export class SystemUpdates {
@@ -25,18 +28,18 @@ export class SystemUpdates {
   }
 
   private look() {
-    if (!this.settings.get("systems.monthlyUpdates")) return;
+    const monthly = this.settings.get("systems.monthlyUpdates");
     for (const host of this.hosts.list()) {
       const { enabled, systems } = host.toJSON();
       if (!host.settled || !enabled) continue;
       if (systems.some(({ build }) => build)) continue;
-      const old = systems.find(({ id, state, builtAt }) => {
+      const age = (time: string) => Date.now() - Date.parse(host.ourTime(time));
+      const old = systems.find(({ id, state, builtAt, expiresAt }) => {
         const tried = this.tried.get(`${host.id} ${id}`) ?? 0;
+        if (state !== "ready" || Date.now() - tried <= DAY_MS) return false;
         return (
-          state === "ready" &&
-          builtAt !== undefined &&
-          Date.now() - Date.parse(host.ourTime(builtAt)) > OLD_MS &&
-          Date.now() - tried > DAY_MS
+          (expiresAt !== undefined && age(expiresAt) > -RENEW_MS) ||
+          (monthly && builtAt !== undefined && age(builtAt) > OLD_MS)
         );
       });
       if (old) void this.update(host, old.id);
@@ -48,7 +51,7 @@ export class SystemUpdates {
     try {
       const params = { system, accepted: [], refresh: true };
       await host.request("systems.build", params);
-      log.info("updating a system that is a month old", {
+      log.info("updating a system", {
         host: host.id,
         system,
       });

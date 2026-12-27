@@ -55,6 +55,13 @@
           "licenses": ["windows"],
           "builtAt": "2026-12-26T18:00:00Z",
           "supportEndsAt": "2027-10-12T00:00:00Z",
+          "expiresAt": "2027-03-26T18:00:00Z",
+          "source": {
+            "kind": "evaluation",
+            "name": "26300.9457_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso",
+            "edition": "Windows 11 Enterprise Evaluation",
+            "why": "Microsoft does not give Windows 11 to the address of this server"
+          },
           "diskMb": 18400
         }
       }

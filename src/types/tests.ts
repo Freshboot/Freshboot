@@ -387,6 +387,8 @@ export const SystemOffer = System.pick({
       build: true,
       error: true,
       builtAt: true,
+      expiresAt: true,
+      source: true,
       diskMb: true,
     }).extend({
       id: Id,

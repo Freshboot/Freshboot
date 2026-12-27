@@ -83,7 +83,8 @@ type SystemsBuildParams struct {
 	Accepted []Accepted `json:"accepted"`
 	// Refresh updates the packages of the system that is there. Without it
 	// everything starts with a new download.
-	Refresh bool `json:"refresh,omitzero"`
+	Refresh bool         `json:"refresh,omitzero"`
+	Source  *BuildSource `json:"source,omitzero"`
 }
 
 // SystemsLogParams asks for the log of the last build, from a byte on.

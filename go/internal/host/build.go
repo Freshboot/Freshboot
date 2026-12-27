@@ -41,7 +41,7 @@ func (h *Host) BuildSystem(_ context.Context, params protocol.SystemsBuildParams
 			return none, protocol.Errorf("license_needed", "Somebody has to accept the license of %s first", system.Name)
 		}
 	}
-	h.startBuild(*system, systems.Order{System: system.ID, Refresh: params.Refresh, Accepted: params.Accepted})
+	h.startBuild(*system, systems.Order{System: system.ID, Refresh: params.Refresh, Accepted: params.Accepted, Source: params.Source})
 	return none, nil
 }
 
@@ -176,7 +176,7 @@ func (b *build) run(ctx context.Context, was protocol.System) {
 // withRoom waits until there is room for the build.
 func (b *build) withRoom(ctx context.Context, system protocol.System) (protocol.System, error) {
 	h := b.host
-	need := Room{system.Sizes[0].MemoryMb + overheadMb, buildDisk}
+	need := Room{system.Sizes[0].MemoryMb + overheadMb, systems.DiskToBuild(system.ID)}
 	if message := h.neverFits(need); message != "" {
 		return system, protocol.Errorf(protocol.CodeNoRoom, "%s", message)
 	}

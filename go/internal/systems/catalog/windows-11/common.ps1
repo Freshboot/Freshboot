@@ -1,0 +1,47 @@
+# For all scripts of Windows 11. They run as administrator, in the desktop of the
+# person who is signed in.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+function Say([int]$percent, [string]$text) { Write-Output "::progress $percent $text" }
+
+# Set-Value sets something in the registry. The key is made when it is missing.
+function Set-Value([string]$key, [string]$name, $value) {
+    $kind = if ($value -is [int]) { 'DWord' } else { 'String' }
+    if (-not (Test-Path -LiteralPath $key)) { New-Item -Path $key -Force | Out-Null }
+    New-ItemProperty -LiteralPath $key -Name $name -Value $value -PropertyType $kind -Force | Out-Null
+}
+
+# Invoke-Program runs a program that has to work.
+function Invoke-Program([string]$program) {
+    & $program @args
+    if ($LASTEXITCODE -ne 0) { throw "$program ended with $LASTEXITCODE" }
+}
+
+# Stop-Background runs background.ps1 as the system.
+function Stop-Background {
+    $name = 'Freshboot setup'
+    $action = New-ScheduledTaskAction powershell.exe "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File $PSScriptRoot\background.ps1"
+    Register-ScheduledTask $name -Action $action -User SYSTEM -Force | Out-Null
+    Start-ScheduledTask $name
+    # These two say that it did not start yet and that it runs.
+    do {
+        Start-Sleep 1
+        $result = (Get-ScheduledTaskInfo $name).LastTaskResult
+    } while ($result -in 267011, 267009)
+    Unregister-ScheduledTask $name -Confirm:$false
+    if ($result -ne 0) { throw "background.ps1 ended with $result" }
+    Get-Content "$PSScriptRoot\background.log"
+}
+
+# Show-Version says what was installed, and until when an evaluation works.
+function Show-Version {
+    $about = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    Write-Output "::version $($about.DisplayVersion) (build $($about.CurrentBuild).$($about.UBR))"
+    if ($about.EditionID -like '*Eval') {
+        $license = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' and PartialProductKey is not null"
+        $minutes = ($license | Measure-Object GracePeriodRemaining -Maximum).Maximum
+        if (-not $minutes) { throw 'The evaluation does not say when it ends' }
+        Write-Output "::expires $((Get-Date).ToUniversalTime().AddMinutes($minutes).ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+    }
+}

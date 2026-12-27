@@ -153,7 +153,7 @@ func (s settings) real(ctx context.Context, server, token string, memoryMb int, 
 	desktops, err := desktop.New(ctx, desktop.Config{Qemu: s.qemu, Data: s.data, Systems: store, Helpers: s.helpers, Log: s.log})
 	if err == nil {
 		runners[protocol.Windows], runners[protocol.Linux] = desktops, desktops
-		makers[protocol.Linux] = desktops
+		makers[protocol.Windows], makers[protocol.Linux] = desktops, desktops
 		end = desktops.Close
 	}
 	facts.Checks = append(facts.Checks, qemuCheck(desktops, err))
@@ -166,8 +166,10 @@ func (s settings) real(ctx context.Context, server, token string, memoryMb int, 
 	if err != nil {
 		return nil, end, err
 	}
+	factory := systems.NewFactory(s.data, store, makers, s.log)
+	factory.Uploads = files.Get
 	backend, err := host.New(host.Config{
-		Facts: facts, Data: s.data, Runners: runners, Builder: systems.NewFactory(s.data, store, makers, s.log), Files: files, Usage: meter.Usage,
+		Facts: facts, Data: s.data, Runners: runners, Builder: factory, Files: files, Usage: meter.Usage,
 		Reserve:  host.Room{MemoryMb: max(512, min(facts.MemoryMb/16, 2048)), DiskMb: reserveDisk},
 		MemoryMb: memoryMb,
 		Spares: func(system protocol.System) int {

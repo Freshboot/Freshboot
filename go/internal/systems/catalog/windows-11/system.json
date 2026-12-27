@@ -8,5 +8,25 @@
     { "cpus": 4, "memoryMb": 4096 },
     { "cpus": 4, "memoryMb": 8192 }
   ],
-  "licenses": ["windows"]
+  "diskGb": 64,
+  "buildGb": 45,
+  "account": { "user": "user", "password": "freshboot" },
+  "licenses": ["windows"],
+  "note": "Windows comes from Microsoft and is not activated. Having a license for it is up to you",
+  "microsoft": true,
+  "downloads": [
+    {
+      "id": "drivers",
+      "url": "https://fedorapeople.org/groups/virt/virtio-win/direct-downloads/archive-virtio/virtio-win-0.1.302-1/virtio-win-0.1.302.iso",
+      "sha256": "303f7ae40dad495d6ae474fdc571df58958a4dbc5c37a522d80f9a203867949d"
+    }
+  ],
+  "checks": [
+    { "name": "every device has a driver", "as": "admin", "run": "powershell -NoProfile -Command \"$bad = Get-PnpDevice -PresentOnly | Where-Object Status -ne 'OK'; $bad | Out-String; exit [int][bool]$bad\"" },
+    { "name": "names on the internet", "as": "user", "run": "powershell -NoProfile -Command \"Resolve-DnsName www.microsoft.com -ErrorAction Stop | Out-Null\"" },
+    { "name": "admin rights without a question", "as": "admin", "run": "net session" },
+    { "name": "a sound card", "as": "user", "run": "powershell -NoProfile -Command \"if (-not (Get-PnpDevice -Class AudioEndpoint -Status OK -ErrorAction Stop)) { exit 1 }\"" },
+    { "name": "Defender runs", "as": "user", "run": "powershell -NoProfile -Command \"$s = Get-MpComputerStatus; $s | Out-String; exit [int](-not $s.RealTimeProtectionEnabled)\"" },
+    { "name": "no answers of the setup left", "as": "admin", "run": "if exist %windir%\\Panther\\unattend.xml exit 1" }
+  ]
 }

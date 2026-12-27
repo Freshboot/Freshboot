@@ -39,6 +39,8 @@ type Order struct {
 	// with a new download.
 	Refresh  bool                `json:"refresh"`
 	Accepted []protocol.Accepted `json:"accepted"`
+	// Source is nil when nobody cares where it comes from.
+	Source *protocol.BuildSource `json:"source,omitzero"`
 }
 
 // Watch hears about a build while it runs.

@@ -7,7 +7,14 @@ import { z } from "zod";
 import { Code, Count, ErrorBody, Id, Message, Time } from "./common.ts";
 import { MachineState } from "./machines.ts";
 import { Connection, NetworkConditions, NetworkPolicy } from "./network.ts";
-import { MachineSize, System, SystemId, SystemLog } from "./systems.ts";
+import {
+  MachineSize,
+  ProductKey,
+  SourceKind,
+  System,
+  SystemId,
+  SystemLog,
+} from "./systems.ts";
 
 export const PROTOCOL_VERSION = 1;
 
@@ -154,6 +161,19 @@ export const hostMethods = {
        * everything starts with a new download.
        */
       refresh: z.boolean().optional(),
+      /**
+       * Only for Windows. Without it the host asks the publisher, and takes the
+       * evaluation when it is refused.
+       */
+      source: z
+        .object({
+          kind: SourceKind.optional(),
+          /** A file in the folder "iso" of the data folder. */
+          name: FileName.optional(),
+          file: FileRef.optional(),
+          key: ProductKey.optional(),
+        })
+        .optional(),
     }),
     result: Nothing,
   },

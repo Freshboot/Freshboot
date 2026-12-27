@@ -1,8 +1,14 @@
 import { expect, it } from "vitest";
+import type { System } from "../../../types/systems.ts";
 import { debian, person, playHost } from "../lib/machines.ts";
 import { refusal, testServer } from "../lib/server.ts";
 
-const windows = { ...debian, id: "windows-11", name: "Windows 11" };
+const windows: System = {
+  ...debian,
+  id: "windows-11",
+  name: "Windows 11",
+  family: "windows",
+};
 
 async function twoHosts() {
   const server = await testServer();
@@ -89,6 +95,66 @@ it("builds, cancels and deletes a system", async () => {
     "system.build_cancelled",
     "system.build_started",
   ]);
+});
+
+it("builds Windows from an own file", async () => {
+  const { first, me, server } = await twoHosts();
+  const windows = "/hosts/builtin/systems/windows-11/build";
+  const accepted = ["windows"];
+  const uploaded = await fetch(`${server.url}/api/v1/uploads?name=Win11.iso`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: "not really",
+  });
+  const { id } = (await uploaded.json()) as { id: string };
+  const key = "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE";
+  await me.must(`POST ${windows}`, {
+    accepted,
+    source: { kind: "file", upload: id, key },
+  });
+  await me.must(`POST ${windows}`, {
+    accepted,
+    source: { kind: "file", name: "mine.iso" },
+  });
+  const sent = first
+    .sent("systems.build")
+    .map(
+      ({ params }) =>
+        (params as { source: { file?: { path: string } } }).source,
+    );
+  expect(sent).toEqual([
+    {
+      kind: "file",
+      key,
+      file: expect.objectContaining({ name: "Win11.iso", size: 10 }) as unknown,
+    },
+    { kind: "file", name: "mine.iso" },
+  ]);
+  const { items } = await me.must("GET /audit?limit=2");
+  expect(items[0].details).toMatchObject({ source: "file" });
+  expect(JSON.stringify(items)).not.toContain(key);
+
+  for (const source of [
+    { kind: "file" },
+    { kind: "file", name: "../secret" },
+    { kind: "file", name: "a.iso", upload: id },
+    { kind: "file", name: "a.iso", key: "guess" },
+    { kind: "evaluation", key },
+    { kind: "publisher", name: "a.iso" },
+    { kind: "elsewhere" },
+  ]) {
+    const { status } = await me.ask(`POST ${windows}`, { accepted, source });
+    expect(status, JSON.stringify(source)).toBe(400);
+  }
+  const evaluation = { source: { kind: "evaluation" } };
+  const others = [
+    [windows, { ...evaluation, refresh: true }],
+    ["/hosts/builtin/systems/debian-13/build", evaluation],
+  ] as const;
+  for (const [url, body] of others) {
+    expect((await me.ask(`POST ${url}`, body)).status).toBe(400);
+  }
+  expect(first.sent("systems.build")).toHaveLength(2);
 });
 
 it("updates a system and shows the log of a build", async () => {

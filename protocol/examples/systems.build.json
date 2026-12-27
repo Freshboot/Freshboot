@@ -26,6 +26,39 @@
         "accepted": [],
         "refresh": true
       }
+    },
+    {
+      "type": "request",
+      "id": "s_45",
+      "method": "systems.build",
+      "params": {
+        "system": "windows-11",
+        "accepted": [
+          { "license": "windows", "by": "ada", "at": "2026-12-26T18:00:00Z" }
+        ],
+        "source": {
+          "kind": "file",
+          "file": {
+            "name": "Win11.iso",
+            "size": 9047330816,
+            "sha256": "bd4307df32bc8af33b39ccecb1174aeb345386630f89a2b86c7a4e36b55ea650",
+            "path": "/host/v1/files/token"
+          },
+          "key": "AAAAA-BBBBB-CCCCC-DDDDD-EEEEE"
+        }
+      }
+    },
+    {
+      "type": "request",
+      "id": "s_46",
+      "method": "systems.build",
+      "params": {
+        "system": "windows-11",
+        "accepted": [
+          { "license": "windows", "by": "ada", "at": "2026-12-26T18:00:00Z" }
+        ],
+        "source": { "kind": "file", "name": "Win11.iso" }
+      }
     }
   ],
   "responses": [

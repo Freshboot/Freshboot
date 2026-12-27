@@ -34,6 +34,22 @@ export const SystemLog = z.object({
 
 export const SystemState = z.enum(["not_built", "building", "ready", "failed"]);
 
+/** Where a system can be made from. "publisher" is the normal way. */
+export const SourceKind = z.enum(["publisher", "evaluation", "file"]);
+
+/** A license key of Windows. */
+export const ProductKey = z.string().regex(/^[A-Z0-9]{5}(-[A-Z0-9]{5}){4}$/);
+
+/** What a system was made from. */
+export const MadeFrom = z.object({
+  kind: SourceKind,
+  name: z.string().max(500),
+  /** Like "Windows 11 Pro". */
+  edition: z.string().max(100).optional(),
+  /** Why the normal way did not work. */
+  why: Message.optional(),
+});
+
 /** One system as one host has it. */
 export const System = z.object({
   id: SystemId,
@@ -63,6 +79,9 @@ export const System = z.object({
   error: ErrorBody.optional(),
   builtAt: Time.optional(),
   supportEndsAt: Time.optional(),
+  /** When an evaluation stops working. It is built again before that. */
+  expiresAt: Time.optional(),
+  source: MadeFrom.optional(),
   diskMb: Count.optional(),
 });
 export type System = z.infer<typeof System>;

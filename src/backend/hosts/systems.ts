@@ -25,6 +25,7 @@ export class Systems {
       const { settled: connected } = host;
       for (const system of systems) {
         const { id, state, build, error, builtAt, diskMb } = system;
+        const { expiresAt, source } = system;
         const usable = connected && enabled && state === "ready";
         const offer = offers.get(id) ?? {
           ...system,
@@ -43,6 +44,8 @@ export class Systems {
           build,
           error,
           builtAt,
+          expiresAt,
+          source,
           diskMb,
         });
         offers.set(id, offer);

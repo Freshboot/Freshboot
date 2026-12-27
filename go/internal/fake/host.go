@@ -73,11 +73,28 @@ func (nothing) Get(context.Context, protocol.FileRef, func(int64)) (io.ReadClose
 
 type builder struct{}
 
-func built(system protocol.System) protocol.System {
+// evaluationTime is how long Windows works after a build from the evaluation.
+const evaluationTime = 90 * 24 * time.Hour
+
+func built(system protocol.System, from *protocol.BuildSource) protocol.System {
 	system.State = protocol.SystemReady
 	system.BuiltAt = protocol.Now()
 	system.DiskMb = 8000
 	system.Error = nil
+	if system.Family != protocol.Windows {
+		return system
+	}
+	system.Source = &protocol.MadeFrom{Kind: protocol.FromPublisher, Name: "Win11_English_x64.iso", Edition: "Windows 11 Pro"}
+	switch {
+	case from == nil:
+	case from.Kind == protocol.FromEvaluation:
+		system.Source = &protocol.MadeFrom{Kind: from.Kind, Name: "Win11_Evaluation_x64.iso", Edition: "Windows 11 Enterprise Evaluation"}
+		system.ExpiresAt = protocol.Now().Add(evaluationTime)
+	case from.File != nil:
+		system.Source.Kind, system.Source.Name = from.Kind, from.File.Name
+	case from.Name != "":
+		system.Source.Kind, system.Source.Name = from.Kind, from.Name
+	}
 	return system
 }
 
@@ -85,7 +102,7 @@ func built(system protocol.System) protocol.System {
 func (builder) List() ([]protocol.System, error) {
 	all := systems.Catalog()
 	for i := range all {
-		all[i] = built(all[i])
+		all[i] = built(all[i], nil)
 	}
 	return all, nil
 }
@@ -121,7 +138,7 @@ func (builder) Build(ctx context.Context, order systems.Order, watch systems.Wat
 			}
 		}
 	}
-	return built(system), nil
+	return built(system, order.Source), nil
 }
 
 // Unfinished implements systems.Builder.

@@ -1,7 +1,13 @@
 import { z } from "zod";
 import { PageQuery, pageOf } from "../../../types/api.ts";
 import { Id } from "../../../types/common.ts";
-import { SystemId, SystemLog } from "../../../types/systems.ts";
+import {
+  ProductKey,
+  SourceKind,
+  SystemId,
+  SystemLog,
+} from "../../../types/systems.ts";
+import { FileName } from "../../../types/host-protocol.ts";
 import { SystemOffer } from "../../../types/tests.ts";
 import type { AuditAction } from "../../../types/audit.ts";
 import type { Actor } from "../../audit/audit.ts";
@@ -12,9 +18,40 @@ import { defineRoute, type Route } from "../../http/route.ts";
 import type { Services } from "../../services.ts";
 import type { RemoteHost } from "../remote-host.ts";
 
+/** How long uploads are kept. */
+const UPLOAD_MS = 6 * 60 * 60_000;
+
+const BuildSource = z
+  .object({
+    kind: SourceKind,
+    /** For "file": a file in the folder "iso" of the data folder of the host. */
+    name: FileName.optional(),
+    /** For "file": the ID of an upload. */
+    upload: Id.optional(),
+    /** Your own license key, if you have one. It is only used for this build. */
+    key: ProductKey.optional(),
+  })
+  .refine(
+    ({ kind, name, upload }) =>
+      kind === "file"
+        ? (name === undefined) !== (upload === undefined)
+        : name === undefined && upload === undefined,
+    "A file needs either a name or an upload",
+  )
+  .refine(
+    ({ kind, key }) => kind !== "evaluation" || key === undefined,
+    "The evaluation has no key",
+  );
+
 const onHost = z.object({ id: Id, system: SystemId });
 
-export function systemRoutes({ audit, hosts, systems }: Services): Route[] {
+export function systemRoutes({
+  audit,
+  hostFiles,
+  hosts,
+  systems,
+  uploads,
+}: Services): Route[] {
   const find = ({ id, system: wanted }: z.infer<typeof onHost>) => {
     const host = hosts.get(id);
     const system = host.toJSON().systems.find((one) => one.id === wanted);
@@ -71,21 +108,48 @@ export function systemRoutes({ audit, hosts, systems }: Services): Route[] {
          * than a new build and needs no license again.
          */
         refresh: z.boolean().default(false),
+        /**
+         * What to make Windows from. Without it the host downloads it from
+         * Microsoft, and takes the 90 day evaluation when Microsoft refuses.
+         */
+        source: BuildSource.optional(),
       }),
       handle: async ({ params, body, caller, client }) => {
-        const { accepted, refresh } = body;
+        const { accepted, refresh, source } = body;
         const { host, system } = find(params);
+        if (source && (refresh || system.family !== "windows")) {
+          throw new Problem(
+            "bad_request",
+            "Only a new build of Windows can have a source",
+          );
+        }
+        const { upload, ...from } = source ?? {};
+        const offered =
+          upload === undefined
+            ? undefined
+            : hostFiles.offer(host.id, uploads.get(upload, userOf(caller).id));
         const by = userOf(caller).name;
         const at = new Date().toISOString();
-        await host.request("systems.build", {
-          system: system.id,
-          accepted: accepted.map((license) => ({ license, by, at })),
-          refresh,
-        });
+        try {
+          await host.request("systems.build", {
+            system: system.id,
+            accepted: accepted.map((license) => ({ license, by, at })),
+            refresh,
+            ...(source && { source: { ...from, file: offered?.ref } }),
+          });
+        } catch (error) {
+          offered?.withdraw();
+          throw error;
+        }
+        // The host fetches it while it builds.
+        if (offered) setTimeout(offered.withdraw, UPLOAD_MS).unref();
         const action = refresh
           ? "system.update_started"
           : "system.build_started";
-        write({ caller, client }, action, host, system, { accepted });
+        write({ caller, client }, action, host, system, {
+          accepted,
+          ...(source && { source: source.kind }),
+        });
       },
     }),
     defineRoute({

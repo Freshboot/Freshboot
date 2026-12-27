@@ -33,11 +33,11 @@ import (
 )
 
 const (
-	// firstBoot is how long the installer of a system may take until our helper
-	// answers, and setupTime how long the scripts after it may take.
-	firstBoot = 15 * time.Minute
+	// setupTime is how long the scripts may take after the installer.
 	setupTime = 2 * time.Hour
-	offTime   = 5 * time.Minute
+	// offTime is how long a system may take to turn off, and to start again.
+	// Windows installs updates in both.
+	offTime   = 30 * time.Minute
 	checkTime = 2 * time.Minute
 	// startedTime is how long the checks may fail after a start.
 	startedTime = time.Minute
@@ -47,31 +47,65 @@ const (
 	calmTime = 15 * time.Second
 	// seedImage is the CD that a system is installed with.
 	seedImage = "seed.iso"
-	// Folder and program names inside a Linux machine.
-	setupFolder = "/run/freshboot-setup"
-	linuxHelper = "/usr/libexec/freshboot-helper"
 )
+
+// family has what is different about building Windows and Linux.
+type family struct {
+	message string
+	// firstBoot is how long the installer may take until our helper answers.
+	firstBoot time.Duration
+	// media gives the CDs for the installer. It can write some into the folder
+	// of the system, and changes the disk when the system comes as one.
+	media func(b *build) ([]string, error)
+	// during goes on while the installer runs.
+	during func(ctx context.Context, b *build)
+	// Then the names of the scripts, and commands as administrator: unpack puts
+	// a tar into a new folder, script runs a file in it, and off deletes it,
+	// gives free space back to the host and turns the system off.
+	kind, unpack, script, restart, off string
+	// installs is what the installer may reach. Without the internet, Windows
+	// can't download its updates before the first desktop.
+	installs protocol.NetworkPolicy
+	// again boots once more without the CDs before the scripts run.
+	again bool
+}
+
+var families = map[string]family{protocol.Linux: linux, protocol.Windows: windows}
+
+const linuxSetup = "/run/freshboot-setup"
+
+var linux = family{
+	message: "Starting the cloud image", firstBoot: 15 * time.Minute,
+	media: (*build).cloudInit, installs: internet,
+	kind:    ".sh",
+	unpack:  "rm -rf " + linuxSetup + " && mkdir -p " + linuxSetup + " && tar -x -C " + linuxSetup,
+	script:  "cd " + linuxSetup + " && FRESHBOOT_USER='%s' FRESHBOOT_PASSWORD='%s' sh %s 2>&1",
+	restart: "systemctl --no-block reboot",
+	off:     "rm -rf " + linuxSetup + "; sync; fstrim --all --verbose; systemctl --no-block poweroff",
+}
 
 // internet is what a machine may reach while it is built.
 var internet = protocol.NetworkPolicy{Mode: protocol.NetworkInternet}
 
-// Make implements systems.Maker for Linux. A system is made from the cloud
-// image of its publisher. The files in its folder say how:
+// Make implements systems.Maker. Linux is made from the cloud image of its
+// publisher and Windows from its CD. The files in the folder of a system say how,
+// with .sh for Linux and .ps1 for Windows:
 //
-//	seed/       what cloud-init gets. It only has to run "install" of the helper
-//	setup.sh    makes a desktop out of the cloud image, as root
-//	update.sh   brings the packages up to date, for a refresh
-//	finish.sh   runs in the finished desktop before it is saved, as root
+//	seed/    what cloud-init or the setup of Windows gets. It only has to run
+//	         "install" of the helper
+//	setup    makes a finished desktop, as administrator
+//	update   brings everything up to date, for a refresh
+//	finish   runs in the finished desktop before it is saved, as administrator
 //
 // A line "::progress 40 Installing the desktop" from a script is shown to the
-// person who waits.
+// person who waits. "::version" and "::expires" say something about the system.
 func (r *Runner) Make(job *systems.Job) ([]systems.Step, func()) {
-	b := &build{runner: r, job: job}
-	first := systems.Step{ID: "install", Message: "Starting the cloud image", Do: b.install}
-	script, message := "setup.sh", "Installing the desktop"
+	b := &build{runner: r, job: job, family: families[job.Definition.Family]}
+	first := systems.Step{ID: "install", Message: b.family.message, Do: b.install}
+	script, message := "setup", "Setting up the desktop"
 	if job.Old != "" {
 		first.Message = "Starting a copy of " + job.Definition.Name
-		script, message = "update.sh", "Updating every package"
+		script, message = "update", "Installing updates"
 	}
 	return []systems.Step{
 		first,
@@ -87,6 +121,7 @@ func (r *Runner) Make(job *systems.Job) ([]systems.Step, func()) {
 type build struct {
 	runner *Runner
 	job    *systems.Job
+	family family
 
 	vm     *vm.VM
 	wall   netwall.Link
@@ -109,12 +144,16 @@ func (b *build) end() {
 
 func (b *build) boot(ctx context.Context, image vm.Image, media ...string) (err error) {
 	d := b.job.Definition
+	network := internet
+	if len(media) > 0 {
+		network = b.family.installs
+	}
 	spec := vm.Spec{Machine: protocol.ID("build-" + string(d.ID)), Size: d.Sizes[0], Display: savedDisplay, Media: media}
 	v, err := b.runner.engine.Build(ctx, image, spec)
 	if err != nil {
 		return err
 	}
-	wall, err := b.runner.wall.Attach(v.Network(), internet, func(protocol.Connection) {})
+	wall, err := b.runner.wall.Attach(v.Network(), network, func(protocol.Connection) {})
 	if err != nil {
 		return errors.Join(err, v.Close())
 	}
@@ -148,30 +187,58 @@ func (b *build) install(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		seed := filepath.Join(b.job.Dir, seedImage)
-		if err := b.seed(seed); err != nil {
+		defer func() { _ = os.Remove(b.seedPath()) }()
+		if media, err = b.family.media(b); err != nil {
 			return err
 		}
-		defer func() { _ = os.Remove(seed) }()
-		media = append(media, seed)
 	}
 	if err := b.boot(ctx, image, media...); err != nil {
 		return err
 	}
-	return b.alive(ctx, firstBoot, func(ctx context.Context) error {
+	err := b.alive(ctx, b.family.firstBoot, func(ctx context.Context) error {
+		if b.family.during != nil && len(media) > 0 {
+			during, stop := context.WithCancel(ctx)
+			defer stop()
+			go b.family.during(during, b)
+		}
 		facts, err := b.helper.Connect(ctx)
 		if err != nil {
 			return fmt.Errorf("the helper did not answer: %w", err)
 		}
 		return b.runner.update(ctx, d.Family, b.helper, facts, false)
 	})
+	if err != nil || !b.family.again || len(media) == 0 {
+		return err
+	}
+	b.job.Progress(-1, "Starting it without the CD")
+	if err := b.off(ctx); err != nil {
+		return err
+	}
+	if err := b.boot(ctx, image); err != nil {
+		return err
+	}
+	return b.alive(ctx, bootTime, func(ctx context.Context) error {
+		_, err := signedIn(ctx, b.helper)
+		return err
+	})
 }
 
-// seed writes the CD for cloud-init, with the helper on it.
-func (b *build) seed(path string) error {
+func (b *build) seedPath() string { return filepath.Join(b.job.Dir, seedImage) }
+
+// cloudInit gives cloud-init its CD, with the helper on it.
+func (b *build) cloudInit() ([]string, error) {
+	files, err := b.seedFiles()
+	if err != nil {
+		return nil, err
+	}
+	return []string{b.seedPath()}, b.writeSeed("cidata", files)
+}
+
+// seedFiles are the files for the installer, and the helper.
+func (b *build) seedFiles() (map[string][]byte, error) {
 	all, err := b.job.Definition.Files()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	files := map[string][]byte{}
 	for name, content := range all {
@@ -181,16 +248,19 @@ func (b *build) seed(path string) error {
 	}
 	program := b.runner.helpers[b.job.Definition.Family]
 	if program.sha256 == "" {
-		return fmt.Errorf("the helper is missing: %s", program.path)
+		return nil, fmt.Errorf("the helper is missing: %s", program.path)
 	}
-	if files["freshboot-helper"], err = os.ReadFile(program.path); err != nil {
-		return err
-	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) //nolint:gosec // Our own folder.
+	name := "freshboot-helper" + filepath.Ext(program.path)
+	files[name], err = os.ReadFile(program.path)
+	return files, err
+}
+
+func (b *build) writeSeed(label string, files map[string][]byte) error {
+	file, err := os.OpenFile(b.seedPath(), os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
-	return errors.Join(iso.Write(file, "cidata", files), file.Close())
+	return errors.Join(iso.Write(file, label, files), file.Close())
 }
 
 // alive limits the time of something and says when the machine ended instead.
@@ -231,12 +301,13 @@ func (b *build) setup(ctx context.Context, script string) error {
 		if err := b.restart(ctx); err != nil {
 			return err
 		}
-		return b.script(ctx, "finish.sh")
+		return b.script(ctx, "finish")
 	})
 }
 
 // script puts the files of the system into the machine and runs one of them.
 func (b *build) script(ctx context.Context, name string) error {
+	name += b.family.kind
 	files, err := b.job.Definition.Files()
 	if err != nil {
 		return err
@@ -255,12 +326,11 @@ func (b *build) script(ctx context.Context, name string) error {
 		return err
 	}
 	out := &progressLines{job: b.job}
-	line := fmt.Sprintf("rm -rf %[1]s && mkdir -p %[1]s && tar -x -C %[1]s", setupFolder)
-	if err := b.run(ctx, helper.Command{Line: line, Stdin: &packed}); err != nil {
+	if err := b.run(ctx, helper.Command{Line: b.family.unpack, Stdin: &packed}); err != nil {
 		return fmt.Errorf("could not copy the setup files: %w", err)
 	}
 	account := cmp.Or(b.job.Definition.Account, &protocol.Account{})
-	line = fmt.Sprintf("cd %s && FRESHBOOT_USER='%s' FRESHBOOT_PASSWORD='%s' sh %s 2>&1", setupFolder, account.User, account.Password, path.Base(name))
+	line := fmt.Sprintf(b.family.script, account.User, account.Password, path.Base(name))
 	if err := b.run(ctx, helper.Command{Line: line, Stdout: out}); err != nil {
 		return fmt.Errorf("%s: %w: %s", name, err, out.last)
 	}
@@ -285,8 +355,12 @@ func (b *build) run(ctx context.Context, command helper.Command) error {
 
 // restart restarts the system and waits until somebody is signed in again.
 func (b *build) restart(ctx context.Context) error {
+	select {
+	case <-b.vm.Restarted(): // One from before.
+	default:
+	}
 	// The answer may not come any more.
-	_, _ = b.helper.Run(ctx, helper.Command{Line: "systemctl --no-block reboot", As: protocol.AsAdmin, Stdout: io.Discard, Stderr: io.Discard})
+	_, _ = b.helper.Run(ctx, helper.Command{Line: b.family.restart, As: protocol.AsAdmin, Stdout: io.Discard, Stderr: io.Discard})
 	wait, cancel := context.WithTimeout(ctx, offTime)
 	defer cancel()
 	select {
@@ -294,7 +368,7 @@ func (b *build) restart(ctx context.Context) error {
 	case <-wait.Done():
 		return errors.New("the system did not restart")
 	}
-	boot, cancel := context.WithTimeout(ctx, bootTime)
+	boot, cancel := context.WithTimeout(ctx, offTime)
 	defer cancel()
 	_, err := signedIn(boot, b.helper)
 	return err
@@ -305,9 +379,13 @@ func (b *build) check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// What was deleted goes back to the host.
-	err = b.alive(ctx, offTime, func(ctx context.Context) error {
-		return b.run(ctx, helper.Command{Line: "rm -rf " + setupFolder + "; sync; fstrim --all --verbose; systemctl --no-block poweroff"})
+	return b.off(ctx)
+}
+
+// off turns the system off and closes the machine.
+func (b *build) off(ctx context.Context) error {
+	err := b.alive(ctx, offTime, func(ctx context.Context) error {
+		return b.run(ctx, helper.Command{Line: b.family.off})
 	})
 	if err != nil {
 		return err
@@ -488,7 +566,13 @@ type progressLines struct {
 	last string
 }
 
-const progressMark = "::progress "
+// What a script can say. The version is more exact than what we know before, and
+// the end is when an evaluation stops working.
+const (
+	progressMark = "::progress "
+	versionMark  = "::version "
+	expiresMark  = "::expires "
+)
 
 func (p *progressLines) Write(data []byte) (int, error) {
 	for part := range bytes.Lines(data) {
@@ -506,6 +590,12 @@ func (p *progressLines) Write(data []byte) (int, error) {
 }
 
 func (p *progressLines) take(line string) {
+	if version, found := strings.CutPrefix(line, versionMark); found {
+		p.job.Made.Version = helper.Clean(version, 50)
+	}
+	if end, found := strings.CutPrefix(line, expiresMark); found {
+		p.job.Made.ExpiresAt, _ = time.Parse(time.RFC3339, end)
+	}
 	rest, found := strings.CutPrefix(line, progressMark)
 	if !found {
 		if line != "" {

@@ -49,6 +49,21 @@ it("updates one system that is a month old", async () => {
   expect(request).not.toHaveBeenCalled();
 });
 
+it("makes an evaluation new before it ends, also without monthly updates", async () => {
+  const { request, updates } = start(
+    [
+      { ...debian, id: "fine", builtAt: daysAgo(80), expiresAt: daysAgo(-15) },
+      { ...debian, id: "ends", builtAt: daysAgo(1), expiresAt: daysAgo(-13) },
+    ],
+    { on: false },
+  );
+  await vi.advanceTimersByTimeAsync(DAY / 2);
+  expect(request.mock.calls).toEqual([
+    ["systems.build", { system: "ends", accepted: [], refresh: true }],
+  ]);
+  updates.close();
+});
+
 it("leaves systems alone", async () => {
   const old = { ...debian, builtAt: daysAgo(90) };
   const build = {

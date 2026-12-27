@@ -68,5 +68,39 @@ type System struct {
 	Error         *Error         `json:"error,omitzero"`
 	BuiltAt       time.Time      `json:"builtAt,omitzero"`
 	SupportEndsAt time.Time      `json:"supportEndsAt,omitzero"`
-	DiskMb        int            `json:"diskMb,omitzero"`
+	// ExpiresAt is when an evaluation ends. It is built again before that.
+	ExpiresAt time.Time `json:"expiresAt,omitzero"`
+	Source    *MadeFrom `json:"source,omitzero"`
+	DiskMb    int       `json:"diskMb,omitzero"`
+}
+
+// Kinds of sources.
+const (
+	// FromPublisher is the normal way.
+	FromPublisher = "publisher"
+	// FromEvaluation is a version of the publisher that ends after a while.
+	FromEvaluation = "evaluation"
+	// FromFile is a file that somebody has.
+	FromFile = "file"
+)
+
+// BuildSource says what to build a system from. Without a kind it is the first
+// one that works.
+type BuildSource struct {
+	Kind string `json:"kind,omitzero"`
+	// Name is a file in the folder iso of the host, and File one from the server.
+	Name string   `json:"name,omitzero"`
+	File *FileRef `json:"file,omitzero"`
+	// Key is a license key. It is a secret.
+	Key string `json:"key,omitzero"`
+}
+
+// MadeFrom is what a system was built from.
+type MadeFrom struct {
+	Kind string `json:"kind"`
+	// Name is the file.
+	Name    string `json:"name"`
+	Edition string `json:"edition,omitzero"`
+	// Why says what was wrong with the better source.
+	Why string `json:"why,omitzero"`
 }
