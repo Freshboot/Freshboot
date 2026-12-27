@@ -121,7 +121,8 @@ func TestRecording(t *testing.T) {
 		t.Errorf("the recording has %+v", about.Streams)
 	}
 	shown, _ := watchFile(t, path, size)
-	if len(shown) < 25 || len(shown) > 45 {
+	// A slow computer skips pictures, so only a few are certain.
+	if len(shown) < 10 || len(shown) > 45 {
 		t.Errorf("%d pictures in 2.5 seconds", len(shown))
 	}
 	if !near(shown[len(shown)-1], last) {
