@@ -501,12 +501,16 @@ func (h *Host) Clipboard(_ context.Context, params protocol.ClipboardParams) (pr
 }
 
 // Screenshot keeps the current picture.
-func (h *Host) Screenshot(_ context.Context, params protocol.MachineParams) (protocol.ArtifactResult, error) {
+func (h *Host) Screenshot(ctx context.Context, params protocol.MachineParams) (protocol.ArtifactResult, error) {
 	m, _, run, err := h.open(params.Machine)
 	if err != nil {
 		return protocol.ArtifactResult{}, err
 	}
-	content, err := m.screen.png()
+	session, err := m.screen.show()
+	if err != nil {
+		return protocol.ArtifactResult{}, err
+	}
+	content, err := session.Screenshot(ctx)
 	if err != nil {
 		return protocol.ArtifactResult{}, err
 	}

@@ -51,7 +51,7 @@ func TestMachineFramesMatchTheSharedFile(t *testing.T) {
 			{X: 0, Y: 0, Width: 1280, Height: 800, Format: TilePNG, Data: []byte{0x89}},
 		}}.Encode(),
 		"tiles with more to come": Tiles{Sequence: 8, Time: 1, More: true}.Encode(),
-		"video":                   Video{Sequence: 9, Time: 33_000, KeyFrame: true, Data: []byte{0, 0, 0, 1, 0x67}}.Encode(),
+		"video":                   Video{Sequence: 9, Time: 33_000, KeyFrame: true, X: 64, Y: 128, Width: 640, Height: 256, Data: []byte{0, 0, 0, 1, 0x67}}.Encode(),
 		"audio":                   Audio{Time: 20_000, Data: []byte{0xfc, 1, 2}}.Encode(),
 		"cursor hidden":           CursorHidden(),
 		"cursor shape":            CursorShape{Width: 24, Height: 32, HotX: 1, HotY: 2, PNG: []byte{0x89, 0x50}}.Encode(),

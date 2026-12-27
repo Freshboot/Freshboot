@@ -115,6 +115,15 @@ export type ScreenFrame =
       sequence: number;
       time: number;
       keyFrame: boolean;
+      /**
+       * The part of the picture that is new. Draw only this, since tiles may
+       * have made the rest sharper. Without a size nothing is drawn, but the
+       * decoder still needs the data.
+       */
+      x: number;
+      y: number;
+      width: number;
+      height: number;
       /** H.264 in Annex B form. */
       data: Uint8Array;
     }
@@ -224,6 +233,10 @@ export function readFrame(bytes: Uint8Array): ScreenFrame | null {
         sequence: from.u32(),
         time: from.u64(),
         keyFrame: (from.u8() & 1) !== 0,
+        x: from.u16(),
+        y: from.u16(),
+        width: from.u16(),
+        height: from.u16(),
         data: from.rest(),
       };
     case FrameType.audio:

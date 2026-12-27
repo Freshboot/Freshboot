@@ -217,19 +217,28 @@ func TestBuildNeedsALicenseAndEndsReady(t *testing.T) {
 func TestScreenShowsKeysAndPointer(t *testing.T) {
 	for _, system := range New("test").systems {
 		d := newDisplay(system, protocol.Display{Width: 800, Height: 600}, func() {}, func(string) {})
-		d.reset()
-		empty, err := d.png()
-		if err != nil {
-			t.Fatal(err)
-		}
+		empty := d.picture(0)
 		d.input(protocol.KeyInput{Code: protocol.KeyCodes["KeyA"], Down: true})
 		d.input(protocol.PointerInput{X: 100, Y: 100})
-		used, err := d.png()
-		if err != nil || bytes.Equal(empty, used) {
-			t.Errorf("%s: input does not show: %v", system.ID, err)
+		if used := d.picture(0); bytes.Equal(empty.Pix, used.Pix) {
+			t.Errorf("%s: input does not show", system.ID)
 		}
-		if _, err := png.Decode(bytes.NewReader(used)); err != nil {
-			t.Error(err)
-		}
+	}
+}
+
+func TestScreenshot(t *testing.T) {
+	h, _ := start(t)
+	open(t, h, "debian-13", protocol.Limits{})
+	time.Sleep(openTime + 50*time.Millisecond)
+	taken, err := h.Screenshot(t.Context(), protocol.MachineParams{Machine: "m"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	picture, err := png.Decode(bytes.NewReader(h.artifacts[0].content))
+	if err != nil || picture.Bounds().Dx() != 1280 || taken.Artifact.Size == 0 {
+		t.Errorf("the screenshot is broken: %v", err)
+	}
+	if _, err := h.CloseMachine(t.Context(), protocol.MachineParams{Machine: "m"}); err != nil {
+		t.Error(err)
 	}
 }

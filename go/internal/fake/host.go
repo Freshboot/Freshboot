@@ -6,6 +6,7 @@
 //	fail-install   the installer ends with an error
 //	fail-launch    the app ends right after it was opened
 //	no-window      the app runs without a window
+//	video          the app plays a film with sound
 //	slow           everything about it takes ten times as long
 package fake
 
@@ -297,7 +298,11 @@ func (h *Host) OpenStream(_ context.Context, target protocol.StreamTarget) (host
 	}
 	switch target.Kind {
 	case protocol.StreamScreen:
-		return m.screen.serve, nil
+		session, err := m.screen.show()
+		if err != nil {
+			return nil, err
+		}
+		return func(ctx context.Context, stream *host.Stream) error { return session.Serve(ctx, stream) }, nil
 	case protocol.StreamTerminal:
 		return m.terminal, nil
 	case protocol.StreamFile:

@@ -83,16 +83,21 @@ type Video struct {
 	Sequence uint32
 	Time     uint64
 	KeyFrame bool
-	Data     []byte
+	// The part of the picture that is new. Only this is drawn, since the rest
+	// may already be shown sharper. Without a size nothing is drawn, but the
+	// decoder still needs the picture.
+	X, Y, Width, Height uint16
+	Data                []byte
 }
 
 // Encode writes the message.
 func (f Video) Encode() []byte {
-	out := make([]byte, 0, 14+len(f.Data))
+	out := make([]byte, 0, 22+len(f.Data))
 	out = append(out, FrameVideo)
 	out = binary.BigEndian.AppendUint32(out, f.Sequence)
 	out = binary.BigEndian.AppendUint64(out, f.Time)
 	out = append(out, bit(f.KeyFrame, 0))
+	out = appendU16(out, f.X, f.Y, f.Width, f.Height)
 	return append(out, f.Data...)
 }
 
