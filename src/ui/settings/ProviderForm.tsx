@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/badge";
 import { Button } from "@/components/button";
 import { CopyLine } from "@/components/copy-line";
+import { Facts } from "@/components/facts";
 import { ErrorLine, FormActions, FormRow } from "@/components/form-row";
 import { Input } from "@/components/input";
-import { List, ListRow } from "@/components/list";
 import { PasswordInput } from "@/components/password-input";
 import { AdvancedBlock, SectionCard } from "@/components/section-card";
 import { Select } from "@/components/select";
@@ -214,20 +214,22 @@ export function ProviderForm({
         ))}
       </SectionCard>
       {tested && (
-        <List label={t("sso.testResult")}>
-          {tested.checks.map(({ check, result, message }) => (
-            <ListRow
-              key={check}
-              title={t(`sso.checks.${check}`)}
-              badges={
-                <Badge variant={RESULTS[result]}>
-                  {t(`sso.results.${result}`)}
-                </Badge>
-              }
-              detail={message}
-            />
-          ))}
-        </List>
+        <SectionCard title={t("sso.testResult")}>
+          <Facts
+            className="-m-3"
+            facts={tested.checks.map(({ check, result, message }) => ({
+              label: t(`sso.checks.${check}`),
+              value: (
+                <span className="flex flex-wrap items-center gap-2 whitespace-normal wrap-anywhere py-1">
+                  <Badge variant={RESULTS[result]}>
+                    {t(`sso.results.${result}`)}
+                  </Badge>
+                  <span>{message}</span>
+                </span>
+              ),
+            }))}
+          />
+        </SectionCard>
       )}
       <div role="status" className="sr-only">
         {tested && t("sso.tested")}

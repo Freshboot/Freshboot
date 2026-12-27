@@ -1569,7 +1569,7 @@
     "codesSaved": "I saved them",
     "newCodes": "Make new backup codes",
     "setUp": "Set up codes",
-    "off": "Signing in also asks for a code from an app on your phone",
+    "off": "They are off. Turned on, signing in also asks for a code from an app on your phone",
     "on_one": "On, with {{count}} backup code left",
     "on_other": "On, with {{count}} backup codes left",
     "needed": "An admin needs them for your role, so you can't turn them off",

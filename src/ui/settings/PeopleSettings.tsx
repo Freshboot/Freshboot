@@ -75,7 +75,7 @@ function Accounts({ onLink }: { onLink: (link: string) => void }) {
               cell: (user) => t(user.secondStep ? "people.on" : "people.off"),
               sortValue: (user) => Number(user.secondStep),
               dim: true,
-              width: 120,
+              width: 140,
             },
             {
               id: "lastSeen",

@@ -6,6 +6,7 @@ import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { codeAt, stepAt } from "../../src/backend/auth/totp.ts";
 import { startServer } from "../../src/backend/server.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
@@ -370,8 +371,50 @@ async function seedLinks(context, url) {
   };
 }
 
+/** A provider, a role that needs codes, and two people who sign in with them. */
+async function seedPeople(browser, account, url) {
+  const admin = (method, route, data) =>
+    call(account, url, method, route, data);
+  await admin("PUT", "/sso/providers/company", {
+    name: "Company login",
+    issuer: "https://login.example.com/realms/main",
+    clientId: "freshboot",
+    clientSecret: "not a real one",
+    createAccounts: true,
+    emailDomains: ["example.com"],
+    roleGroups: { admin: ["admins"], member: ["testers"], viewer: [] },
+  });
+  const join = async (username, role) => {
+    const { link } = await admin("POST", "/invites", { role });
+    const context = await browser.newContext();
+    const api = (method, route, data) =>
+      call(context, url, method, route, data);
+    await api("POST", "/auth/invite", {
+      token: new URL(link, url).hash.slice(1),
+      username,
+      password: PASSWORD,
+    });
+    return { api, close: () => context.close() };
+  };
+  const mia = await join("mia", "member");
+  await mia.api("POST", "/keys", { name: "from mia", role: "member" });
+  const build = { link: "https://other.example", as: "web" };
+  await mia.api("POST", "/builds", build);
+  await mia.close();
+  const vera = await join("vera", "viewer");
+  const { secret, ticket } = await vera.api("POST", "/me/second-step/begin", {
+    password: PASSWORD,
+  });
+  const code = codeAt(secret, stepAt(Date.now()));
+  await vera.api("POST", "/me/second-step/turn-on", { ticket, code });
+  await vera.close();
+  await admin("PATCH", "/settings", { "auth.codeRoles": ["member"] });
+  const { items } = await admin("GET", "/users");
+  return items.find(({ username }) => username === "mia").id;
+}
+
 /**
- * Starts two servers and gives every screen. A view is { screen, url, ready },
+ * Starts the servers and gives every screen. A view is { screen, url, ready },
  * with `storageState` when it needs a session and `prepare(page, context)`
  * when more than an address leads there.
  */
@@ -412,6 +455,7 @@ export async function openApp(browser) {
     });
     const storageState = await account.storageState();
     const links = await seedLinks(account, fresh.url);
+    const mia = await seedPeople(browser, account, fresh.url);
     await account.close();
 
     const signedIn = (screen, route, more) => ({
@@ -422,7 +466,7 @@ export async function openApp(browser) {
     });
     const signedOut = (screen, url) => ({ screen, url, ready: "h1" });
     const shared = (screen, url) => ({ screen, url, ready: "main h1" });
-    const sharing = (screen, route, more) => ({
+    const asAlex = (screen, route, more) => ({
       screen,
       url: `${fresh.url}${route}`,
       ready: "main h1",
@@ -433,6 +477,15 @@ export async function openApp(browser) {
       await page.goto(`${fresh.url}${route}`);
       await page.getByRole("button", { name: "Share", exact: true }).click();
       await page.getByRole("button", { name: "Copy link" }).waitFor();
+    };
+    /** The step after the password. */
+    const secondStep = async (page, context, username) => {
+      await call(context, fresh.url, "POST", "/auth/sign-in", {
+        username,
+        password: PASSWORD,
+      });
+      await page.goto(fresh.url);
+      await page.getByLabel("Code", { exact: true }).waitFor();
     };
     const test = `/tests/${ids.test}`;
     const screenshots = async (page) => {
@@ -445,6 +498,29 @@ export async function openApp(browser) {
     const views = [
       signedOut("first-account", empty.url),
       signedOut("sign-in", fresh.url),
+      signedOut("sign-in-problem", `${fresh.url}/?sso=email_taken`),
+      {
+        ...signedOut("sign-in-code"),
+        prepare: (page, context) => secondStep(page, context, "vera"),
+      },
+      {
+        ...signedOut("sign-in-set-up-codes"),
+        prepare: (page, context) => secondStep(page, context, "mia"),
+      },
+      {
+        ...signedOut("sign-in-backup-codes"),
+        async prepare(page, context) {
+          await secondStep(page, context, "mia");
+          // Only made up, or the next look at it would find codes turned on.
+          const codes = Array.from({ length: 10 }, () => "abcd-efgh-2345");
+          await page.route("**/second-step/turn-on", (route) =>
+            route.fulfill({ json: { codes } }),
+          );
+          await page.getByLabel("Code", { exact: true }).fill("123456");
+          await page.getByRole("button", { name: "Turn on" }).click();
+          await page.getByRole("button", { name: "I saved them" }).waitFor();
+        },
+      },
       signedOut("invite", new URL(link, fresh.url).href),
       signedOut("link-not-valid", `${fresh.url}/invite#nothing`),
       {
@@ -571,10 +647,10 @@ export async function openApp(browser) {
       signedOut("shared-password", links.password),
       signedOut("shared-account", links.account),
       signedOut("shared-ended", `${fresh.url}/s#nothing`),
-      sharing("share-test", "", {
+      asAlex("share-test", "", {
         prepare: (page) => shareDialog(page, links.test),
       }),
-      sharing("share-build", "", {
+      asAlex("share-build", "", {
         async prepare(page) {
           await page.goto(`${fresh.url}${links.app}`);
           const row = page.getByRole("button", { name: /^Build 1/ });
@@ -585,14 +661,14 @@ export async function openApp(browser) {
           await page.getByText("Advanced", { exact: true }).click();
         },
       }),
-      sharing("share-link", "", {
+      asAlex("share-link", "", {
         async prepare(page) {
           await shareDialog(page, links.test);
           await page.getByRole("button", { name: "Copy link" }).click();
           await page.getByRole("img", { name: /QR code/ }).waitFor();
         },
       }),
-      sharing("share-end", "", {
+      asAlex("share-end", "", {
         async prepare(page) {
           await shareDialog(page, links.test);
           await page
@@ -602,7 +678,7 @@ export async function openApp(browser) {
           await page.getByRole("alertdialog").waitFor();
         },
       }),
-      sharing("settings-links", "/settings/links"),
+      asAlex("settings-links", "/settings/links"),
       signedIn("systems", "/systems"),
       signedIn("system", "/systems/debian-13"),
       ...buildViews(builder, unbuilt.url),
@@ -645,18 +721,41 @@ export async function openApp(browser) {
       signedIn("settings-network", "/settings/network"),
       signedIn("settings-server", "/settings/server"),
       signedIn("settings-audit", "/settings/audit"),
-      {
-        screen: "settings-password",
-        url: `${fresh.url}/settings/password`,
-        ready: "main h1",
-        storageState,
-      },
-      {
-        screen: "settings-sessions",
-        url: `${fresh.url}/settings/sessions`,
-        ready: "main h1",
-        storageState,
-      },
+      asAlex("settings-password", "/settings/password"),
+      asAlex("settings-confirm", "/settings/password", {
+        async prepare(page) {
+          await page.goto(`${fresh.url}/settings/password`);
+          await page.getByRole("button", { name: "Set up codes" }).click();
+          await page.getByRole("button", { name: "Next" }).waitFor();
+        },
+      }),
+      asAlex("settings-sessions", "/settings/sessions"),
+      asAlex("settings-sign-in", "/settings/sign-in"),
+      asAlex("settings-provider", "/settings/sign-in/company"),
+      asAlex("settings-provider-test", "", {
+        async prepare(page) {
+          await page.goto(`${fresh.url}/settings/sign-in/company`);
+          const test = page.getByRole("button", { name: "Test", exact: true });
+          await page.getByLabel("Issuer").fill("http://127.0.0.1:9");
+          // The saved one never goes to another address.
+          await page.getByLabel("Client secret").fill("not a real one");
+          await test.click();
+          await page
+            .locator("[data-slot=section-card]", { hasText: "Test result" })
+            .waitFor();
+        },
+      }),
+      asAlex("settings-person", `/settings/people/${mia}`),
+      asAlex("settings-person-delete", "", {
+        async prepare(page) {
+          await page.goto(`${fresh.url}/settings/people/${mia}`);
+          await page
+            .getByRole("button", { name: "What to do with mia" })
+            .click();
+          await page.getByRole("menuitem", { name: "Delete" }).click();
+          await page.getByRole("dialog").getByText("1 app").waitFor();
+        },
+      }),
       signedIn("find", "/tests", {
         async prepare(page) {
           await page.goto(`${own.url}/tests`);

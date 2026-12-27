@@ -1,10 +1,16 @@
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { hashPassword } from "../../auth/passwords.ts";
 import { groupsOf, roleOf, usernameOf } from "../../sso/claims.ts";
-import { testProvider, visit } from "../lib/provider.ts";
+import { startProvider, visit } from "../lib/provider.ts";
 import { PASSWORD, testServer } from "../lib/server.ts";
 
 type Headers = Record<string, string>;
+
+async function testProvider() {
+  const provider = await startProvider();
+  onTestFinished(provider.close);
+  return provider;
+}
 
 /** A server that knows a provider, and a browser for it. */
 async function start(options: object = {}) {

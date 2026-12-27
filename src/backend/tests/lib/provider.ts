@@ -1,7 +1,6 @@
 import http from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { onTestFinished } from "vitest";
 
 /** Who signs in at the provider next, and what it says about them. */
 export interface Someone {
@@ -12,7 +11,7 @@ export interface Someone {
 const SECRET = "client secret of the test";
 
 /** A small OpenID Connect provider that a test can make lie. */
-export async function testProvider() {
+export async function startProvider() {
   const { publicKey, privateKey } = await generateKeyPair("RS256");
   const key = { ...(await exportJWK(publicKey)), kid: "one", alg: "RS256" };
   const codes = new Map<
@@ -116,10 +115,10 @@ export async function testProvider() {
     })();
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  onTestFinished(() => {
+  const close = () => {
     server.closeAllConnections();
     server.close();
-  });
+  };
   const { port } = server.address() as { port: number };
   const base = `http://127.0.0.1:${port}`;
   const settings = {
@@ -128,7 +127,7 @@ export async function testProvider() {
     clientId: "freshboot",
     clientSecret: SECRET,
   };
-  return { base, state, settings };
+  return { base, state, settings, close };
 }
 
 /** Goes to the provider and gives the address it sends the browser back to. */

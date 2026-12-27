@@ -70,13 +70,12 @@ export function DiagnosticsCard() {
   return (
     <SectionCard title={t("diagnostics.title")}>
       <p className="text-fg-dim">{t("diagnostics.hint")}</p>
-      <Button
-        className="self-start"
-        onClick={() => download("/api/v1/server/diagnostics")}
-      >
-        <DownloadIcon />
-        {t("diagnostics.download")}
-      </Button>
+      <FormActions>
+        <Button onClick={() => download("/api/v1/server/diagnostics")}>
+          <DownloadIcon />
+          {t("diagnostics.download")}
+        </Button>
+      </FormActions>
     </SectionCard>
   );
 }

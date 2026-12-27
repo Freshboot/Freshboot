@@ -192,7 +192,7 @@ function AuditLog() {
               id: "who",
               header: t("audit.who"),
               cell: (entry) => entry.username ?? t("audit.nobody"),
-              width: 120,
+              width: 100,
             },
             {
               id: "action",
@@ -212,6 +212,7 @@ function AuditLog() {
               header: t("audit.address"),
               cell: (entry) => entry.address ?? "",
               mono: true,
+              width: 120,
             },
             {
               id: "result",

@@ -32,7 +32,7 @@ export function ConfirmPassword({
   };
   return (
     <form className="flex flex-col gap-3" onSubmit={confirm}>
-      <FormRow label={t("settings.password.current")} error={error}>
+      <FormRow label={t("auth.password")} error={error}>
         <PasswordInput
           required
           autoFocus

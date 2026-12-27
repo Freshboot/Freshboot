@@ -38,7 +38,11 @@ export function Facts({
             {fact.label}
           </dt>
           <dd
-            className={cn("min-w-0 flex-1 truncate", fact.mono && "font-mono")}
+            className={cn(
+              // Nothing to point with on a phone, so all of it shows there.
+              "min-w-0 flex-1 truncate max-md:py-1 max-md:wrap-anywhere max-md:whitespace-normal",
+              fact.mono && "font-mono",
+            )}
           >
             {fact.value}
           </dd>
