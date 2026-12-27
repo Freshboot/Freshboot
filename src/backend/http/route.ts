@@ -1,0 +1,68 @@
+import type { Request, Response } from "express";
+import type { z } from "zod";
+import type { Caller } from "./authz.ts";
+
+type Shape = z.ZodObject;
+type Maybe<T extends z.ZodType | undefined> = T extends z.ZodType
+  ? z.output<T>
+  : undefined;
+
+interface Context<P, Q, B> {
+  params: P;
+  query: Q;
+  body: B;
+  caller: Caller;
+  req: Request;
+  res: Response;
+}
+
+interface RouteDescription {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** Starts with /api/v1. Parts from the caller look like :id. */
+  path: string;
+  /** Groups the routes in the API description. */
+  tag: string;
+  /** One line that says what it does. */
+  summary: string;
+  description?: string;
+  /** The content type when the handler writes the answer itself. */
+  raw?: string;
+}
+
+/**
+ * One route: what goes in, what comes out and what it does. The API
+ * description is made from it. Who may call it is in authz.json.
+ */
+export interface Route extends RouteDescription {
+  params?: Shape;
+  query?: Shape;
+  body?: z.ZodType;
+  /** Without one the answer is an empty 204. */
+  response?: z.ZodType;
+  handle(context: Context<unknown, unknown, unknown>): unknown;
+}
+
+/**
+ * Checks the types of a route. What comes back from handle is parsed with
+ * `response`, so a field that is not in it never leaves the server.
+ */
+export function defineRoute<
+  P extends Shape | undefined = undefined,
+  Q extends Shape | undefined = undefined,
+  B extends z.ZodType | undefined = undefined,
+  R extends z.ZodType | undefined = undefined,
+>(
+  route: RouteDescription & {
+    params?: P;
+    query?: Q;
+    body?: B;
+    response?: R;
+    handle(
+      context: Context<Maybe<P>, Maybe<Q>, Maybe<B>>,
+    ): R extends z.ZodType
+      ? z.input<R> | Promise<z.input<R>>
+      : void | Promise<void>;
+  },
+): Route {
+  return route as Route;
+}

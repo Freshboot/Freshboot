@@ -1,0 +1,49 @@
+import fs from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+
+/** The repo in development, the dist folder in a build. */
+const root = path.resolve(import.meta.dirname, "../..");
+
+/** Reads a file that lies in the repo root and is copied next to a build. */
+export function readRootFile(name: string): string {
+  return fs.readFileSync(path.join(root, name), "utf8");
+}
+
+export const version = z
+  .object({ version: z.string() })
+  .parse(JSON.parse(readRootFile("package.json"))).version;
+
+/** Where the built UI is, or null when there is none. */
+export function findUi(): string | null {
+  return (
+    [path.join(root, "ui"), path.join(root, "dist/ui")].find((dir) =>
+      fs.existsSync(path.join(dir, "index.html")),
+    ) ?? null
+  );
+}
+
+const Env = z.object({
+  FRESHBOOT_PORT: z.coerce.number().int().min(0).max(65_535).default(8400),
+  FRESHBOOT_BIND: z.string().optional(),
+  FRESHBOOT_DATA: z.string().default("/data"),
+  /** Everyone is an admin. Only for development and tests. */
+  FRESHBOOT_DEV: z.stringbool().default(false),
+});
+
+export interface Config {
+  port: number;
+  bind: string;
+  dataDir: string;
+  dev: boolean;
+}
+
+export function readConfig(env: NodeJS.ProcessEnv): Config {
+  const read = Env.parse(env);
+  return {
+    port: read.FRESHBOOT_PORT,
+    bind: read.FRESHBOOT_BIND ?? (read.FRESHBOOT_DEV ? "127.0.0.1" : "0.0.0.0"),
+    dataDir: path.resolve(read.FRESHBOOT_DATA),
+    dev: read.FRESHBOOT_DEV,
+  };
+}

@@ -1,0 +1,24 @@
+import fs from "node:fs";
+import path from "node:path";
+
+/** The server's folders under /data. ARCHITECTURE.md says what is in each. */
+export interface DataDirs {
+  db: string;
+  apps: string;
+  results: string;
+  keys: string;
+}
+
+/** Makes the folders that are missing. Only this user can read them. */
+export function openDataDir(root: string): DataDirs {
+  const dirs = {
+    db: path.join(root, "db"),
+    apps: path.join(root, "apps"),
+    results: path.join(root, "results"),
+    keys: path.join(root, "keys"),
+  };
+  for (const dir of Object.values(dirs)) {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  }
+  return dirs;
+}

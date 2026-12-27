@@ -1,0 +1,17 @@
+{
+  "routes": {
+    "GET /api/v1/health": { "access": "public" },
+    "GET /api/v1/openapi.json": { "access": "public" },
+    "GET /api/v1/events": {
+      "access": "viewer",
+      "note": "Each event says who may get it."
+    },
+    "GET /api/v1/hosts": { "access": "viewer" },
+    "GET /api/v1/hosts/:id": { "access": "viewer" },
+    "WS /host/v1/control": { "access": "host" },
+    "WS /host/v1/stream/:token": {
+      "access": "host",
+      "note": "The token works once and only for the host it was made for."
+    }
+  }
+}
