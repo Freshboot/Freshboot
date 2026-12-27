@@ -1,0 +1,19 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Editors and OS
+.idea/
+.vscode/
+*.sw?
+.DS_Store
+Thumbs.db
+
+# Local tools and secrets
+.claude/
+CLAUDE.md
+AGENTS.md
+.env
+.env.*
+!.env.example
