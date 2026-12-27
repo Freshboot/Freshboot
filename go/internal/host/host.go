@@ -49,8 +49,8 @@ const (
 	flushEvery  = 500 * time.Millisecond
 	// stopTime is how long an orderly end may take. Docker kills after 10.
 	stopTime = 8 * time.Second
-	// buildDisk is what a build may need, in MB.
-	buildDisk = 25_000
+	// buildDisk is what the largest build needs, in MB.
+	buildDisk = 20_000
 )
 
 // Host runs machines. It implements Backend.

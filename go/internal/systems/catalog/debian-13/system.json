@@ -9,7 +9,7 @@
     { "cpus": 4, "memoryMb": 4096 }
   ],
   "diskGb": 64,
-  "buildGb": 20,
+  "buildGb": 15,
   "account": { "user": "user", "password": "freshboot" },
   "note": "Debian is free software. It comes from debian.org",
   "supportEndsAt": "2028-08-09T00:00:00Z",
@@ -28,6 +28,6 @@
     { "name": "an open keyring", "as": "user", "run": "busctl --user call org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service Unlock ao 1 /org/freedesktop/secrets/collection/login | grep -x 'aoo 1 \"/org/freedesktop/secrets/collection/login\" \"/\"'" },
     { "name": "a sound card", "as": "user", "run": "pactl list short sinks | grep alsa_output" },
     { "name": "a screen that stays on", "as": "user", "run": "xset q | grep 'timeout:  0' && ! pgrep -x light-locker && ! pgrep -x xfce4-screensaver" },
-    { "name": "the usual apps", "as": "user", "run": "command -v x-www-browser thunar xfce4-terminal synaptic libreoffice" }
+    { "name": "the usual apps", "as": "user", "run": "for app in x-www-browser thunar xfce4-terminal synaptic libreoffice; do command -v $app || exit 1; done" }
   ]
 }
