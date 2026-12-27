@@ -26,6 +26,7 @@
     "knip": "knip",
     "format": "prettier --write . && gofmt -w go",
     "format:check": "prettier --check .",
+    "openapi": "vitest run src/backend/tests/http/api.test.ts --update",
     "icons": "node scripts/generate-icons.mjs",
     "prepare": "husky || true"
   },

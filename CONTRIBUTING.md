@@ -39,7 +39,7 @@ CI runs all of these.
 
 1. Fork the repo and create a branch from `main`.
 2. Make your change and add tests. They go in `src/**/tests`, beside the package in Go, or in `e2e` for whole flows.
-3. A new route needs a line in `authz.json`. A new protocol message needs a file in `protocol/examples` and the types on both sides.
+3. A new route needs a line in `authz.json` and `npm run openapi`, which writes `openapi.json` again. A new protocol message needs a file in `protocol/examples` and the types on both sides.
 4. Text in the UI goes in `src/ui/locales/en.json`.
 5. If people will notice the change, add a line under the top version in `CHANGELOG.md`.
 6. Commit with a short message that starts with a type, like `feat: add Fedora` or `fix: keep the sidebar width after a reload`.

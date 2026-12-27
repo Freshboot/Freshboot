@@ -135,6 +135,10 @@ it("describes itself", async () => {
   const { url } = await testServer();
   const response = await fetch(`${url}/api/v1/openapi.json`);
   const api = (await response.json()) as ReturnType<typeof describeApi>;
+  // The docs are made from this file. "npm run openapi" writes it again.
+  await expect(`${JSON.stringify(api, null, 2)}\n`).toMatchFileSnapshot(
+    "../../../../openapi.json",
+  );
   expect(api.openapi).toBe("3.1.0");
   expect(Object.keys(api.paths)).toContain("/api/v1/hosts/{id}");
   const operations = Object.values(api.paths).flatMap(

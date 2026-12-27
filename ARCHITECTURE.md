@@ -191,7 +191,7 @@ Everything from a machine is hostile. Readers check every length, and a broken m
 Everything is under `/api/v1`. The UI has no other way in, so whatever the UI can do, a script can do.
 
 - A route is made with `defineRoute` in `src/backend/http/route.ts`: method, path, summary, zod shapes for what goes in and comes out, and a handler. The answer is parsed with its shape, so a field that is not in it never leaves the server.
-- `GET /api/v1/openapi.json` is made from the same shapes. Nobody writes it by hand.
+- `GET /api/v1/openapi.json` is made from the same shapes. Nobody writes it by hand. `openapi.json` in the repo is a copy for the docs. `npm run openapi` writes it, and a test fails when it is old.
 - An answer that is not a 2xx has the body `{"error":{"code":"…","message":"…"}}`. In code, throw a `Problem`.
 - Lists take `limit` and `cursor` and answer `{"items":[…],"next":"…"}`. `next` is null on the last page. A cursor is opaque.
 - Times are ISO 8601 with a zone, sizes are in bytes unless the name says `Mb`, durations end in `Seconds` or `Ms`.
