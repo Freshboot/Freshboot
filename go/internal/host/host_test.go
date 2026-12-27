@@ -545,10 +545,12 @@ func TestSparesAreUsedOnce(t *testing.T) {
 		}
 		l.of("a").spec.Log(protocol.Connection{ID: 1, Address: "203.0.113.1"})
 		time.Sleep(time.Second)
-		events := l.heard()
-		last := events[len(events)-1]
-		if connections, ok := last.(protocol.Connections); !ok || connections.Machine != "a" {
-			t.Errorf("the connection of a spare got lost: %+v", last)
+		// Numbers of the host can arrive at the same moment.
+		if !slices.ContainsFunc(l.heard(), func(event protocol.Event) bool {
+			connections, ok := event.(protocol.Connections)
+			return ok && connections.Machine == "a"
+		}) {
+			t.Error("the connection of a spare got lost")
 		}
 	})
 }
