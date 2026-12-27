@@ -1,0 +1,65 @@
+:root {
+  --fb-content: #1e1f22;
+  --fb-frame: #2b2d30;
+  --fb-line: #43454a;
+  --fb-line-width: 1px;
+  --fb-fg: #dfe1e5;
+  --fb-fg-dim: #a8abb3;
+  --fb-selected: #2e436e;
+  --fb-selected-fg: #ffffff;
+  --fb-hover: #393b40;
+  --fb-primary: #4a4d55;
+  --fb-primary-fg: #ffffff;
+  --fb-accent: #3574f0;
+  --fb-accent-fg: #ffffff;
+  --fb-link: #6b9bfa;
+  --fb-ok: #6fb978;
+  --fb-warn: #f2c55c;
+  --fb-error: #f2767b;
+  --fb-focus: #3574f0;
+  --fb-overlay: #00000099;
+  --fb-scrollbar: #5a5d63;
+}
+body {
+  margin: 0;
+  background: var(--fb-content);
+  color: var(--fb-fg);
+  font: 13px system-ui;
+}
+.app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.side {
+  width: 250px;
+  background: var(--fb-frame);
+}
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--fb-content);
+  border-left: var(--fb-line-width) solid var(--fb-line);
+}
+.actions {
+  height: 40px;
+  background: var(--fb-content);
+}
+.head,
+.row {
+  height: 30px;
+  background: var(--fb-content);
+  border-top: var(--fb-line-width) solid var(--fb-line);
+}
+.status {
+  height: 24px;
+  background: var(--fb-frame);
+  border-top: var(--fb-line-width) solid var(--fb-line);
+}

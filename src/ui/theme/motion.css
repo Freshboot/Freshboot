@@ -1,0 +1,50 @@
+/*
+ * Nothing moves except a loading spinner, a progress bar, live data and a
+ * thing dragged under the pointer. This turns every other transition,
+ * animation and smooth scroll off. A part that may move marks itself with
+ * data-motion.
+ */
+@layer base {
+  *:not([data-motion], [data-motion] *),
+  *:not([data-motion], [data-motion] *)::before,
+  *:not([data-motion], [data-motion] *)::after {
+    transition: none !important;
+    animation: none !important;
+  }
+  html,
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes fb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fb-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.fb-spinner {
+  animation: fb-spin 0.8s linear infinite;
+}
+
+.fb-progress-run {
+  width: 33%;
+  animation: fb-progress 1.2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-motion],
+  [data-motion] * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

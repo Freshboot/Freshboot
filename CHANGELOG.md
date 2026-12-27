@@ -27,3 +27,4 @@
 - Limits for machines per person and in total, how long they run and when unused ones close
 - Private tests that only their owner and admins see
 - More than one host, each can be turned off or removed
+- Dark and light themes that follow the system

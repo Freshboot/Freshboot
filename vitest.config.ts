@@ -26,6 +26,7 @@ export default mergeConfig(
             name: "ui",
             environment: "jsdom",
             include: ["src/ui/tests/**/*.test.{ts,tsx}"],
+            setupFiles: ["./src/ui/tests/setup.ts"],
           },
         },
         {

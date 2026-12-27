@@ -16,7 +16,12 @@ export default defineConfig({
       { find: "@", replacement: path.resolve(import.meta.dirname, "src/ui") },
     ],
   },
-  build: { outDir: "dist/ui", emptyOutDir: true },
+  build: {
+    outDir: "dist/ui",
+    emptyOutDir: true,
+    // The content security policy blocks a font put into the CSS as data.
+    assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
+  },
   server: {
     port: 5190,
     strictPort: true,

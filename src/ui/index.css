@@ -1,20 +1,26 @@
 @import "tailwindcss";
+@import "./theme/tokens.css";
+@import "./theme.css";
+@import "./theme/motion.css";
+@import "./theme/forced-colors.css";
+@import "./theme/direction.css";
+@import "@fontsource-variable/jetbrains-mono";
 
-:root {
-  color-scheme: light dark;
-  --background: light-dark(#ffffff, #0c0d10);
-  --foreground: light-dark(#17181c, #ececef);
-  --muted-foreground: light-dark(#5b5f6b, #a0a4b0);
-  --border: light-dark(#d9dbe1, #2a2c33);
+/* Chromium clears a title tooltip whenever the element under the pointer
+   changes, even when the text stays the same, and on macOS that hides it and
+   starts its delay again. Over an icon button every small movement crosses
+   between the button, the icon and the icon's strokes, so the tooltip mostly
+   showed only on the button's padding. The pointer goes through icons to
+   their button, as Button already does. */
+@layer base {
+  button svg,
+  [role="button"] svg {
+    pointer-events: none;
+  }
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-}
-
-body {
-  background: var(--background);
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }

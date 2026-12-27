@@ -13,6 +13,8 @@
     "scripts/**/*.ts",
     "scripts/check-*.mjs",
     "scripts/lib/*.mjs",
+    "scripts/a11y/findings.mjs",
+    "scripts/a11y/eslint-names.mjs",
     "*.config.ts"
   ]
 }

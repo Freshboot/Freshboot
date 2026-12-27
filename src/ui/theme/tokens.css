@@ -1,0 +1,87 @@
+/* Made by scripts/generate-theme-css.mjs from tokens.ts. Do not edit. */
+
+:root {
+  --fb-content: #1e1f22;
+  --fb-frame: #2b2d30;
+  --fb-field: #161719;
+  --fb-fg: #dfe1e5;
+  --fb-fg-dim: #a8abb3;
+  --fb-selected: #2a3d64;
+  --fb-selected-fg: #ffffff;
+  --fb-hover: #393b40;
+  --fb-group: #313337;
+  --fb-primary: #4a4d55;
+  --fb-primary-fg: #ffffff;
+  --fb-accent: #3574f0;
+  --fb-accent-fg: #ffffff;
+  --fb-link: #7fa9fb;
+  --fb-ok: #6fb978;
+  --fb-warn: #f2c55c;
+  --fb-error: #f4868b;
+  --fb-focus: #3574f0;
+  --fb-overlay: #00000099;
+  --fb-scrollbar: #5a5d63;
+  --fb-line: #43454a;
+  --fb-line-width: 1px;
+  --fb-radius-control: 0.42857rem;
+  --fb-radius-card: 0.42857rem;
+  --fb-radius-pane: 0px;
+  --fb-radius-pill: 71.35714rem;
+  --fb-space-1: 0.28571rem;
+  --fb-space-2: 0.57143rem;
+  --fb-space-3: 0.85714rem;
+  --fb-space-4: 1.14286rem;
+  --fb-space-6: 1.71429rem;
+  --fb-tab-bar: 3rem;
+  --fb-tool-row: 2.71429rem;
+  --fb-action-row: 2.85714rem;
+  --fb-table-head: 2.14286rem;
+  --fb-row: 2.14286rem;
+  --fb-control: 2rem;
+  --fb-status-bar: 1.71429rem;
+  --fb-sidebar: 17.85714rem;
+  --fb-side-list: 22.85714rem;
+  --fb-list: 15.71429rem;
+  --fb-icon: 1.14286rem;
+  --fb-touch: 3.14286rem;
+  --fb-short-field: 5rem;
+  --fb-form-label: 11.42857rem;
+  --fb-form-width: 28.57143rem;
+  --fb-dialog: 34.28571rem;
+  --fb-menu: 14.28571rem;
+  --fb-font-ui: system-ui, -apple-system, "Segoe UI", "Roboto", "Noto Sans", "Ubuntu", "Cantarell", "Helvetica Neue", "Arial", sans-serif;
+  --fb-font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SFMono-Regular", "Menlo", "Consolas", monospace;
+  --fb-font-small: 0.85714rem;
+  --fb-font-normal: 0.92857rem;
+  --fb-font-medium: 1rem;
+  --fb-font-large: 1.14286rem;
+  --fb-font-title: 1.42857rem;
+  --fb-weight-normal: 400;
+  --fb-weight-strong: 600;
+  --fb-line-height: 1.4;
+  --fb-shadow-menu: 0rem 0.28571rem 1.14286rem 0rem #00000080;
+  --fb-shadow-dialog: 0rem 0.57143rem 2.28571rem 0rem #00000099;
+}
+
+:root.light {
+  --fb-content: #ffffff;
+  --fb-frame: #f7f8fa;
+  --fb-field: #eef0f3;
+  --fb-fg: #17181a;
+  --fb-fg-dim: #5f636d;
+  --fb-selected: #d4e2ff;
+  --fb-selected-fg: #000000;
+  --fb-hover: #e6e8ed;
+  --fb-group: #eff0f4;
+  --fb-primary: #e3e5ea;
+  --fb-primary-fg: #17181a;
+  --fb-link: #315fbd;
+  --fb-ok: #1c7633;
+  --fb-warn: #8a6100;
+  --fb-error: #bd3237;
+  --fb-overlay: #0000004d;
+  --fb-scrollbar: #c4c7ce;
+  --fb-line: #d3d5db;
+  --fb-shadow-menu: 0rem 0.28571rem 1.14286rem 0rem #00000029;
+  --fb-shadow-dialog: 0rem 0.57143rem 2.28571rem 0rem #00000033;
+}

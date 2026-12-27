@@ -25,7 +25,7 @@ CI runs all of these.
 
 | Command                                | What it does                                                           |
 | -------------------------------------- | ---------------------------------------------------------------------- |
-| `npm run lint`                         | ESLint, plain dashes, the changelog and where tests are                |
+| `npm run lint`                         | ESLint, plain dashes, the changelog, where tests are and theme use     |
 | `npm run format`                       | Formats everything. `format:check` only looks                          |
 | `npm run type-check`                   | TypeScript                                                             |
 | `npm test`                             | Unit tests                                                             |
@@ -35,6 +35,7 @@ CI runs all of these.
 | `npm run lint:go`                      | golangci-lint 2.16.0                                                   |
 | `npm run build` and `npm run build:go` | The server with the UI, and the Go programs                            |
 | `npm run test:e2e`                     | Browser tests. Needs both builds and `npx playwright install chromium` |
+| `npm run test:a11y`                    | Accessibility checks on the app and the UI gallery. Needs both builds  |
 
 To test real machines you need Linux with KVM, Docker and genisoimage:
 

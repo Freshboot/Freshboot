@@ -1,0 +1,78 @@
+import { QuestionIcon } from "@/components/icons";
+import { buttonVariants } from "@/components/button-variants";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/tooltip";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { docsUrl, type DocsPage } from "@/lib/docs";
+import { cn } from "@/lib/utils";
+
+interface DocsLinkProps {
+  /** A docs page. */
+  core?: DocsPage;
+  anchor?: string;
+  /** A full URL, used as is. */
+  href?: string | null;
+  /**
+   * "icon" is the small help button for headers, the default. "text" is a
+   * link inside a sentence; giving children picks it.
+   */
+  variant?: "text" | "icon";
+  /** The icon's tooltip. Defaults to "Docs". */
+  label?: string;
+  children?: ReactNode;
+  className?: string;
+}
+
+/** The one way the app links to docs. Renders nothing with nowhere to go. */
+export function DocsLink({
+  core,
+  anchor,
+  href,
+  variant,
+  label,
+  children,
+  className,
+}: DocsLinkProps) {
+  const { t } = useTranslation();
+  const url = href ?? (core ? withAnchor(docsUrl(core), anchor) : null);
+  if (!url) return null;
+
+  const text = label ?? t("common.docs");
+  if ((variant ?? (children ? "text" : "icon")) === "icon") {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={text}
+            data-slot="docs-link"
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "icon" }),
+              className,
+            )}
+          >
+            <QuestionIcon aria-hidden="true" />
+          </a>
+        </TooltipTrigger>
+        <TooltipContent>{text}</TooltipContent>
+      </Tooltip>
+    );
+  }
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn("shrink-0 text-small text-link hover:underline", className)}
+    >
+      {children ?? text}
+    </a>
+  );
+}
+
+function withAnchor(url: string, anchor?: string): string {
+  if (!anchor) return url;
+  return `${url.split("#")[0]}#${anchor.replace(/^#/, "")}`;
+}
