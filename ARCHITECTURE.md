@@ -719,7 +719,7 @@ Typing is for text that no key of a US keyboard types, like accents and emoji fr
 A program that already ran when the system was saved also keeps the random numbers it had in its own memory. An app that starts after that gets new ones.
 
 - Linux: everything is new at once. The journal is started again after 5 seconds because its folder has the machine id. Programs that already ran keep what they read before.
-- Windows: programs that ask for the network name and commands started after it get the new one. Until a restart the old one is still in `whoami`, account names like `OLD\user`, network sharing and the environment of programs that were already open. `MachineGuid` changes too. Random numbers get new data from the virtual hardware (vmgenid), no program can add some, so a system needs that device.
+- Windows: programs that ask for the network name and commands started after it get the new one. Until a restart the old one is still in `whoami`, account names like `OLD\user`, `Win32_ComputerSystem`, network sharing and the environment of programs that were already open. `MachineGuid` changes too. Random numbers get new data from the virtual hardware (vmgenid), no program can add some, so a system needs that device.
 
 On Linux the service also does two things for copies. It keeps the USB keyboard and mouse of QEMU awake, since they don't wake up again after the system was saved. And it turns off huge pages, because clearing them costs a copy time and memory.
 
