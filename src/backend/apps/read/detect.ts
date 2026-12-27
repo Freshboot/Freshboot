@@ -214,7 +214,8 @@ async function readElf(source: Source, first: First): Promise<Found> {
   if (!appImage) return found("binary", { os: "linux", arch });
   const result = found("appimage", { os: "linux", arch });
   first(result);
-  if (start.readUInt8(10) !== 2) return result;
+  // The kind byte of AppImages with a squashfs, and a whole ELF header.
+  if (start.length < 64 || start.readUInt8(10) !== 2) return result;
   // The file system starts where the program ends.
   const wide = start.readUInt8(4) === 2;
   const sections = wide

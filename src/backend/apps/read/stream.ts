@@ -29,11 +29,20 @@ export function packingOf(start: Buffer): Packing | null {
   return null;
 }
 
-/** The bytes of a source, unpacked. */
-export function unpack(
+/** The bytes of a source, unpacked. Damaged data ends in BadFile. */
+export async function* unpack(
   source: Source,
   packing: Packing,
-): AsyncIterable<Buffer> {
+): AsyncGenerator<Buffer> {
+  try {
+    yield* unpacker(source, packing);
+  } catch {
+    // Every unpacker has errors of its own.
+    throw new BadFile();
+  }
+}
+
+function unpacker(source: Source, packing: Packing): AsyncIterable<Buffer> {
   const packed = Readable.from(pieces(source), { objectMode: false });
   if (packing === "none") return packed;
   if (packing === "xz") {
@@ -42,10 +51,10 @@ export function unpack(
       new xz.XzReadableStream(web as never) as unknown as ReadableStream,
     );
   }
-  const unpacker =
+  const zipped =
     packing === "gzip" ? zlib.createGunzip() : zlib.createZstdDecompress();
-  packed.on("error", (error) => unpacker.destroy(error));
-  return packed.pipe(unpacker);
+  packed.on("error", (error) => zipped.destroy(error));
+  return packed.pipe(zipped);
 }
 
 /** Takes exact numbers of bytes from a stream. */
@@ -59,12 +68,7 @@ export class Bytes {
   }
 
   private async more(): Promise<boolean> {
-    let next: IteratorResult<Buffer>;
-    try {
-      next = await this.from.next();
-    } catch {
-      throw new BadFile();
-    }
+    const next = await this.from.next();
     if (next.done) return false;
     this.total += next.value.length;
     check(this.total <= MAX_UNPACKED);
