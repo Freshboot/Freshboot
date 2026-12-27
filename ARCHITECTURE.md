@@ -12,6 +12,7 @@ Freshboot is in early development. The server and the host program work for Linu
 | Server           | `src/backend`             | Accounts, tests, apps, results, the API. Decides which host runs what      |
 | Host             | `go/cmd/freshboot-host`   | Builds systems and runs machines on one computer                           |
 | Helper           | `go/cmd/freshboot-helper` | The small program inside Windows and Linux machines                        |
+| Start            | `go/cmd/freshboot-start`  | The first program in the container. Starts the server and the host         |
 | Command line     | `go/cmd/freshboot`        | Uses the API from a terminal or a CI job                                   |
 | Shared contracts | `src/types`, `protocol/`  | Shapes of the API and the host protocol, and example files both sides test |
 
@@ -146,7 +147,7 @@ Every new connection and every DNS answer goes through the same check, in this o
 
 The check is on the address the host then dials, so a name that changes its address or a redirect can't get around it. If the host can't read its own addresses, nothing is allowed. A new policy also cuts open connections it no longer allows.
 
-In a container the host only sees the addresses of the container. The server has to put the public address of the installation and the address of the computer under Docker in `block`.
+In a container the host only sees the addresses of the container. The server puts the others in `block`, see [Rules for the network](#rules-for-the-network).
 
 - The gateway only answers DHCP and DNS. DNS uses the name servers of the host, but no search domains and no `/etc/hosts`. Names without a dot, `.local`, `.lan` and private reverse lookups are answered with "no such name" and never leave the host. A name that leads to a blocked address gets the same answer. A machine may also ask a public DNS server by itself, which is a normal connection.
 - IPv6 is off. The gateway offers none, DNS has no IPv6 addresses, and IPv6 frames are dropped. Systems then have no IPv6 route and use IPv4 at once, without waiting. The rules know IPv6 too, for the day it is turned on.
@@ -351,7 +352,7 @@ A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fe
 
 ### Rules for the network
 
-`NetworkRules` makes the policy of each machine from the settings and what was chosen for the test. The list of blocked addresses always has the public address of the server, looked up again every minute, and blocked wins over allowed. A change goes to all open machines at once. What an admin allows is checked when it is saved: only real addresses and ranges, and none that always stay closed, like this computer itself.
+`NetworkRules` makes the policy of each machine from the settings and what was chosen for the test. The list of blocked addresses always has the public address of the server, looked up again every minute, and blocked wins over allowed. In a container it also has the gateway, which is the computer under Docker. When an admin signs in by an address like `192.168.1.5` instead of a name, that address is this server too, so it is added to the `network.block` setting. A change goes to all open machines at once. What an admin allows is checked when it is saved: only real addresses and ranges, and none that always stay closed, like this computer itself.
 
 ## Apps and builds
 
@@ -588,7 +589,7 @@ Every change by a person is an entry: `audit.write(context, …)` with an action
 
 ### Commands on the server
 
-`freshboot-server list-users` and `freshboot-server reset-password <user>` work without signing in, also while the server runs. They are `node main.js` with arguments and need `FRESHBOOT_DATA`. Run them as the user of the server.
+`freshboot-server list-users` and `freshboot-server reset-password <user>` work without signing in, also while the server runs. They are `node main.js` with arguments and need `FRESHBOOT_DATA`. In the container they run as the user of the server on their own: `docker exec freshboot freshboot-server list-users`.
 
 ## Web UI
 
@@ -633,12 +634,47 @@ Everything is below `/data`, or `FRESHBOOT_DATA`.
 | `/data/artifacts` | host   | What the server did not fetch yet                                                                                                      |
 | `/data/cache`     | host   | Downloads. Can be deleted at any time                                                                                                  |
 
+In the container `/data` itself belongs to root. `freshboot-start` makes the folders of the server and gives them to its user, so a new one also goes in `serverFolders` in `go/cmd/freshboot-start/rights.go`.
+
 Names of folders and files are made from our own ids. A name from a person or a machine is never part of a path.
+
+## The container
+
+`docker/Dockerfile` makes the one image, `docker-bake.hcl` puts our QEMU and ffmpeg into it, and `scripts/build-image.sh` builds it. Machines need amd64. The arm64 image only has the server. `compose.yaml` is what people use.
+
+`freshboot-start` is the first program. `FRESHBOOT_MODE` says what it runs: `all`, `server` for the web app alone, or `host` for one more host, which needs `FRESHBOOT_SERVER` and its token in `/data/keys/host-token`.
+
+- The host starts when the server answers. A part that crashes starts again after 1 to 30 seconds and the other one stays, so machines live on when the server crashes.
+- When a part never worked, the container ends with the reason. That is so for a data folder that can't be written, or a database from a newer Freshboot.
+- On stop the host ends first, so machines close and recordings are saved, then the server. Both together have 9.5 seconds, less than the 10 of Docker.
+- `freshboot-start health` is the health check. It asks the server and looks if the host runs, whichever the mode has.
+- Every line of the log starts with who wrote it: `start`, `server` or `host`.
+- Without `/dev/kvm` everything but machines works, and the list of hosts says how to turn it on.
+
+### Rights
+
+It never needs `--privileged`, only `--device /dev/kvm`, and works with the default seccomp rules of Docker.
+
+| Program           | User                    | Capabilities                                            |
+| ----------------- | ----------------------- | ------------------------------------------------------- |
+| `freshboot-start` | root                    | The ones of the host, and `SETPCAP` to give up the rest |
+| Server            | 8400                    | None                                                    |
+| `freshboot-host`  | root                    | `CHOWN DAC_OVERRIDE FOWNER KILL SETGID SETUID`          |
+| QEMU              | one of its own, no name | None                                                    |
+
+All but the first also can't get new rights (`no_new_privs`). The host opens `/dev/kvm` and hands it to QEMU, so it does not matter which group the device has.
+
+Rootless Docker and rootless Podman work too. There the person who runs the container needs the right to use `/dev/kvm`. For Podman that is the group `kvm` and `--group-add keep-groups`. Docker has no such option, so the device itself has to be open to that user.
+
+### Tests
+
+`scripts/test-image.sh` uses the image like a person would: it makes the first account, opens a real machine, looks and types, checks rights and the wall, crashes each part, stops, and starts again as if QEMU was updated. CI does this for every change, scans the image with `scripts/scan-image.sh` and pushes it from `main` as `dev` and `dev-<commit>`. It never pushes `latest`.
 
 ## Settings of the programs
 
 | Variable                      | Default                  | For                                                      |
 | ----------------------------- | ------------------------ | -------------------------------------------------------- |
+| `FRESHBOOT_MODE`              | `all`                    | What the container runs: `all`, `server` or `host`       |
 | `FRESHBOOT_PORT`              | `8400`                   | Port of the server                                       |
 | `FRESHBOOT_BIND`              | `0.0.0.0`                | Address the server listens on                            |
 | `FRESHBOOT_DATA`              | `/data`                  | The folder above                                         |

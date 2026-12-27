@@ -60,3 +60,9 @@
 - Keep only the newest builds of an app, limit the room for apps and keep an app private
 - GitHub token for private repos and higher limits, stored sealed
 - Links to private addresses are refused unless an admin allows them
+- One Docker image with everything, started with one command and only `/dev/kvm`, never `--privileged`
+- Without KVM the web app still starts and says what is missing and how to turn it on
+- `FRESHBOOT_MODE` runs only the server or only a host, and the image for arm64 has the server
+- Works behind Caddy, nginx and Tailscale serve, and with rootless Docker and Podman
+- Machines never reach the address you open Freshboot with, also when it runs in a container
+- A data folder from a newer version is refused with a clear message, and nothing in it is changed

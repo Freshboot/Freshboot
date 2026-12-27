@@ -44,9 +44,10 @@ To test real machines you need Linux with KVM, Docker and genisoimage:
 scripts/qemu-image.sh get
 scripts/test-machines.sh "$(scripts/qemu-image.sh)"
 scripts/test-host.sh "$(scripts/qemu-image.sh)"
+scripts/build-image.sh freshboot:local && scripts/test-image.sh freshboot:local
 ```
 
-The first one tests QEMU, the second one the whole host program with a small Debian desktop.
+The first one tests QEMU, the second one the whole host program with a small Debian desktop. The last one builds the Docker image and uses it like a person would.
 
 ## Making a change
 
