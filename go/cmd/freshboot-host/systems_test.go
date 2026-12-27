@@ -248,18 +248,39 @@ func (b *builtSystem) hasOpenKeyring(machine protocol.ID) {
 		Machine: machine, Folder: protocol.FolderDesktop,
 		File: protocol.FileRef{Name: "app" + filepath.Ext(os.Getenv("FRESHBOOT_TEST_APP")), Size: int64(len(content)), SHA256: hex.EncodeToString(hash[:]), Path: protocol.FilesPath + "app"},
 	})
-	b.as(machine, protocol.AsAdmin, fmt.Sprintf(kind.install, put.Path))
+	b.install(machine, fmt.Sprintf(kind.install, put.Path))
 	// The default collection is where apps keep their secrets.
 	const secrets = "busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/aliases/default org.freedesktop.Secret.Collection Items"
 	before := b.as(machine, protocol.AsUser, secrets)
 	app := b.as(machine, protocol.AsAdmin, fmt.Sprintf(kind.desktopFile, put.Path))
 	b.launch(machine, strings.TrimSuffix(filepath.Base(app), ".desktop"))
-	time.Sleep(15 * time.Second)
+	time.Sleep(10 * time.Second)
+	// Chrome keeps nothing before its terms are accepted, with the button
+	// that Enter presses.
+	must[protocol.None](b.server, "machine.input", protocol.InputParams{Machine: machine, Events: []protocol.InputEvent{
+		{Type: "key", Key: "Enter", Action: "press"},
+	}})
+	time.Sleep(10 * time.Second)
 	b.picture(machine, "keyring")
 	// The windows of GNOME and KDE that ask for a password.
 	b.as(machine, protocol.AsUser, "! pgrep -f '[g]cr-prompter|[k]secretprompter'")
 	if after := b.as(machine, protocol.AsUser, secrets); after == before {
 		b.Error("the app kept nothing in the keyring")
+	}
+}
+
+// install runs what may take longer than one command is given.
+func (b *builtSystem) install(machine protocol.ID, command string) {
+	b.Helper()
+	b.as(machine, protocol.AsAdmin, fmt.Sprintf("systemd-run -q --unit=test-install --remain-after-exit sh -c %q", command))
+	const state = "systemctl show -p SubState --value test-install"
+	for end := time.Now().Add(5 * time.Minute); ; time.Sleep(5 * time.Second) {
+		switch now := b.as(machine, protocol.AsAdmin, state); {
+		case now == "exited":
+			return
+		case now != "running" || time.Now().After(end):
+			b.Fatalf("%q is %s: %s", command, now, b.as(machine, protocol.AsAdmin, "journalctl -u test-install | tail -n 20"))
+		}
 	}
 }
 
