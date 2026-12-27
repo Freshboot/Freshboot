@@ -309,7 +309,7 @@ func (l lab) testProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Max core file size 0 0", "Max processes 256 256", "Max open files 1024 1024"} {
+	for _, want := range []string{fmt.Sprintf("Max core file size %d %[1]d", noCore()), "Max processes 256 256", "Max open files 1024 1024"} {
 		if !strings.Contains(strings.Join(strings.Fields(string(limits)), " "), want) {
 			t.Errorf("a limit is missing: %s", want)
 		}
@@ -334,6 +334,11 @@ func (l lab) testProcess(t *testing.T) {
 	}
 	if found == 0 {
 		t.Error("the saved memory is not mapped at all")
+	}
+	// "dd" keeps the memory out of crash dumps.
+	_, after, _ := strings.Cut(look(t, v, "cat", proc+"smaps"), l.image.saved(testSize)+"/"+memoryFile)
+	if _, flags, _ := strings.Cut(after, "VmFlags:"); !strings.Contains(strings.SplitN(flags, "\n", 2)[0], " dd") {
+		t.Error("the memory would be in a crash dump")
 	}
 	// And no file of the system is open for writing.
 	modes := map[string]int64{}
@@ -572,7 +577,8 @@ func (l lab) testEnd(t *testing.T) {
 		t.Fatal("nobody noticed that QEMU died")
 	}
 	t.Logf("noticed after %v: %v", time.Since(started).Round(time.Millisecond), v.Err())
-	if err := v.Err(); err == nil || errors.Is(err, ErrOff) || !strings.Contains(err.Error(), "segmentation fault") {
+	if err := v.Err(); err == nil || errors.Is(err, ErrOff) || !strings.Contains(err.Error(), "segmentation fault") ||
+		(noCore() == 1 && strings.Contains(err.Error(), "core dumped")) {
 		t.Errorf("the reason is %v", err)
 	}
 	if err := errors.Join(v.Close(), v.Close()); err != nil {

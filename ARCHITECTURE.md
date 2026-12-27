@@ -83,6 +83,7 @@ The virtual hardware of a system is its profile in `profile.go`. An installed sy
 - The seccomp sandbox of QEMU is on. It can't start programs or get more rights, and it has limits for files, threads and sizes.
 - Its monitor, network, helper port and screen are socket pairs that only the host program has the other end of. There are no ports and no socket files.
 - It gets no environment and no open files but its own.
+- A crash dump never has the memory of the machine in it, and where Linux allows it there is no dump at all.
 - The kernel ends it when the host program dies. What is left after a crash is ended and deleted at the next start.
 
 ### Our QEMU

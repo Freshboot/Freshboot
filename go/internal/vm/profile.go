@@ -121,7 +121,7 @@ func (h hardware) args() []string {
 	memory := strconv.Itoa(size.MemoryMb) + "M"
 	ram := "memory-backend-ram,id=memory,size=" + memory
 	if h.Memory != "" {
-		ram = "memory-backend-file,id=memory,size=" + memory + ",mem-path=" + h.Memory
+		ram = "memory-backend-file,dump=off,id=memory,size=" + memory + ",mem-path=" + h.Memory
 		if h.Keep {
 			ram += ",share=on"
 		} else {

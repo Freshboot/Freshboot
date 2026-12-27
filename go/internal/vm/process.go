@@ -229,10 +229,22 @@ func own(dir string, user int) error {
 	return errors.Join(err, os.Lchown(dir, user, user))
 }
 
+// noCore is the limit that gives no crash dumps, which could have parts of a
+// machine in them. With 0, Linux still gives one to programs like
+// systemd-coredump, but not with 1. We may be unable to go up to 1 again. The
+// memory of the machine is never in a dump, see dump=off.
+func noCore() uint64 {
+	var limit unix.Rlimit
+	if unix.Getrlimit(unix.RLIMIT_CORE, &limit) != nil {
+		return 0
+	}
+	return min(1, limit.Max)
+}
+
 // run starts the process as its own user, with nothing from us but the files.
 func (v *VM) run(args []string, f *files) error {
 	limits := []string{
-		"--core=0",
+		fmt.Sprintf("--core=%d", noCore()),
 		"--nofile=1024",
 		// Threads. The user has no other processes.
 		"--nproc=256",
