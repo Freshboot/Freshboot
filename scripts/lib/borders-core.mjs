@@ -171,6 +171,12 @@ export function extractBoxes() {
     );
   };
 
+  // The page is 0, a float on it 1, a question on that float 2.
+  const layerOf = (el) => {
+    const float = el.closest("[data-area=float], [data-sonner-toast]");
+    return float ? 1 + layerOf(float.parentElement) : 0;
+  };
+
   const boxes = [];
   const all = document.body.querySelectorAll("*");
   for (const el of all) {
@@ -269,9 +275,7 @@ export function extractBoxes() {
         bottom: rect.bottom,
       },
       clip,
-      layer: el.closest("[data-area=float], [data-sonner-toast]")
-        ? "float"
-        : "base",
+      layer: layerOf(el),
       area,
       areaBg,
       bg,
@@ -514,7 +518,7 @@ export function analyzeBoxes({ tokens, boxes, fields = [], menus = [] }) {
             `${box.desc}: a line drawn with a shadow (${show(s.color)})`,
           );
         }
-      } else if (box.layer !== "float") {
+      } else if (box.layer === 0) {
         add("shadow", `${box.desc}: a shadow outside a menu or dialog`);
       }
     }
@@ -530,7 +534,7 @@ export function analyzeBoxes({ tokens, boxes, fields = [], menus = [] }) {
     if (square && !box.fillsParent && !box.inGroup) {
       const sides = new Set(box.borders.map((b) => b.side));
       const closed = sides.size === 4;
-      const float = box.layer === "float" && box.area === "float";
+      const float = box.layer > 0 && box.area === "float";
       const filled =
         box.control && box.bg[3] > 0 && !box.fillsWidth && !box.skipBg;
       if (closed || float || filled) {

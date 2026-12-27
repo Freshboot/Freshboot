@@ -335,7 +335,7 @@ export function PanePrompt({
   return (
     <div
       className={cn(
-        "absolute inset-0 flex items-center justify-center overflow-y-auto p-4",
+        "absolute inset-0 flex items-center justify-center overflow-y-auto p-6",
         layer === "connection" ? "z-500 bg-content" : "z-50 bg-overlay",
       )}
       style={
