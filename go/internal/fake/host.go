@@ -24,6 +24,7 @@ import (
 
 	"github.com/Freshboot/Freshboot/go/internal/host"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
+	"github.com/Freshboot/Freshboot/go/internal/screen"
 	"github.com/Freshboot/Freshboot/go/internal/systems"
 )
 
@@ -35,6 +36,7 @@ const (
 // Host is a fake host.Backend.
 type Host struct {
 	version string
+	screens screen.Options
 	ctx     context.Context
 	send    func(protocol.Event)
 
@@ -54,9 +56,10 @@ type artifact struct {
 var _ host.Backend = (*Host)(nil)
 
 // New makes a host where every system is already built.
-func New(version string) *Host {
+func New(version string, screens screen.Options) *Host {
 	h := &Host{
 		version:  version,
+		screens:  screens,
 		ctx:      context.Background(),
 		send:     func(protocol.Event) {},
 		systems:  systems.Catalog(),

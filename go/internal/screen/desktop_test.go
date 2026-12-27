@@ -2,7 +2,6 @@ package screen_test
 
 import (
 	"bytes"
-	"context"
 	"encoding/json/v2"
 	"fmt"
 	"image"
@@ -47,7 +46,7 @@ func TestDesktop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session, err := screen.New(source, screen.Options{})
+	session, err := screen.New(source, screen.Options{FFmpeg: os.Getenv("FRESHBOOT_FFMPEG")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,12 +103,12 @@ func TestDesktop(t *testing.T) {
 
 				guest("setsid xterm -geometry 150x50+100+50 -e 'stty -echo; while read -rsn1 k; do printf \"$k\"; done' >/dev/null 2>&1 & sleep 1.5; xdotool search --class xterm windowfocus")
 				t.Logf("key to sent frame %v", middle(keyTimes(t, session, b)))
-				guest("pkill xterm; setsid xterm -geometry 150x50+100+50 -e 'while :; do dmesg 2>/dev/null; cat /etc/services; sleep 0.03; done' >/dev/null 2>&1 & sleep 1.5")
+				guest("pkill xterm; setsid xterm -geometry 150x50+100+50 -e 'n=0; while :; do n=$((n+1)); echo \"$n $RANDOM The quick brown fox jumps over the lazy dog, again and again $RANDOM\"; sleep 0.02; done' >/dev/null 2>&1 & sleep 1.5")
 				measure("scroll")
 				guest("pkill xterm; setsid mpv --fs --loop --no-terminal --vo=x11 /tmp/clip.mp4 >/dev/null 2>&1 & sleep 3")
 				measure("video")
-				guest("pkill mpv; sleep 0.5")
 				stopped := screen.Now()
+				guest("pkill mpv; sleep 0.5")
 				b.wait("an exact picture", exactSince(stopped))
 				time.Sleep(time.Second)
 				shot, err := session.Screenshot(t.Context())
@@ -166,15 +165,8 @@ func middle(times []time.Duration) string {
 // usage is the processor time of this process and its ffmpegs.
 func usage() time.Duration {
 	total := ticks("self")
-	children, _ := os.ReadFile("/proc/self/task/" + strconv.Itoa(os.Getpid()) + "/children")
-	for _, child := range strings.Fields(string(children)) {
-		total += ticks(child)
-	}
-	processes, _ := filepath.Glob("/proc/self/task/*/children")
-	for _, path := range processes {
-		if strings.Contains(path, "/task/"+strconv.Itoa(os.Getpid())+"/") {
-			continue
-		}
+	threads, _ := filepath.Glob("/proc/self/task/*/children")
+	for _, path := range threads {
 		children, _ := os.ReadFile(path)
 		for _, child := range strings.Fields(string(children)) {
 			total += ticks(child)
@@ -191,8 +183,9 @@ func ticks(process string) time.Duration {
 	_, rest, _ := strings.Cut(string(stat), ") ")
 	fields := strings.Fields(rest)
 	var sum int
-	for _, at := range []int{11, 12} {
-		value, _ := strconv.Atoi(fields[at])
+	// Its own time and that of its children that ended.
+	for _, field := range fields[11:15] {
+		value, _ := strconv.Atoi(field)
 		sum += value
 	}
 	return time.Duration(sum) * 10 * time.Millisecond
@@ -242,5 +235,3 @@ func displayOf(t *testing.T, socket string) net.Conn {
 	fail(err)
 	return display
 }
-
-var _ = context.Background

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
+	"github.com/Freshboot/Freshboot/go/internal/screen"
 )
 
 // recorder keeps the events of a host and checks every state it reports.
@@ -51,7 +52,7 @@ func (r *recorder) expect(want ...protocol.StateName) {
 }
 
 func start(t *testing.T) (*Host, *recorder) {
-	h := New("test")
+	h := New("test", screen.Options{})
 	r := &recorder{t: t}
 	h.Start(t.Context(), r.send)
 	return h, r
@@ -215,8 +216,8 @@ func TestBuildNeedsALicenseAndEndsReady(t *testing.T) {
 }
 
 func TestScreenShowsKeysAndPointer(t *testing.T) {
-	for _, system := range New("test").systems {
-		d := newDisplay(system, protocol.Display{Width: 800, Height: 600}, func() {}, func(string) {})
+	for _, system := range New("test", screen.Options{}).systems {
+		d := newDisplay(system, protocol.Display{Width: 800, Height: 600}, screen.Options{}, func() {}, func(string) {})
 		empty := d.picture(0)
 		d.input(protocol.KeyInput{Code: protocol.KeyCodes["KeyA"], Down: true})
 		d.input(protocol.PointerInput{X: 100, Y: 100})

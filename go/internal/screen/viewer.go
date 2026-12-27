@@ -60,6 +60,8 @@ type viewer struct {
 	// follows is the video this viewer has had every picture of since a key
 	// frame. 0 means none.
 	follows uint64
+	// filmed is the part the last picture of the video drew.
+	filmed  image.Rectangle
 	units   []unit[shot]
 	retryAt time.Duration
 	retry   time.Duration
@@ -312,7 +314,13 @@ func (v *viewer) pick(now time.Duration) (*outgoing, time.Duration) {
 			continue
 		}
 		rest++
-		if old && !byVideo {
+		if byVideo && (old || v.layer.tile(tile).Overlaps(v.filmed)) {
+			// The next picture would draw over it. Look again when there was
+			// none for a while.
+			wait = min(wait, max(time.Millisecond, s.changedAt+standsStill-now))
+			continue
+		}
+		if old {
 			dirty = append(dirty, tile)
 		} else if left := v.layer.changed[tile] + settle - now; left > 0 {
 			wait = min(wait, left)
@@ -365,6 +373,7 @@ func (v *viewer) videoPicture(from unit[shot]) *outgoing {
 	v.layer.eachTile(area, func(tile int) {
 		v.sent[tile], v.exact[tile] = from.from.version[tile], false
 	})
+	v.filmed = area
 	v.sequence++
 	return &outgoing{sequence: v.sequence, at: from.from.at, video: &from, area: area}
 }

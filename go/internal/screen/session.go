@@ -3,6 +3,7 @@ package screen
 import (
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"log/slog"
 	"math"
@@ -19,6 +20,11 @@ const (
 	// The picture counts as moving when more than startMoving of the screen
 	// changed lately, until it is less than stopMoving. 1 is the whole screen.
 	startMoving, stopMoving = 1.5, 0.3
+	// maxLoad keeps a long film from counting for long after it ended.
+	maxLoad = 3
+	// standsStill is how long nothing at all changes before it stops to count
+	// as moving.
+	standsStill = 250 * time.Millisecond
 	// movingMemory is how fast old changes stop to count.
 	movingMemory = 300 * time.Millisecond
 	// maxClipboard is the longest text passed on, in bytes.
@@ -36,6 +42,15 @@ type Options struct {
 	// Encoder is EncoderSoftware when empty.
 	Encoder string
 	Log     *slog.Logger
+}
+
+// Check says if the settings make sense.
+func (o Options) Check() error {
+	switch o.Encoder {
+	case "", EncoderSoftware, EncoderVAAPI, EncoderNVENC:
+		return nil
+	}
+	return fmt.Errorf("there is no video encoder called %q, use %s, %s or %s", o.Encoder, EncoderSoftware, EncoderVAAPI, EncoderNVENC)
 }
 
 // Session shows one Source to many viewers and records it.
@@ -165,7 +180,7 @@ func (s *Session) Update(picture Picture, changed []image.Rectangle) {
 	s.version++
 	s.changedAt = now
 	s.settleLoad(now)
-	s.load += float64(area) / float64(picture.Width*picture.Height)
+	s.load = min(maxLoad, s.load+float64(area)/float64(picture.Width*picture.Height))
 	s.moving = s.moving || s.load >= startMoving
 	if s.version == 1 {
 		close(s.drawn)
@@ -177,7 +192,7 @@ func (s *Session) Update(picture Picture, changed []image.Rectangle) {
 func (s *Session) settleLoad(now time.Duration) {
 	s.load *= math.Exp(-float64(now-s.loadAt) / float64(movingMemory))
 	s.loadAt = now
-	s.moving = s.moving && s.load >= stopMoving
+	s.moving = s.moving && s.load >= stopMoving && now-s.changedAt < standsStill
 }
 
 // ready says if there is a whole picture. The caller holds the lock.

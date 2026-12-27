@@ -42,9 +42,10 @@ var familyColor = map[string]color.RGBA{
 // display draws the name of the system, a clock, the last keys and the pointer.
 // An app with "video" in its name plays a film with sound.
 type display struct {
-	system protocol.System
-	first  image.Point
-	source screentest.Source
+	system  protocol.System
+	first   image.Point
+	source  screentest.Source
+	options screen.Options
 	// used is told about every input.
 	used    func()
 	closed  chan struct{}
@@ -60,7 +61,7 @@ type display struct {
 	beep     time.Duration
 }
 
-func newDisplay(system protocol.System, size protocol.Display, used func(), copied func(string)) *display {
+func newDisplay(system protocol.System, size protocol.Display, options screen.Options, used func(), copied func(string)) *display {
 	first := image.Pt(size.Width, size.Height)
 	switch system.Form {
 	case protocol.Phone:
@@ -69,7 +70,7 @@ func newDisplay(system protocol.System, size protocol.Display, used func(), copi
 		first = image.Pt(1280, 800)
 	}
 	d := &display{
-		system: system, first: first, size: first, used: used,
+		system: system, first: first, size: first, options: options, used: used,
 		closed: make(chan struct{}), changed: make(chan struct{}, 1),
 	}
 	d.source.OnInput = d.input
@@ -86,7 +87,7 @@ func (d *display) show() (*screen.Session, error) {
 		return nil, screen.ErrClosed
 	}
 	if d.session == nil {
-		session, err := screen.New(&d.source, screen.Options{})
+		session, err := screen.New(&d.source, d.options)
 		if err != nil {
 			return nil, err
 		}

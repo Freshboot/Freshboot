@@ -14,6 +14,7 @@ import (
 
 	"github.com/Freshboot/Freshboot/go/internal/fake"
 	"github.com/Freshboot/Freshboot/go/internal/host"
+	"github.com/Freshboot/Freshboot/go/internal/screen"
 	"github.com/Freshboot/Freshboot/go/internal/version"
 )
 
@@ -27,6 +28,8 @@ func main() {
 func run() error {
 	server := flag.String("server", env("FRESHBOOT_SERVER", "http://127.0.0.1:8400"), "address of the Freshboot server, or FRESHBOOT_SERVER")
 	tokenFile := flag.String("token-file", env("FRESHBOOT_HOST_TOKEN_FILE", "/data/keys/host-token"), "file with the host token, or FRESHBOOT_HOST_TOKEN_FILE")
+	ffmpeg := flag.String("ffmpeg", env("FRESHBOOT_FFMPEG", "ffmpeg"), "ffmpeg for video and recordings, or FRESHBOOT_FFMPEG")
+	encoder := flag.String("video-encoder", env("FRESHBOOT_VIDEO_ENCODER", screen.EncoderSoftware), "software, vaapi or nvenc, or FRESHBOOT_VIDEO_ENCODER")
 	useFake := flag.Bool("fake", false, "make up machines instead of running them")
 	showVersion := flag.Bool("version", false, "print the version")
 	flag.Parse()
@@ -42,7 +45,11 @@ func run() error {
 		return fmt.Errorf("could not read the host token: %w", err)
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	link, err := host.NewLink(*server, strings.TrimSpace(string(token)), fake.New(version.Version), log)
+	options := screen.Options{FFmpeg: *ffmpeg, Encoder: *encoder, Log: log}
+	if err := options.Check(); err != nil {
+		return err
+	}
+	link, err := host.NewLink(*server, strings.TrimSpace(string(token)), fake.New(version.Version, options), log)
 	if err != nil {
 		return err
 	}

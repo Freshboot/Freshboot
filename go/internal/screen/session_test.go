@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -33,6 +34,9 @@ var (
 
 func begin(t testing.TB, options screen.Options) (*screentest.Source, *screen.Session) {
 	t.Helper()
+	if options.FFmpeg == "" {
+		options.FFmpeg = os.Getenv("FRESHBOOT_FFMPEG")
+	}
 	source := &screentest.Source{}
 	session, err := screen.New(source, options)
 	if err != nil {
@@ -99,7 +103,11 @@ func TestPictureIsExactAfterMoving(t *testing.T) {
 			source, session := begin(t, screen.Options{})
 			b := join(t, session, one.want)
 			last := play(source, pictures, 2*time.Second)
-			b.wait("an exact picture", exactSince(screen.Now()))
+			stopped := screen.Now()
+			b.wait("an exact picture", exactSince(stopped))
+			if took := screen.Now() - stopped; took > time.Second {
+				t.Errorf("the picture was exact after %v", took)
+			}
 			if problem := different(b.draw(), last); problem != "" {
 				t.Error(problem)
 			}

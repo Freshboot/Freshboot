@@ -68,7 +68,7 @@ func (h *Host) OpenMachine(_ context.Context, params protocol.OpenParams) (proto
 		return protocol.None{}, err
 	}
 	m := &machine{host: h, params: params, system: *system, limits: params.Limits}
-	m.screen = newDisplay(m.system, params.Display, m.used, m.setClipboard)
+	m.screen = newDisplay(m.system, params.Display, h.screens, m.used, m.setClipboard)
 	h.machines[params.Machine] = m
 	h.mu.Unlock()
 	m.start()
