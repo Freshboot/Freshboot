@@ -1059,7 +1059,8 @@
     "title": "Mark",
     "comment": "Comment",
     "set": "Set mark",
-    "change": "Mark of {{name}}: {{verdict}}",
+    "change": "{{verdict}} | Change the mark of {{name}}",
+    "setFor": "Set mark of {{name}}",
     "dialog": "How did {{name}} go?",
     "hint": "Only people set a mark. It is kept with the results",
     "by": "Set by {{name}}, {{time}}",
@@ -1127,7 +1128,8 @@
     "screenshots": "Screenshots",
     "logs": "Logs",
     "noPicture": "No picture was kept",
-    "lastPicture": "The last picture of {{name}}"
+    "lastPicture": "The last picture of {{name}}",
+    "openEmpty": "No picture was kept. Open {{name}}"
   },
   "notes": {
     "new": "Write a note",

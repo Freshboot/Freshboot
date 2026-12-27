@@ -56,7 +56,8 @@ export function About({ test, machine }: { test: Test; machine: Machine }) {
     [t("about.comment"), mark?.comment || null],
   ];
   return (
-    <dl className="flex flex-col gap-3 p-3">
+    // Focusable, so the keyboard can scroll it.
+    <dl tabIndex={0} className="flex flex-col gap-3 p-3">
       {facts.map(
         ([label, value]) =>
           value !== null && (

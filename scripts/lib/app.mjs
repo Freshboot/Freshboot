@@ -87,15 +87,43 @@ async function addBuild(context, url, names) {
   return api("POST", "/builds", { uploads });
 }
 
+/** A test that ran until its app opened and is closed again, so it is a result. */
+async function finishedTest(api, name, build, system) {
+  const made = await api("POST", "/tests", {
+    name,
+    build,
+    systems: [{ system }],
+  });
+  const until = async (done) => {
+    for (let tries = 0; ; tries++) {
+      if (tries > 200) throw new Error(`the test ${name} did not finish`);
+      const test = await api("GET", `/tests/${made.id}`);
+      if (done(test)) return test;
+      await new Promise((next) => setTimeout(next, 100));
+    }
+  };
+  await until(({ machines }) => machines[0].state.state === "opened");
+  await api("POST", `/tests/${made.id}/close`);
+  const test = await until(({ state }) => state === "finished");
+  return { id: made.id, machine: test.machines[0].id };
+}
+
 /** Something to show: apps, an open test, a closed one, an invite and a key. */
 async function seed(context, url) {
   const api = (method, route, data) => call(context, url, method, route, data);
   const { items } = await api("GET", "/systems");
   const systems = items.slice(0, 2).map(({ id }) => ({ system: id }));
-  const open = await api("POST", "/tests", { name: "Release check", systems });
+  // Only the finished ones record: two dozen recordings at once slow the check.
+  const record = false;
+  const open = await api("POST", "/tests", {
+    name: "Release check",
+    systems,
+    record,
+  });
   const closed = await api("POST", "/tests", {
     name: "Yesterday",
     systems: systems.slice(0, 1),
+    record,
   });
   await api("POST", `/tests/${closed.id}/close`);
   await api("POST", "/invites", { role: "member" });
@@ -107,7 +135,10 @@ async function seed(context, url) {
     "hello.apk",
     "hello.AppImage",
   ]);
-  await api("POST", "/builds", { link: "https://app.example", as: "web" });
+  const web = await api("POST", "/builds", {
+    link: "https://app.example",
+    as: "web",
+  });
   await api("PATCH", "/settings", {
     "machines.perPerson": 100,
     "machines.total": 100,
@@ -116,6 +147,7 @@ async function seed(context, url) {
     const made = await api("POST", "/tests", {
       name,
       systems: ids.map((system) => ({ system })),
+      record,
       ...more,
     });
     return made.id;
@@ -123,6 +155,14 @@ async function seed(context, url) {
   const [windows, debian, android] = ["windows", "linux", "android"].map(
     (family) => items.find((system) => system.family === family).id,
   );
+  const first = await finishedTest(api, "First try", web.id, debian);
+  const second = await finishedTest(api, "Second try", web.id, debian);
+  const mark = { verdict: "problem", comment: "The window stayed white" };
+  await api("PUT", `/tests/${first.id}/mark`, mark);
+  await api("PUT", `/machines/${first.machine}/mark`, mark);
+  await api("POST", `/machines/${first.machine}/notes`, {
+    text: "Only on the first try",
+  });
   const one = await openTest("One machine", [windows]);
   const four = await openTest("Four machines", [
     windows,
@@ -171,6 +211,8 @@ async function seed(context, url) {
     problems,
     partly,
     failed,
+    first,
+    second,
   };
 }
 
@@ -216,6 +258,12 @@ export async function openApp(browser) {
     });
     const signedOut = (screen, url) => ({ screen, url, ready: "h1" });
     const test = `/tests/${ids.test}`;
+    const screenshots = async (page) => {
+      await page.goto(`${own.url}/tests/${ids.first.id}`);
+      await page.getByRole("tab", { name: "Screenshots" }).click();
+    };
+    const result = (page) =>
+      page.goto(`${own.url}/tests/${ids.first.id}/${ids.first.machine}`);
 
     const views = [
       signedOut("first-account", empty.url),
@@ -245,7 +293,7 @@ export async function openApp(browser) {
       signedIn("test-problems", `/tests/${ids.problems}`),
       signedIn("test-closed", `/tests/${ids.partly}`),
       signedIn("machine", `${test}/${ids.machine}`),
-      ...["Activity", "Files", "Logs", "App"].map((tab) =>
+      ...["Activity", "Files", "Logs", "App", "Notes", "About"].map((tab) =>
         signedIn(`machine-${tab.toLowerCase()}`, "", {
           async prepare(page) {
             await page.goto(`${own.url}/tests/${ids.problems}/${ids.failed}`);
@@ -292,6 +340,53 @@ export async function openApp(browser) {
         },
       }),
       signedIn("results", "/results"),
+      signedIn("compare", `/results/${ids.first.id}/${ids.second.id}`),
+      signedIn("result", `/tests/${ids.first.id}`),
+      signedIn("result-screenshots", "", {
+        prepare: (page) => screenshots(page),
+      }),
+      signedIn("result-screenshot", "", {
+        async prepare(page) {
+          await screenshots(page);
+          await page.locator("[data-slot=screenshots] img").first().click();
+          await page.getByRole("button", { name: "Draw on a copy" }).waitFor();
+        },
+      }),
+      signedIn("result-editor", "", {
+        async prepare(page) {
+          await screenshots(page);
+          await page.locator("[data-slot=screenshots] img").first().click();
+          await page.getByRole("button", { name: "Draw on a copy" }).click();
+          await page.getByRole("button", { name: "Save copy" }).waitFor();
+        },
+      }),
+      ...["Video", "Screenshots", "Logs"].map((tab) =>
+        signedIn(`result-${tab.toLowerCase()}`, "", {
+          async prepare(page) {
+            await result(page);
+            await page.getByRole("tab", { name: tab }).click();
+          },
+        }),
+      ),
+      ...["Activity", "Notes", "About"].map((tab) =>
+        signedIn(`result-details-${tab.toLowerCase()}`, "", {
+          async prepare(page) {
+            await result(page);
+            await page.getByRole("button", { name: "Machine details" }).click();
+            await page.getByRole("tab", { name: tab }).click();
+          },
+        }),
+      ),
+      signedIn("mark", "", {
+        async prepare(page) {
+          await result(page);
+          await page
+            .getByRole("button", { name: /mark of/i })
+            .first()
+            .click();
+          await page.getByRole("dialog").waitFor();
+        },
+      }),
       signedIn("systems", "/systems"),
       signedIn("new-test", "/tests/new"),
       signedIn("new-test-build", "", {

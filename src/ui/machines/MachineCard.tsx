@@ -15,6 +15,9 @@ import { showDetails } from "./details";
 import { ClosingSoon, MachineStateLine } from "./MachineState";
 import { artifactUrl, useMachineActions } from "./use-machine-actions";
 
+const hasKept = (files: KeptFile[]) =>
+  files.some(({ kind }) => kind === "screenshot" || kind === "recording");
+
 /** What a closed machine shows in place of its screen. */
 function Kept({ name, files }: { name: string; files: KeptFile[] }) {
   const { t } = useTranslation();
@@ -134,7 +137,11 @@ export function MachineCard({
           >
             <button
               type="button"
-              aria-label={t("machine.openNamed", { name })}
+              aria-label={
+                closed && !hasScreen(machine) && !hasKept(files)
+                  ? t("closed.openEmpty", { name })
+                  : t("machine.openNamed", { name })
+              }
               onClick={actions.open}
               className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden"
             >

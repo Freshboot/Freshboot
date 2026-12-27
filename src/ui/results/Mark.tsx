@@ -117,10 +117,14 @@ export function MarkButton({
   return (
     <>
       <Button
-        aria-label={t("mark.change", {
-          name,
-          verdict: t(`mark.verdict.${verdict}`),
-        })}
+        aria-label={
+          verdict === "unchecked"
+            ? t("mark.setFor", { name })
+            : t("mark.change", {
+                name,
+                verdict: t(`mark.verdict.${verdict}`),
+              })
+        }
         onClick={() => setOpen(true)}
       >
         {verdict === "unchecked" ? (

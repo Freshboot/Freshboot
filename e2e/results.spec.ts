@@ -193,7 +193,7 @@ test("a person marks, notes, searches and compares results", async ({
   await run("Second try");
 
   await page.goto(`/tests/${first.id}/${first.machine}`);
-  await page.getByRole("button", { name: /^Mark of/ }).click();
+  await page.getByRole("button", { name: /^Set mark of/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Mark", { exact: true }).click();
   await page.getByRole("option", { name: "Problem" }).click();
