@@ -15,8 +15,8 @@ import type {
 } from "../../src/types/tests.ts";
 import type { z } from "zod";
 
-/** Uses the API of a server like a program would. */
-export function client(url: string) {
+/** Uses the API of a server like a program would. A key goes in `headers`. */
+export function client(url: string, headers: Record<string, string> = {}) {
   const call = async <T>(
     method: string,
     path: string,
@@ -26,7 +26,7 @@ export function client(url: string) {
     const type = isFile ? "application/octet-stream" : "application/json";
     const response = await fetch(`${url}/api/v1${path}`, {
       method,
-      headers: { "Content-Type": type },
+      headers: { ...headers, "Content-Type": type },
       ...(body && {
         body: isFile ? new Uint8Array(body) : JSON.stringify(body),
       }),
@@ -50,6 +50,7 @@ export function client(url: string) {
     async watch(id: string, each: (frame: ScreenFrame) => void) {
       const socket = new WebSocket(
         `${url.replace("http", "ws")}/ws/v1/machines/${id}/screen`,
+        { headers },
       );
       const send = (frame: ViewerFrame) => socket.send(writeFrame(frame));
       socket.on("message", (data: Buffer) => {
