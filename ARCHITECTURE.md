@@ -2,7 +2,7 @@
 
 How Freshboot is built and the rules its parts agree on. When code and this file disagree, one of them is a bug. Change both in the same commit.
 
-Freshboot is in early development. The server, the protocol and a fake host work. `vm` and `netwall` are done too. The other packages that run real machines only have their interfaces so far.
+Freshboot is in early development. The server, the protocol and a fake host work. `vm`, `netwall` and `screen` are done too. The other packages that run real machines only have their interfaces so far.
 
 ## The parts
 
@@ -134,6 +134,51 @@ Conditions work on frames, below TCP, so apps see what they would see on a real 
 
 Every connection is an event with its time, address, port, protocol, bytes and if it was allowed. It comes when it starts, every 5 seconds while data moves, and when it ends. The name is from DNS or the start of a TLS connection. The content is never kept. The same blocked target is logged once in 10 seconds, and there is a limit on how many blocked ones are logged in a second.
 
+## The screen of a machine
+
+`go/internal/screen`. A `Source` tells what changed, a `Session` keeps one copy of the picture and serves everybody from it. Each viewer has its own mode and speed, but encoded pieces are shared, so ten viewers cost little more than one.
+
+With QEMU the picture comes over its D-Bus display on a socket pair, without a D-Bus daemon. QEMU puts the screen in shared memory and only says which parts changed, so nothing is copied twice. Input and sound go over the same connection. The clipboard goes through the helper, since QEMU would need its own agent in the machine for it.
+
+### Picture
+
+- Tiles are for every browser. What moves goes out as JPEG. What stood still for 200 ms is sent again as PNG, so a picture at rest is exactly the picture of the machine and text is sharp. A small change like a typed letter is sent exact at once.
+- Video is for browsers with WebCodecs, which needs HTTPS or localhost. It only runs while a lot of the screen moves. Typing and small changes stay tiles, and when a film stops the exact pass follows. The film area is left out of that until it stops.
+- ffmpeg makes the H.264 as a child process, one for all viewers of a machine. A new viewer starts a new one, so there are no regular key frames. Without ffmpeg everybody gets tiles and nothing can be recorded.
+- `FRESHBOOT_VIDEO_ENCODER` can be `vaapi` or `nvenc`. These need another ffmpeg and the graphics card in the container, and nobody has tried them yet.
+
+### Sound
+
+Opus in packets of 20 ms, made in the host program. Pictures and sound carry times of the same clock. After 200 ms of silence nothing is sent until there is sound again.
+
+### Recording
+
+An MP4 with H.264, up to 15 pictures a second and only when something changed, and Opus. The pointer is drawn in. It can end by itself after a length or a size. The picture keeps the size the recording began with, since many players can't change it.
+
+While it is written it is a fragmented MP4: a piece is added every second and is complete by itself. If the host crashes, everything up to the last piece plays. At the end an index is added, and it is a normal MP4 that players can jump around in.
+
+### Input
+
+All input takes one path, from viewers and from the API. Keys and buttons that somebody still holds when they leave are let go. A new screen size is an offer to the machine, like a new monitor. Its desktop or the helper has to switch to it, and then the new size comes back.
+
+### How fast it is
+
+Measured with `TestDesktop` in `go/internal/screen/desktop_test.go`: Debian 13 with Xfce at 1280x800 in QEMU 11.1.4, our ffmpeg 9.1, on a Ryzen 5 3600. The server was itself a virtual machine, so real hardware should do better. Processor use is the host program and ffmpeg together, in percent of one core.
+
+|                                     | Tiles  | Tiles, recording | Video  | Video, recording |
+| ----------------------------------- | ------ | ---------------- | ------ | ---------------- |
+| At rest                             | 0.0%   | 0.5%             | 0.0%   | 0.8%             |
+| Key press to sent picture, middle   | 6.4 ms | 6.8 ms           | 6.5 ms | 6.8 ms           |
+| Key press to sent picture, 95%      | 7.6 ms | 8.5 ms           | 7.0 ms | 10.8 ms          |
+| Scrolling text                      | 49%    | 66%              | 38%    | 55%              |
+| Scrolling text, pictures a second   | 29     | 29               | 29     | 29               |
+| Scrolling text, Mbit/s              | 41     | 41               | 7      | 7                |
+| Full screen film                    | 73%    | 92%              | 41%    | 57%              |
+| Full screen film, pictures a second | 29.5   | 29.5             | 29.5   | 29.5             |
+| Full screen film, Mbit/s            | 15     | 15               | 7      | 7                |
+
+The film is a 720p clip with 30 pictures a second that covers the whole screen. While things move, a change is sent 13 to 30 ms after it happened, in the middle. The goals are under 60 ms for a key, under 3% at rest while recording, and 30 pictures a second with at most 150%.
+
 ## Host protocol
 
 Version 1. The types are in `src/types/host-protocol.ts` and `go/internal/protocol`. `protocol/examples/` has a file for every message. Vitest and `go test` both read each one, write it again and expect the same, so the two sides can't drift apart.
@@ -240,7 +285,7 @@ Only binary messages. The first byte is the type, numbers are big endian, and th
 | Type   | From    | Name      | Content                                                                                                                                                           |
 | ------ | ------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0x01` | machine | tiles     | sequence u32, time u64, flags u8 (1 exact, 2 more to come), count u16, then per tile x, y, width, height u16, format u8 (1 JPEG, 2 PNG, 3 WebP), length u32, data |
-| `0x02` | machine | video     | sequence u32, time u64, flags u8 (1 key frame), one H.264 picture                                                                                                 |
+| `0x02` | machine | video     | sequence u32, time u64, flags u8 (1 key frame), x, y, width, height u16, one H.264 picture                                                                        |
 | `0x03` | machine | audio     | time u64, one Opus packet                                                                                                                                         |
 | `0x04` | machine | cursor    | kind u8: 0 hidden, 1 shape (width, height, hot x, hot y u16, PNG), 2 moved (x, y u16)                                                                             |
 | `0x05` | machine | clipboard | text                                                                                                                                                              |
@@ -253,7 +298,10 @@ Only binary messages. The first byte is the type, numbers are big endian, and th
 
 - Times are microseconds on one clock for picture and sound.
 - A viewer first sends `start` with the modes it can show, the most pictures a second and, for the wall, a width. It gets the mode, the size and a whole picture.
-- A viewer sends `seen` with the newest picture it drew. The host stops sending when it is 4 pictures ahead, so a slow browser gets fewer pictures and not a growing delay.
+- Tiles also arrive in video mode. Both share one sequence and are drawn in that order. A video message says which part of its picture is new: decode the whole picture, draw only that part. Without a width it is only decoded. H.264 pictures have even sizes, so the last column or row can be extra.
+- Video is H.264 in Annex B form without B frames, so every picture can be shown at once. The codec name is in `mode`, which can come again, for example when the size changes. It is only offered to a viewer that wants the full size and at least 30 pictures a second.
+- A viewer sends `seen` with the newest picture it drew. The host stops sending when it is 4 pictures ahead, so a slow browser gets fewer pictures and not a growing delay. For video it is 15, since no picture can be left out. A viewer that is later than that gets tiles for a while.
+- A pointer that moved goes to everyone. Whoever is in control can ignore it and use the pointer of the browser with the last shape. A hidden pointer can also mean that the machine draws its own.
 - The size message has the real size of the machine and the size of the pictures. Pointer positions are always in the size of the machine.
 - Key codes are the Linux evdev codes in `src/types/keys.ts`.
 - `access` is added by the server. It says who is in control.
@@ -316,9 +364,11 @@ Names of folders and files are made from our own ids. A name from a person or a 
 | `FRESHBOOT_DEV`             | off                     | Development only: everyone is an admin |
 | `FRESHBOOT_SERVER`          | `http://127.0.0.1:8400` | Where the host finds the server        |
 | `FRESHBOOT_HOST_TOKEN_FILE` | `/data/keys/host-token` | File with the token of the host        |
+| `FRESHBOOT_FFMPEG`          | `ffmpeg`                | The ffmpeg for video and recordings    |
+| `FRESHBOOT_VIDEO_ENCODER`   | `software`              | Or `vaapi` or `nvenc`                  |
 
 ## The fake host
 
 `freshboot-host --fake` needs no KVM. It has every system, opens machines in 200 ms (3 seconds for Android), draws a screen that shows the pointer and typed keys, beeps, runs a pretend terminal and makes artifacts. It uses the real protocol, so the server, the UI and the browser tests can't tell. It says that it is fake in its facts, and the UI shows that.
 
-To see the unhappy paths, put one of these in the name of the file you install: `slow`, `fail-install`, `fail-launch` or `no-window`. `go/internal/fake/machine.go` has all of them.
+To see the unhappy paths, put one of these in the name of the file you install: `slow`, `fail-install`, `fail-launch` or `no-window`. With `video` the app plays a film with sound. `go/internal/fake/machine.go` has all of them.

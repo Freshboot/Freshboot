@@ -10,7 +10,7 @@ Thanks for helping out. [ARCHITECTURE.md](ARCHITECTURE.md) explains how the part
 
 ## Setting up
 
-You need Node 26, npm 11 and the Go version in `go/go.mod`. You don't need KVM or Windows: development uses a fake host.
+You need Node 26, npm 11 and the Go version in `go/go.mod`. You don't need KVM or Windows: development uses a fake host. Install ffmpeg with libx264 too, or the tests for video and recordings are skipped.
 
 ```bash
 npm ci

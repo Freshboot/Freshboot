@@ -89,6 +89,10 @@ jobs:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
 
+      # The tests for video and recordings are skipped without it.
+      - name: Install ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ffmpeg
+
       - name: Vet
         working-directory: go
         run: go vet ./...

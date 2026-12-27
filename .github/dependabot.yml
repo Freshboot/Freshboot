@@ -46,9 +46,11 @@ updates:
     commit-message:
       prefix: chore
 
-  # The Debian that QEMU is built on.
+  # The Debian that QEMU and ffmpeg are built on.
   - package-ecosystem: docker
-    directory: /docker/qemu
+    directories:
+      - /docker/qemu
+      - /docker/ffmpeg
     schedule:
       interval: weekly
     cooldown:
