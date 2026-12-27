@@ -9,7 +9,9 @@ import {
   TestChange,
   TestSystem,
   TimelineEntry,
+  Verdict,
 } from "../../../types/tests.ts";
+import { SystemId } from "../../../types/systems.ts";
 import { userOf } from "../../auth/caller.ts";
 import { defineRoute, type Route } from "../../http/route.ts";
 import type { Services } from "../../services.ts";
@@ -38,8 +40,15 @@ export function testRoutes(services: Services): Route[] {
       query: PageQuery.extend({
         /** The id of a person, or "me". */
         owner: Id.optional(),
-        /** Only tests that still have open machines. */
+        /** Only tests that still have open machines, or only finished ones. */
         open: z.stringbool().optional(),
+        /** Part of the name of the test or of its app. */
+        q: z.string().trim().max(100).optional(),
+        /** The id of an app. */
+        app: Id.optional(),
+        system: SystemId.optional(),
+        /** What a person said about the test or one of its machines. */
+        mark: Verdict.optional(),
       }),
       response: pageOf(Test),
       handle: ({ caller, query }) => tests.list(userOf(caller), query),

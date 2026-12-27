@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { WebSocket } from "ws";
-import type { Artifact } from "../../../types/host-protocol.ts";
+import type {
+  Artifact,
+  GrowingRecording,
+} from "../../../types/host-protocol.ts";
 import type { MachineState } from "../../../types/machines.ts";
 import type { System } from "../../../types/systems.ts";
 import type { Machine, Test, TimelineEntry } from "../../../types/tests.ts";
@@ -52,6 +55,11 @@ export function playHost({
 } = {}) {
   const machines = new Map<string, { run: number; states: MachineState[] }>();
   const files = new Map<string, { artifact: Artifact; content: Buffer }>();
+  /** Recordings that are being made. */
+  const growing = new Map<
+    string,
+    { about: GrowingRecording; content: Buffer }
+  >();
   /** Screen streams that were opened, the newest last. */
   const screens: { socket: WebSocket; got: Buffer[] }[] = [];
   let link: Awaited<ReturnType<typeof testHost>> | null = null;
@@ -99,6 +107,47 @@ export function playHost({
     return artifact;
   };
 
+  /** Starts a recording, which grows until it is finished or dropped. */
+  const record = (machine: string) => {
+    const id = `a_${++clock}`;
+    const run = machines.get(machine)?.run ?? 1;
+    const at = new Date().toISOString();
+    const about = { artifact: id, machine, run, at };
+    const one: { about: GrowingRecording; content: Buffer } = {
+      about,
+      content: Buffer.alloc(0),
+    };
+    growing.set(id, one);
+    link?.event("recording.started", about);
+    return {
+      id,
+      set(content: Buffer) {
+        one.content = content;
+      },
+      finish(content = one.content, more: Partial<Artifact> = {}) {
+        growing.delete(id);
+        const artifact: Artifact = {
+          id,
+          machine,
+          run,
+          kind: "recording",
+          name: "screen.mp4",
+          type: "video/mp4",
+          size: content.length,
+          sha256: createHash("sha256").update(content).digest("hex"),
+          at,
+          ...more,
+        };
+        files.set(id, { artifact, content });
+        link?.event("artifact.ready", { artifact });
+      },
+      drop() {
+        growing.delete(id);
+        link?.event("artifact.dropped", { artifact: id });
+      },
+    };
+  };
+
   const own: Record<string, Answer> = {
     "systems.list": () => ({ systems }),
     "machine.list": () => ({
@@ -137,6 +186,7 @@ export function playHost({
     }),
     "artifact.list": () => ({
       artifacts: [...files.values()].map(({ artifact }) => artifact),
+      recording: [...growing.values()].map(({ about }) => about),
     }),
     "artifact.delete": ({ artifact }: { artifact: string }) => {
       files.delete(artifact);
@@ -159,7 +209,9 @@ export function playHost({
         socket.on("message", (data: Buffer) => screen.got.push(data));
       } else {
         const content =
-          files.get(target.artifact)?.content ?? Buffer.from("a file");
+          files.get(target.artifact)?.content ??
+          growing.get(target.artifact)?.content ??
+          Buffer.from("a file");
         const part = content.subarray(target.offset ?? 0);
         const sha256 = createHash("sha256").update(part).digest("hex");
         socket.on("open", () => {
@@ -180,6 +232,8 @@ export function playHost({
     say,
     stop,
     keep,
+    record,
+    growing,
     /** Requests of the current connection with one method. */
     sent: (method: string) =>
       (link?.sent ?? []).filter((request) => request.method === method),

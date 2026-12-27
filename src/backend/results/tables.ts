@@ -9,7 +9,16 @@ export const artifacts = sqliteTable("artifacts", {
   run: integer().notNull(),
   kind: text().$type<KeptFile["kind"]>().notNull(),
   name: text().notNull(),
+  /** How much of it is here, while it grows. */
   size: integer().notNull(),
   sha256: text().notNull(),
   at: text().notNull(),
+  state: text()
+    .$type<"growing" | "complete" | "incomplete">()
+    .notNull()
+    .default("complete"),
+  moment: text().$type<NonNullable<KeptFile["moment"]>>(),
+  copyOf: text("copy_of"),
+  byId: text("by_id"),
 });
+export type ArtifactRow = typeof artifacts.$inferSelect;

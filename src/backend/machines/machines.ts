@@ -293,7 +293,18 @@ export class Machines {
     if (!test) return true;
     this.opening.add(row.id);
     this.policies.set(row.id, JSON.stringify(policy));
-    records.update(row, { hostId: host.id });
+    // Kept, so a result still has it when the host or the system is gone.
+    const built = host
+      .toJSON()
+      .systems.find(({ id }) => id === row.systemId)?.builtAt;
+    records.update(row, {
+      hostId: host.id,
+      about: {
+        app: row.about?.app ?? null,
+        hostName: host.name,
+        systemBuiltAt: built ? host.ourTime(built) : null,
+      },
+    });
     let problem: Problem | undefined;
     try {
       await host.request("machine.open", {
@@ -306,7 +317,7 @@ export class Machines {
           lifetimeSeconds: row.lifetimeSeconds,
           idleSeconds: this.idleSeconds,
         },
-        record: test.setup.record,
+        record: test.setup.record && this.settings.get("results.record"),
         timeZone: test.setup.timeZone,
         locale: test.setup.locale,
       });
@@ -395,6 +406,15 @@ export class Machines {
       throw new Problem("not_ready", "This machine is not ready");
     }
     return host;
+  }
+
+  /** Starts or stops the recording of a machine. */
+  async record(row: MachineRow, on: boolean): Promise<void> {
+    if (on && !this.settings.get("results.record")) {
+      throw new Problem("forbidden", "Recording is turned off on this server");
+    }
+    const host = this.usable(row);
+    await host.request("machine.record", { machine: row.id, on });
   }
 
   /** Throws away everything on a machine and starts it again. */

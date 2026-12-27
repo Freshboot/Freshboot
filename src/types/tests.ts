@@ -37,7 +37,10 @@ export const TestSetup = z.object({
   build: Id.optional(),
   systems: z.array(TestSystem).min(1).max(MAX_MACHINES),
   network: Network,
-  /** Records the screen of every machine from the start. */
+  /**
+   * Records the screen of every machine from the start, unless an admin turned
+   * recording off.
+   */
   record: z.boolean(),
   /** How long a machine may stay open. */
   lifetimeSeconds: Lifetime,
@@ -54,7 +57,8 @@ export const NewTest = z.object({
   systems: TestSetup.shape.systems,
   /** What is missing comes from the settings of the server. */
   network: Network.partial().optional(),
-  record: z.boolean().default(false),
+  /** Missing means yes, when the server records. */
+  record: z.boolean().optional(),
   /** Missing means the longest time the server allows. */
   lifetimeSeconds: Lifetime.optional(),
   /** Only you and admins can see it. */
@@ -75,8 +79,51 @@ export type NewTest = z.output<typeof NewTest>;
 export const TestChange = z.strictObject({
   name: Name.optional(),
   private: z.boolean().optional(),
+  /** A pinned test is never removed to save space. */
+  pinned: z.boolean().optional(),
 });
 export type TestChange = z.infer<typeof TestChange>;
+
+/**
+ * What a person said about a test or a machine of it. Freshboot never sets one
+ * itself.
+ */
+export const Verdict = z.enum(["works", "problem", "unchecked"]);
+export type Verdict = z.infer<typeof Verdict>;
+
+export const Mark = z.object({
+  verdict: Verdict,
+  comment: z.string(),
+  /** Null when the account is gone. */
+  by: Person.nullable(),
+  at: Time,
+});
+export type Mark = z.infer<typeof Mark>;
+
+export const NewMark = z.strictObject({
+  verdict: Verdict,
+  comment: z.string().trim().max(2000).default(""),
+});
+export type NewMark = z.output<typeof NewMark>;
+
+export const NewNote = z.strictObject({
+  text: z.string().trim().min(1).max(2000),
+});
+
+/** The app a machine was opened with, as it was then. */
+export const TestedApp = z.object({
+  id: Id,
+  name: z.string(),
+  version: z.string().nullable(),
+  /** The number of the build. */
+  build: z.int(),
+  /** The file that went on the machine, null for a web build. */
+  file: z.string().nullable(),
+  sha256: z.string().nullable(),
+  size: Count.nullable(),
+  url: z.string().nullable(),
+});
+export type TestedApp = z.infer<typeof TestedApp>;
 
 /** How a machine ended or what went wrong with it last. */
 const Failure = z.object({
@@ -126,6 +173,15 @@ export const Machine = z.object({
   control: z.object({ name: z.string() }).nullable(),
   /** Browsers that show its screen right now. */
   viewers: Count,
+  /** Its screen is being recorded right now. */
+  recording: z.boolean(),
+  /** Null until a person said something. */
+  mark: Mark.nullable(),
+  app: TestedApp.nullable(),
+  /** Null while it waits, and when nothing is known. */
+  hostName: z.string().nullable(),
+  /** When the system on that host was built. */
+  systemBuiltAt: Time.nullable(),
 });
 export type Machine = z.infer<typeof Machine>;
 
@@ -158,6 +214,12 @@ export const Test = z.object({
   createdAt: Time,
   /** When the last machine was closed. */
   endedAt: Time.nullable(),
+  /** Stays when the account is deleted. */
+  ownerName: z.string().nullable(),
+  pinned: z.boolean(),
+  /** When it is removed. Null while it runs and when it is pinned. */
+  keptUntil: Time.nullable(),
+  mark: Mark.nullable(),
   machines: z.array(Machine),
 });
 export type Test = z.infer<typeof Test>;
@@ -193,8 +255,24 @@ export const KeptFile = z.object({
   name: z.string(),
   type: z.string(),
   size: Count,
+  /** Empty while it is not all here. */
   sha256: z.string(),
   at: Time,
+  /**
+   * - recording: the machine is being recorded, this is what has arrived
+   * - arriving: the machine is done with it, the rest is still to come
+   * - complete: all of it is here and checked
+   * - incomplete: it lacks its end, after a crash, a limit or a problem
+   */
+  state: z.enum(["recording", "arriving", "complete", "incomplete"]),
+  /** Why a screenshot was taken, null when a person asked for it. */
+  moment: z
+    .enum(["opened", "no_window", "unverified", "failed", "closing"])
+    .nullable(),
+  /** The screenshot this is an edited copy of. */
+  copyOf: Id.nullable(),
+  /** Who made the copy. */
+  by: Person.nullable(),
 });
 export type KeptFile = z.infer<typeof KeptFile>;
 
@@ -265,6 +343,7 @@ export const TimelineEntry = z.object({
    * - wipe, close, extend, network: somebody asked for that
    * - lost: its host was gone from `at` to `endedAt`
    * - missing: its host came back without it
+   * - note: a person wrote `message`
    */
   what: z.enum([
     "state",
@@ -275,6 +354,7 @@ export const TimelineEntry = z.object({
     "network",
     "lost",
     "missing",
+    "note",
   ]),
   at: Time,
   /** When it was over, like the end of an install. Null while it lasts. */

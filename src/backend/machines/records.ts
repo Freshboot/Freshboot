@@ -5,6 +5,7 @@ import type { PageQuery } from "../../types/api.ts";
 import type { MachineState } from "../../types/machines.ts";
 import type {
   Machine,
+  Mark,
   OperationNews,
   Person,
   TimelineEntry,
@@ -20,6 +21,7 @@ import {
   operations,
   tests,
   timeline,
+  type KeptMark,
   type MachineRow,
   type OperationRow,
   type TestRow,
@@ -27,13 +29,17 @@ import {
 } from "./tables.ts";
 
 /** What is only true right now and not worth keeping. */
-type Live = Pick<Machine, "progress" | "closingSoon" | "control" | "viewers">;
+type Live = Pick<
+  Machine,
+  "progress" | "closingSoon" | "control" | "viewers" | "recording"
+>;
 
 const nothing: Live = {
   progress: null,
   closingSoon: null,
   control: null,
   viewers: 0,
+  recording: false,
 };
 
 type Note = Omit<typeof timeline.$inferInsert, "id" | "machineId" | "run">;
@@ -70,6 +76,12 @@ export class Records {
   person(id: string | null): Person | null {
     const user = id === null ? undefined : this.users.find(id);
     return user ? { id: user.id, name: user.username } : null;
+  }
+
+  mark(kept: KeptMark | null): Mark | null {
+    if (!kept) return null;
+    const { byId, ...mark } = kept;
+    return { ...mark, by: this.person(byId) };
   }
 
   findTest(id: string): TestRow | undefined {
@@ -190,6 +202,11 @@ export class Records {
       closesAt: row.closesAt,
       endedAt: row.endedAt,
       ...this.liveOf(row.id),
+      recording: row.endedAt === null && this.liveOf(row.id).recording,
+      mark: this.mark(row.mark),
+      app: row.about?.app ?? null,
+      hostName: host?.name ?? row.about?.hostName ?? null,
+      systemBuiltAt: row.about?.systemBuiltAt ?? null,
     };
   }
 

@@ -1,13 +1,27 @@
-import { and, count, desc, eq, isNull, lt, or } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { z } from "zod";
 import type { PageQuery } from "../../types/api.ts";
 import type {
   NewTest,
   Test,
   TestChange,
+  TestedApp,
   TestSetup,
   TestState,
   TestSystem,
+  Verdict,
 } from "../../types/tests.ts";
 import { MAX_MACHINES } from "../../types/tests.ts";
 import type { Apps } from "../apps/apps.ts";
@@ -31,6 +45,7 @@ import {
   type TestRow,
 } from "./tables.ts";
 
+const DAY_MS = 24 * 60 * 60_000;
 /** Machines of one person that are open or wait. */
 const MAX_OPEN = 300;
 
@@ -54,9 +69,55 @@ interface TestBuild {
   files: BuildFileRow[];
 }
 
+function testedApp(
+  { app, build, files }: TestBuild,
+  fileId: string | null,
+): TestedApp {
+  const file = files.find(({ id }) => id === fileId);
+  return {
+    id: app.id,
+    name: app.name,
+    version: file?.version ?? build.version,
+    build: build.number,
+    file: file?.name ?? null,
+    sha256: file?.sha256 ?? null,
+    size: file?.size ?? null,
+    url: build.url,
+  };
+}
+
 interface ListQuery extends z.output<typeof PageQuery> {
   owner?: string | undefined;
   open?: boolean | undefined;
+  /** Part of the name of the test or of its app. */
+  q?: string | undefined;
+  /** The id of an app. */
+  app?: string | undefined;
+  system?: string | undefined;
+  /** What a person said about the test or one of its machines. */
+  mark?: Verdict | undefined;
+}
+
+/** Tests with a machine that fits. */
+const withMachine = (condition: SQL) =>
+  sql`exists (select 1 from ${machineTable} where ${machineTable.testId} = ${tests.id} and ${condition})`;
+
+const verdictOf = (column: SQLiteColumn) =>
+  sql`coalesce(json_extract(${column}, '$.verdict'), 'unchecked')`;
+
+/** A test or one of its machines has the mark, or for unchecked none has one. */
+function marked(verdict: Verdict): SQL {
+  const given = (value: SQL) =>
+    sql`(${verdictOf(tests.mark)} ${value} or ${withMachine(sql`${verdictOf(machineTable.mark)} ${value}`)})`;
+  return verdict === "unchecked"
+    ? sql`not ${given(sql`in ('works', 'problem')`)}`
+    : given(sql`= ${verdict}`);
+}
+
+function named(text: string): SQL {
+  const part = `%${text.replaceAll(/[\\%_]/g, "\\$&")}%`;
+  const app = sql`json_extract(${machineTable.about}, '$.app.name') like ${part} escape '\\'`;
+  return sql`(${tests.name} like ${part} escape '\\' or ${withMachine(app)})`;
 }
 
 /** Tests: groups of machines that were opened together. */
@@ -105,7 +166,18 @@ export class Tests {
       setup: row.setup,
       createdAt: row.createdAt,
       endedAt: row.endedAt,
+      ownerName: records.person(row.ownerId)?.name ?? row.ownerName,
+      pinned: row.pinned,
+      keptUntil: this.keptUntil(row),
+      mark: records.mark(row.mark),
     };
+  }
+
+  /** When a test is removed. */
+  keptUntil({ endedAt, pinned }: TestRow): string | null {
+    if (endedAt === null || pinned) return null;
+    const days = this.parts.settings.get("results.keepDays");
+    return new Date(Date.parse(endedAt) + days * DAY_MS).toISOString();
   }
 
   private stateOf(machines: MachineRow[]): TestState {
@@ -154,7 +226,8 @@ export class Tests {
   }
 
   /** Newest first, only what the caller may see. */
-  list(caller: UserCaller, { limit, cursor, owner, open }: ListQuery) {
+  list(caller: UserCaller, query: ListQuery) {
+    const { limit, cursor, owner, open, q, app, system, mark } = query;
     const [at = "", id = ""] = cursor?.split("/") ?? [];
     const rows = this.parts.records.db
       .select()
@@ -168,6 +241,13 @@ export class Tests {
             ? undefined
             : eq(tests.ownerId, owner === "me" ? caller.id : owner),
           open ? isNull(tests.endedAt) : undefined,
+          open === false ? isNotNull(tests.endedAt) : undefined,
+          q ? named(q) : undefined,
+          app === undefined ? undefined : eq(tests.appId, app),
+          system === undefined
+            ? undefined
+            : withMachine(sql`${machineTable.systemId} = ${system}`),
+          mark === undefined ? undefined : marked(mark),
           cursor
             ? or(
                 lt(tests.createdAt, at),
@@ -185,6 +265,15 @@ export class Tests {
       items: items.map((row) => this.view(row)),
       next: rows.length > limit && last ? `${last.createdAt}/${last.id}` : null,
     };
+  }
+
+  /** Whether a new test records, when it asks for it or says nothing. */
+  private records(asked: boolean | undefined): boolean {
+    const allowed = this.parts.settings.get("results.record");
+    if (asked && !allowed) {
+      throw new Problem("forbidden", "Recording is turned off on this server");
+    }
+    return asked ?? allowed;
   }
 
   create(
@@ -214,7 +303,7 @@ export class Tests {
         mode: input.network?.mode ?? settings.get("network.mode"),
         conditions: input.network?.conditions ?? {},
       },
-      record,
+      record: this.records(record),
       lifetimeSeconds,
       timeZone,
       locale,
@@ -252,6 +341,7 @@ export class Tests {
           id: newId("t"),
           name,
           ownerId: owner.id,
+          ownerName: records.person(owner.id)?.name ?? null,
           private: isPrivate,
           setup,
           createdAt: new Date().toISOString(),
@@ -365,6 +455,11 @@ export class Tests {
           closeAsked: false,
           createdAt: at,
           buildFile,
+          about: {
+            app: build ? testedApp(build, buildFile) : null,
+            hostName: null,
+            systemBuiltAt: null,
+          },
         })
         .run();
     }
@@ -422,6 +517,13 @@ export class Tests {
     records.publish(added);
     queue.place();
     return records.find(added.id) ?? added;
+  }
+
+  /** What a person said about a test, or null to take it back. */
+  mark(row: TestRow, mark: TestRow["mark"]): TestRow {
+    const after = this.write(row, { mark });
+    this.follow(row.id);
+    return after;
   }
 
   change(row: TestRow, change: TestChange): TestRow {

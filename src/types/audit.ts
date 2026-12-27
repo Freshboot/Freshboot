@@ -27,6 +27,8 @@ export const auditActions = [
   "test.changed",
   "test.closed",
   "test.deleted",
+  "results.removed",
+  "test.downloaded",
   "machine.opened",
   "machine.wiped",
   "machine.closed",

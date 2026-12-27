@@ -47,6 +47,12 @@ export const Settings = z.object({
   "links.allow": z.array(z.string().max(64)).max(200),
   /** Updates the packages of every system once it is a month old. */
   "systems.monthlyUpdates": z.boolean(),
+  /** Off records no screen at all, whatever a test asks. */
+  "results.record": z.boolean(),
+  /** Tests that are not pinned are removed this long after they ended. */
+  "results.keepDays": z.int().min(1).max(3650),
+  /** Room for screenshots, recordings and logs together. */
+  "results.maxStorageGb": z.int().min(1).max(102_400),
 });
 export type Settings = z.output<typeof Settings>;
 
@@ -65,6 +71,9 @@ export const defaultSettings: Settings = {
   "apps.maxStorageGb": 50,
   "links.allow": [],
   "systems.monthlyUpdates": false,
+  "results.record": true,
+  "results.keepDays": 30,
+  "results.maxStorageGb": 50,
 };
 
 export const SettingsChange = z.strictObject(Settings.partial().shape);

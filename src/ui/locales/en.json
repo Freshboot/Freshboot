@@ -903,7 +903,8 @@
       "screenshot": "Screenshot",
       "logs": "Collect logs"
     },
-    "window": "Window: {{title}}"
+    "window": "Window: {{title}}",
+    "note": "Note"
   },
   "operations": {
     "running": "Running",

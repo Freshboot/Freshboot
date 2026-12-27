@@ -23,6 +23,8 @@ export function artifactRoutes({ artifacts, records }: Services): Route[] {
         const { kept, path } = found;
         // Its name is from the machine, so it does not decide the type.
         res.attachment(kept.name);
+        // And opened by itself it could run nothing.
+        res.set("Content-Security-Policy", "default-src 'none'; sandbox");
         res.sendFile(path, {
           dotfiles: "allow",
           headers: { "Content-Type": kept.type },

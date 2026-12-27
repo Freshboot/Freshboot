@@ -2,12 +2,23 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { MachineState } from "../../types/machines.ts";
 import type {
   Machine,
+  Mark,
   Operation,
   OperationKind,
   OperationState,
+  TestedApp,
   TestSetup,
   TimelineEntry,
 } from "../../types/tests.ts";
+
+export type KeptMark = Omit<Mark, "by"> & { byId: string | null };
+
+/** What may be gone later, so results keep their own copy. */
+export interface About {
+  app: TestedApp | null;
+  hostName: string | null;
+  systemBuiltAt: string | null;
+}
 
 export const tests = sqliteTable("tests", {
   id: text().primaryKey(),
@@ -21,6 +32,9 @@ export const tests = sqliteTable("tests", {
   appId: text("app_id"),
   /** Opened by itself for a new release, people go first. */
   auto: integer({ mode: "boolean" }).notNull().default(false),
+  mark: text({ mode: "json" }).$type<KeptMark>(),
+  pinned: integer({ mode: "boolean" }).notNull().default(false),
+  ownerName: text("owner_name"),
 });
 export type TestRow = typeof tests.$inferSelect;
 
@@ -46,6 +60,8 @@ export const machines = sqliteTable("machines", {
   endedAt: text("ended_at"),
   /** The file of the build that goes on it. */
   buildFile: text("build_file"),
+  mark: text({ mode: "json" }).$type<KeptMark>(),
+  about: text({ mode: "json" }).$type<About>(),
 });
 export type MachineRow = typeof machines.$inferSelect;
 

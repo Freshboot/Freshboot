@@ -33,6 +33,8 @@ const Env = z.object({
   FRESHBOOT_GITHUB_API: z
     .url({ protocol: /^https?$/ })
     .default("https://api.github.com"),
+  /** For clips of recordings, the same one the host uses. */
+  FRESHBOOT_FFMPEG: z.string().default("ffmpeg"),
   /** Everyone is an admin. Only for development and tests. */
   FRESHBOOT_DEV: z.stringbool().default(false),
 });
@@ -45,6 +47,8 @@ export interface Config {
   trustProxy: string[];
   dev: boolean;
   githubApi: string;
+  /** The ffmpeg program. */
+  ffmpeg?: string;
   /** Another folder with the UI, for tests. */
   ui?: string;
 }
@@ -60,5 +64,6 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
       .filter(Boolean),
     dev: read.FRESHBOOT_DEV,
     githubApi: read.FRESHBOOT_GITHUB_API.replace(/\/+$/, ""),
+    ffmpeg: read.FRESHBOOT_FFMPEG,
   };
 }

@@ -15,6 +15,7 @@ import { machineRoutes } from "../machines/routes/machines.ts";
 import { testRoutes } from "../machines/routes/tests.ts";
 import { screenSockets } from "../machines/sockets.ts";
 import { artifactRoutes } from "../results/routes/artifacts.ts";
+import { resultRoutes } from "../results/routes/results.ts";
 import type { Services } from "../services.ts";
 import { settingsRoutes } from "../settings/routes/settings.ts";
 import { inviteRoutes } from "../users/routes/invites.ts";
@@ -46,6 +47,7 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
     ...appRoutes(services),
     ...followRoutes(services),
     ...artifactRoutes(services),
+    ...resultRoutes(services),
   ];
   let description: ReturnType<typeof describeApi> | undefined;
   routes.push(

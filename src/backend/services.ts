@@ -33,6 +33,7 @@ import { Records } from "./machines/records.ts";
 import { Screens } from "./machines/screens.ts";
 import { Tests } from "./machines/tests.ts";
 import { Artifacts } from "./results/artifacts.ts";
+import { Cleanup } from "./results/cleanup.ts";
 import { Settings } from "./settings/settings.ts";
 import { Users } from "./users/users.ts";
 
@@ -61,6 +62,7 @@ export interface Services {
   queue: Queue;
   tests: Tests;
   artifacts: Artifacts;
+  cleanup: Cleanup;
   operations: Operations;
   screens: Screens;
   hostFiles: HostFiles;
@@ -164,6 +166,15 @@ export function createServices(config: Config): Services {
     streams,
     events,
   });
+  const cleanup = new Cleanup({
+    dir: dirs.results,
+    records,
+    tests,
+    artifacts,
+    settings,
+    audit,
+  });
+  cleanup.run();
   const operations = new Operations({
     records,
     machines,
@@ -227,6 +238,7 @@ export function createServices(config: Config): Services {
     queue,
     tests,
     artifacts,
+    cleanup,
     operations,
     opening,
     screens,
@@ -246,6 +258,7 @@ export function createServices(config: Config): Services {
       queue.close();
       screens.close();
       operations.close();
+      cleanup.close();
       artifacts.close();
       hosts.close();
     },

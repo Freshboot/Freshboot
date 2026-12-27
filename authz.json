@@ -185,6 +185,37 @@
       "access": "viewer",
       "note": "Your own or public tests."
     },
+    "GET /api/v1/result-options": {
+      "access": "viewer"
+    },
+    "GET /api/v1/artifacts/:id/clip": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
+    "GET /api/v1/tests/:id/download": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
+    "POST /api/v1/artifacts/:id/copies": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "PUT /api/v1/tests/:id/mark": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "PUT /api/v1/machines/:id/mark": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/notes": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/record": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
     "GET /api/v1/machines/:id": {
       "access": "viewer",
       "note": "Your own or public tests."
