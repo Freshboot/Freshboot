@@ -1,0 +1,22 @@
+{
+  "app": {
+    "name": "Freshboot"
+  },
+  "hosts": {
+    "title": "Hosts",
+    "loading": "Loading hosts",
+    "failed": "Could not load the hosts: {{message}}",
+    "offline": "The server does not answer. Trying again",
+    "state": {
+      "never_connected": "Never connected",
+      "connected": "Connected",
+      "lost": "Connection lost"
+    },
+    "fake": "Its machines are made up",
+    "cores_one": "{{count}} core",
+    "cores_other": "{{count}} cores",
+    "memory": "{{gb}} GB memory",
+    "systems_one": "{{count}} system",
+    "systems_other": "{{count}} systems"
+  }
+}
