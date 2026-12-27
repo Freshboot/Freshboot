@@ -109,9 +109,37 @@ func TestRecording(t *testing.T) {
 		}
 	}
 
+	// Repaired, it knows its length and can be started in the middle.
+	for _, name := range []string{"whole pieces", "half a piece"} {
+		cutPath := filepath.Join(folder, name+".mp4")
+		if complete, err := screen.Repair(cutPath); err != nil || complete {
+			t.Fatalf("%s: repaired as complete %v, %v", name, complete, err)
+		}
+		if _, length := look(t, cutPath); length < 0.5 || length > 3 {
+			t.Errorf("%s: the repaired file takes %v seconds", name, length)
+		}
+		raw := ffmpeg(t, nil, "-loglevel", "error", "-xerror", "-ss", "0.5", "-i", cutPath, "-map", "0:v", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1")
+		if len(raw) != size.X*size.Y {
+			t.Errorf("%s: the repaired file can't be started in the middle", name)
+		}
+		if complete, err := screen.Repair(cutPath); err != nil || !complete {
+			t.Errorf("%s: repairing twice gives %v, %v", name, complete, err)
+		}
+	}
+	empty := filepath.Join(folder, "nothing.mp4")
+	if err := os.WriteFile(empty, now[:40], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := screen.Repair(empty); err == nil {
+		t.Error("a file without a picture was repaired")
+	}
+
 	time.Sleep(700 * time.Millisecond)
 	if err := recording.Stop(); err != nil {
 		t.Fatal(err)
+	}
+	if recording.Incomplete() {
+		t.Error("a whole recording says it is incomplete")
 	}
 	about, length := look(t, path)
 	if length < 3 || length > 8 {
@@ -249,6 +277,9 @@ func TestRecordingLimits(t *testing.T) {
 		}
 		if err := recording.Stop(); err != nil {
 			t.Error(err)
+		}
+		if !recording.Incomplete() {
+			t.Errorf("the %s recording does not say that the limit cut it", name)
 		}
 		if _, length := look(t, filepath.Join(folder, name+".mp4")); length < 0.9 || name == "short" && length > 1.3 {
 			t.Errorf("the %s recording takes %v seconds", name, length)

@@ -47,8 +47,26 @@ export const Artifact = z.object({
   size: Count,
   sha256: Sha256,
   at: Time,
+  /** Why a screenshot was taken, missing when a person asked for it. */
+  moment: z
+    .enum(["opened", "no_window", "unverified", "failed", "closing"])
+    .optional(),
+  /** A recording that lacks its end, after a crash, a limit or a problem. */
+  incomplete: z.boolean().optional(),
 });
 export type Artifact = z.infer<typeof Artifact>;
+
+/**
+ * A recording that is still being written. What is there of it can be read with
+ * an artifact stream, from where the last one ended.
+ */
+export const GrowingRecording = z.object({
+  artifact: Id,
+  machine: Id,
+  run: z.int().min(1),
+  at: Time,
+});
+export type GrowingRecording = z.infer<typeof GrowingRecording>;
 
 /** One line of a log artifact. Those are files with one JSON object per line. */
 export const LogEntry = z.object({
@@ -340,7 +358,10 @@ export const hostMethods = {
   /** Artifacts the server has not fetched and deleted yet. */
   "artifact.list": {
     params: Nothing,
-    result: z.object({ artifacts: z.array(Artifact).max(10_000) }),
+    result: z.object({
+      artifacts: z.array(Artifact).max(10_000),
+      recording: z.array(GrowingRecording).max(10_000).optional(),
+    }),
   },
   /** The server has it, the host can drop its copy. */
   "artifact.delete": {
@@ -422,6 +443,10 @@ export const hostEvents = {
     closesAt: Time,
   }),
   "artifact.ready": z.object({ artifact: Artifact }),
+  /** A recording began. It ends with artifact.ready or artifact.dropped. */
+  "recording.started": GrowingRecording,
+  /** Nothing came of it, like a recording of a screen that never showed. */
+  "artifact.dropped": z.object({ artifact: Id }),
   /** Every 10 seconds. */
   "host.health": z.object({
     /** What new machines may use, without what running ones may still take. */

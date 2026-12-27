@@ -44,7 +44,7 @@ var methods = map[string]shape{
 
 var events = []Event{
 	SystemsChanged{}, State{}, Progress{}, Connections{}, ClosingSoon{},
-	ArtifactReady{}, Health{},
+	ArtifactReady{}, RecordingStarted{}, ArtifactDropped{}, Health{},
 }
 
 type example struct {

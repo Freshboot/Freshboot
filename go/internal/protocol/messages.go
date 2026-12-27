@@ -337,6 +337,16 @@ const (
 	ArtifactChanges    = "changes"
 )
 
+// Moments of screenshots that were taken by themselves. The other ones are the
+// names of states.
+const (
+	MomentOpened     = "opened"
+	MomentNoWindow   = "no_window"
+	MomentUnverified = "unverified"
+	MomentFailed     = "failed"
+	MomentClosing    = "closing"
+)
+
 // Artifact is something a machine left behind that the server fetches.
 type Artifact struct {
 	ID      ID        `json:"id"`
@@ -348,6 +358,18 @@ type Artifact struct {
 	Size    int64     `json:"size"`
 	SHA256  string    `json:"sha256"`
 	At      time.Time `json:"at"`
+	// Moment is why a screenshot was taken, empty when a person asked for it.
+	Moment string `json:"moment,omitzero"`
+	// Incomplete is a recording that lacks its end.
+	Incomplete bool `json:"incomplete,omitzero"`
+}
+
+// GrowingRecording is a recording that is still being written.
+type GrowingRecording struct {
+	Artifact ID        `json:"artifact"`
+	Machine  ID        `json:"machine"`
+	Run      int       `json:"run"`
+	At       time.Time `json:"at"`
 }
 
 // LogEntry is one line of a log artifact.
@@ -422,7 +444,8 @@ type StreamOpenParams struct {
 
 // ArtifactListResult answers artifact.list.
 type ArtifactListResult struct {
-	Artifacts []Artifact `json:"artifacts"`
+	Artifacts []Artifact         `json:"artifacts"`
+	Recording []GrowingRecording `json:"recording,omitzero"`
 }
 
 // ArtifactParams names an artifact.
@@ -464,6 +487,14 @@ type ArtifactReady struct {
 	Artifact Artifact `json:"artifact"`
 }
 
+// RecordingStarted says that a recording began.
+type RecordingStarted GrowingRecording
+
+// ArtifactDropped says that nothing came of an artifact.
+type ArtifactDropped struct {
+	Artifact ID `json:"artifact"`
+}
+
 // Health is how busy the host is.
 type Health struct {
 	// MemoryFreeMb is what new machines may use, without the reserve and what
@@ -497,6 +528,12 @@ func (ClosingSoon) EventName() string { return "machine.closing_soon" }
 
 // EventName names the event of each type.
 func (ArtifactReady) EventName() string { return "artifact.ready" }
+
+// EventName names the event of each type.
+func (RecordingStarted) EventName() string { return "recording.started" }
+
+// EventName names the event of each type.
+func (ArtifactDropped) EventName() string { return "artifact.dropped" }
 
 // EventName names the event of each type.
 func (Health) EventName() string { return "host.health" }

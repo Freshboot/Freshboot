@@ -17,6 +17,7 @@ import (
 	"sync"
 
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
+	"github.com/Freshboot/Freshboot/go/internal/screen"
 )
 
 // artifacts keeps what machines left behind until the server has it. Each one
@@ -26,15 +27,17 @@ type artifacts struct {
 	dir  string
 	mu   sync.Mutex
 	done map[protocol.ID]protocol.Artifact
+	// growing has the recordings that are being made.
+	growing map[protocol.ID]protocol.Artifact
 }
 
 // openArtifacts also finishes recordings that a crash cut off. They play up to
-// that moment.
+// that moment and say that they are incomplete.
 func openArtifacts(dir string, log *slog.Logger) (*artifacts, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	a := &artifacts{dir: dir, done: map[protocol.ID]protocol.Artifact{}}
+	a := &artifacts{dir: dir, done: map[protocol.ID]protocol.Artifact{}, growing: map[protocol.ID]protocol.Artifact{}}
 	files, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -54,7 +57,17 @@ func openArtifacts(dir string, log *slog.Logger) (*artifacts, error) {
 		}
 		if err == nil && one.SHA256 == "" {
 			if one.Kind == protocol.ArtifactRecording {
-				_, err = a.finish(context.Background(), one)
+				complete, repair := screen.Repair(a.path(one.ID))
+				if errors.Is(repair, screen.ErrNoPicture) {
+					err = repair
+				} else {
+					// One that could not get its index still plays.
+					if repair != nil {
+						log.Warn("could not repair a recording", "file", name, "error", repair)
+					}
+					one.Incomplete = !complete
+					one, err = a.finish(context.Background(), one)
+				}
 			} else {
 				err = errors.New("it was not finished")
 			}
@@ -84,7 +97,15 @@ func (a *artifacts) begin(one protocol.Artifact) (protocol.Artifact, error) {
 	one.ID = protocol.ID("a_" + rand.Text()[:16])
 	one.At = protocol.Now()
 	one.Size, one.SHA256 = 0, ""
-	return one, a.write(one)
+	if err := a.write(one); err != nil {
+		return one, err
+	}
+	if one.Kind == protocol.ArtifactRecording {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		a.growing[one.ID] = one
+	}
+	return one, nil
 }
 
 func (a *artifacts) write(one protocol.Artifact) error {
@@ -117,6 +138,7 @@ func (a *artifacts) finish(ctx context.Context, one protocol.Artifact) (protocol
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.done[one.ID] = one
+	delete(a.growing, one.ID)
 	return one, nil
 }
 
@@ -144,6 +166,13 @@ func (r contextReader) Read(into []byte) (int, error) {
 }
 
 func (a *artifacts) drop(id protocol.ID) {
+	a.mu.Lock()
+	delete(a.growing, id)
+	a.mu.Unlock()
+	a.remove(id)
+}
+
+func (a *artifacts) remove(id protocol.ID) {
 	_ = os.Remove(a.path(id))
 	_ = os.Remove(a.path(id) + ".json")
 }
@@ -157,13 +186,36 @@ func (a *artifacts) list() []protocol.Artifact {
 	})
 }
 
-// open gives the content from an offset on.
+// recordings has the ones that are being made, the oldest first.
+func (a *artifacts) recordings() []protocol.GrowingRecording {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := make([]protocol.GrowingRecording, 0, len(a.growing))
+	for _, one := range a.growing {
+		out = append(out, protocol.GrowingRecording{Artifact: one.ID, Machine: one.Machine, Run: one.Run, At: one.At})
+	}
+	slices.SortFunc(out, func(x, y protocol.GrowingRecording) int {
+		return cmp.Or(x.At.Compare(y.At), cmp.Compare(x.Artifact, y.Artifact))
+	})
+	return out
+}
+
+// open gives the content from an offset on. Of a recording that is being made
+// it is what there is so far.
 func (a *artifacts) open(id protocol.ID, offset int64) (*os.File, error) {
 	a.mu.Lock()
 	one, known := a.done[id]
+	_, growing := a.growing[id]
 	a.mu.Unlock()
-	if !known {
+	if !known && !growing {
 		return nil, errNoArtifact
+	}
+	if growing {
+		info, err := os.Stat(a.path(id))
+		if err != nil {
+			return nil, errNoArtifact
+		}
+		one.Size = info.Size()
 	}
 	if offset < 0 || offset > one.Size {
 		return nil, protocol.Errorf(protocol.CodeBadRequest, "The offset is past the end")
@@ -187,6 +239,6 @@ func (a *artifacts) delete(id protocol.ID) error {
 		return errNoArtifact
 	}
 	delete(a.done, id)
-	a.drop(id)
+	a.remove(id)
 	return nil
 }

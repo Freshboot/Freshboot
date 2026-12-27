@@ -24,6 +24,10 @@ const (
 	shortTime = time.Minute
 	// pressTime is how long a key or button of a script stays down.
 	pressTime = 20 * time.Millisecond
+	// drawTime is how long a window that just opened gets before its picture.
+	drawTime = time.Second
+	// closingLogTime is what closing waits for the logs of a machine at most.
+	closingLogTime = 5 * time.Second
 )
 
 // recordingLimits keep a forgotten recording from filling the disk.
@@ -208,6 +212,7 @@ func (h *Host) Launch(_ context.Context, params protocol.LaunchParams) (none pro
 	if err := r.step(protocol.State{State: seen.Outcome, Window: seen.Window, Message: seen.Message}); err != nil {
 		return none, err
 	}
+	r.shootOnceThere(seen.Outcome)
 	return protocol.LaunchResult{Outcome: seen.Outcome}, nil
 }
 
@@ -291,16 +296,63 @@ func (h *Host) Screenshot(_ context.Context, params protocol.MachineParams) (pro
 		if err != nil {
 			return result, err
 		}
-		one, err := r.artifact(protocol.ArtifactScreenshot, "screen.png", "image/png")
-		if err != nil {
-			return result, err
-		}
-		if err := os.WriteFile(h.artifacts.path(one.ID), content, 0o600); err != nil {
-			h.artifacts.drop(one.ID)
-			return result, err
-		}
-		result.Artifact, err = h.keep(one)
+		result.Artifact, err = r.keepPicture(content, "")
 		return result, err
+	})
+}
+
+// keepPicture keeps a PNG of the screen. Moment is empty when a person asked.
+func (r *run) keepPicture(content []byte, moment string) (protocol.Artifact, error) {
+	h := r.machine.host
+	one, err := r.artifact(protocol.ArtifactScreenshot, "screen.png", "image/png")
+	if err != nil {
+		return one, err
+	}
+	one.Moment = moment
+	if err := os.WriteFile(h.artifacts.path(one.ID), content, 0o600); err != nil {
+		h.artifacts.drop(one.ID)
+		return one, err
+	}
+	return h.keep(one)
+}
+
+// shoot keeps the screen as it is now, by itself, when there is a picture. The
+// PNG is made in the background.
+func (r *run) shoot(session *screen.Session, moment string) {
+	if session == nil {
+		return
+	}
+	encode := session.Snapshot()
+	if encode == nil {
+		return
+	}
+	h := r.machine.host
+	h.work.Go(func() {
+		content, err := encode()
+		if err == nil {
+			_, err = r.keepPicture(content, moment)
+		}
+		if err != nil {
+			h.log.Warn("could not keep a screenshot", "machine", r.machine.params.Machine, "error", err)
+		}
+	})
+}
+
+// shootOnceThere gives a window that just opened a moment to draw itself.
+func (r *run) shootOnceThere(moment protocol.StateName) {
+	h := r.machine.host
+	h.work.Go(func() {
+		select {
+		case <-r.ctx.Done():
+			return
+		case <-time.After(drawTime):
+		}
+		h.mu.Lock()
+		session, ending := r.session, r.ending
+		h.mu.Unlock()
+		if !ending {
+			r.shoot(session, string(moment))
+		}
 	})
 }
 
@@ -311,7 +363,7 @@ func (h *Host) Logs(_ context.Context, params protocol.LogsParams) (protocol.Art
 		if err != nil {
 			return result, err
 		}
-		if err := r.writeLogs(ctx, h.artifacts.path(one.ID), params.Since); err != nil {
+		if err := r.writeLogs(ctx, h.artifacts.path(one.ID), params.Since, r.copy, false); err != nil {
 			h.artifacts.drop(one.ID)
 			return result, err
 		}
@@ -320,7 +372,28 @@ func (h *Host) Logs(_ context.Context, params protocol.LogsParams) (protocol.Art
 	})
 }
 
-func (r *run) writeLogs(ctx context.Context, path string, since time.Time) error {
+// closingLogs keeps the logs of a run that is about to end. From is nil when the
+// machine never was ready, then there are only our own notes.
+func (r *run) closingLogs(from Machine) {
+	h := r.machine.host
+	ctx, cancel := context.WithTimeout(context.Background(), closingLogTime)
+	defer cancel()
+	one, err := r.artifact(protocol.ArtifactLog, "log.jsonl", "application/x-ndjson")
+	if err == nil {
+		if err = r.writeLogs(ctx, h.artifacts.path(one.ID), time.Time{}, from, true); err != nil {
+			h.artifacts.drop(one.ID)
+		} else {
+			_, err = h.keep(one)
+		}
+	}
+	if err != nil {
+		h.log.Warn("could not keep the logs", "machine", r.machine.params.Machine, "error", err)
+	}
+}
+
+// writeLogs writes the lines of the machine with our own notes between them.
+// With anyway the file is also written when the machine can't give its lines.
+func (r *run) writeLogs(ctx context.Context, path string, since time.Time, from Machine, anyway bool) error {
 	h := r.machine.host
 	h.mu.Lock()
 	var notes []protocol.LogEntry
@@ -348,20 +421,29 @@ func (r *run) writeLogs(ctx context.Context, path string, since time.Time) error
 		_, problem = out.Write(append(line, '\n'))
 		return problem == nil
 	}
-	err = r.copy.Logs(ctx, since, func(entry protocol.LogEntry) bool {
-		for len(notes) > 0 && !entry.At.IsZero() && notes[0].At.Before(entry.At) {
-			if !write(notes[0]) {
-				return false
+	var lost error
+	if from != nil {
+		err = from.Logs(ctx, since, func(entry protocol.LogEntry) bool {
+			for len(notes) > 0 && !entry.At.IsZero() && notes[0].At.Before(entry.At) {
+				if !write(notes[0]) {
+					return false
+				}
+				notes = notes[1:]
 			}
-			notes = notes[1:]
+			return write(entry)
+		})
+		if err != nil && !errors.Is(err, helper.ErrCantTell) {
+			lost = err
 		}
-		return write(entry)
-	})
-	if err != nil && !errors.Is(err, helper.ErrCantTell) {
-		return err
+	}
+	if lost != nil && !anyway {
+		return lost
 	}
 	for _, note := range notes {
 		write(note)
+	}
+	if lost != nil {
+		write(protocol.LogEntry{At: protocol.Now(), Level: "warning", Source: "freshboot", Text: "Not all logs of the machine could be read"})
 	}
 	return errors.Join(problem, out.Flush(), file.Close())
 }
@@ -397,17 +479,23 @@ func (r *run) record() error {
 	}
 	rec := &recording{film: film, kept: make(chan struct{})}
 	r.recording = rec
+	h.send(protocol.RecordingStarted{Artifact: one.ID, Machine: one.Machine, Run: one.Run, At: one.At})
 	h.work.Go(func() {
 		defer close(rec.kept)
 		<-film.Done()
 		// What was filmed before a problem is still worth keeping.
 		rec.err = film.Stop()
-		if _, err := h.keep(one); err != nil {
+		one.Incomplete = film.Incomplete()
+		_, err := h.keep(one)
+		if err != nil {
 			h.log.Error("could not keep a recording", "error", err)
 			rec.err = errors.Join(rec.err, err)
 		}
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		if err != nil {
+			h.send(protocol.ArtifactDropped{Artifact: one.ID})
+		}
 		r.recording = nil
 	})
 	return nil
@@ -462,7 +550,9 @@ func (h *Host) Record(_ context.Context, params protocol.RecordParams) (none pro
 
 // ListArtifacts implements Backend.
 func (h *Host) ListArtifacts(context.Context, protocol.None) (protocol.ArtifactListResult, error) {
-	return protocol.ArtifactListResult{Artifacts: h.artifacts.list()}, nil
+	// First the growing ones, so none is missed that ends in between.
+	growing := h.artifacts.recordings()
+	return protocol.ArtifactListResult{Artifacts: h.artifacts.list(), Recording: growing}, nil
 }
 
 // DeleteArtifact implements Backend.

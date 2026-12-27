@@ -18,6 +18,42 @@
           "at": "2026-12-26T18:00:01.25Z"
         }
       }
+    },
+    {
+      "type": "event",
+      "event": "artifact.ready",
+      "data": {
+        "artifact": {
+          "id": "a_screenshot",
+          "machine": "m_7K2QX4",
+          "run": 1,
+          "kind": "screenshot",
+          "name": "screen.png",
+          "type": "image/png",
+          "size": 48213,
+          "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+          "at": "2026-12-26T18:00:05.5Z",
+          "moment": "opened"
+        }
+      }
+    },
+    {
+      "type": "event",
+      "event": "artifact.ready",
+      "data": {
+        "artifact": {
+          "id": "a_cut",
+          "machine": "m_7K2QX4",
+          "run": 1,
+          "kind": "recording",
+          "name": "recording.mp4",
+          "type": "video/mp4",
+          "size": 7340032,
+          "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+          "at": "2026-12-26T18:00:01.25Z",
+          "incomplete": true
+        }
+      }
     }
   ]
 }

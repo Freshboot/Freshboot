@@ -169,10 +169,10 @@ func TestArtifactsSurviveACrash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	make := func(kind string, finish bool) protocol.Artifact {
+	make := func(kind, content string, finish bool) protocol.Artifact {
 		one, err := a.begin(protocol.Artifact{Machine: "m", Run: 1, Kind: kind, Name: "x"})
 		if err == nil {
-			err = os.WriteFile(a.path(one.ID), []byte(kind), 0o600)
+			err = os.WriteFile(a.path(one.ID), []byte(content), 0o600)
 		}
 		if err == nil && finish {
 			one, err = a.finish(t.Context(), one)
@@ -182,10 +182,22 @@ func TestArtifactsSurviveACrash(t *testing.T) {
 		}
 		return one
 	}
-	shot := make(protocol.ArtifactScreenshot, true)
+	shot := make(protocol.ArtifactScreenshot, "screenshot", true)
 	time.Sleep(2 * time.Millisecond) // The list is by time.
-	film := make(protocol.ArtifactRecording, false)
-	make(protocol.ArtifactLog, false)
+	// The start of a film that got its index, then the host died before it was
+	// kept.
+	film := make(protocol.ArtifactRecording, strings.Repeat("x", 28)+"mdat"+"recording", false)
+	make(protocol.ArtifactRecording, "cut off before the first picture", false)
+	make(protocol.ArtifactLog, "log", false)
+	if got := a.recordings(); len(got) != 2 || got[0].Artifact != film.ID {
+		t.Errorf("being made are %+v", got)
+	}
+	// What is being made can be read as far as it is.
+	if early, err := a.open(film.ID, 32); err != nil {
+		t.Error(err)
+	} else {
+		_ = early.Close()
+	}
 	if err := os.WriteFile(filepath.Join(dir, "a_stray"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -194,10 +206,10 @@ func TestArtifactsSurviveACrash(t *testing.T) {
 		t.Fatal(err)
 	}
 	list := a.list()
-	if len(list) != 2 || list[0] != shot || list[1].ID != film.ID || list[1].Size != 9 || len(list[1].SHA256) != 64 {
+	if len(list) != 2 || list[0] != shot || list[1].ID != film.ID || list[1].Size != 41 || len(list[1].SHA256) != 64 || list[1].Incomplete {
 		t.Errorf("after a crash there is %+v", list)
 	}
-	file, err := a.open(film.ID, 6)
+	file, err := a.open(film.ID, 38)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +218,7 @@ func TestArtifactsSurviveACrash(t *testing.T) {
 		t.Errorf("the rest is %q, %v", rest, err)
 	}
 	_ = file.Close()
-	if _, err := a.open(film.ID, 10); code(err) != protocol.CodeBadRequest {
+	if _, err := a.open(film.ID, 42); code(err) != protocol.CodeBadRequest {
 		t.Errorf("an offset past the end: %v", err)
 	}
 	if err := a.delete(film.ID); err != nil {

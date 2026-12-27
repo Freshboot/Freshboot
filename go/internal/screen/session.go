@@ -147,11 +147,29 @@ func (s *Session) Screenshot(ctx context.Context) ([]byte, error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
+	return s.Snapshot()()
+}
+
+// Snapshot takes the picture as it is now, without waiting, and gives what
+// turns it into a PNG. It is nil before the first picture.
+func (s *Session) Snapshot() func() ([]byte, error) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.picture == nil || !isClosed(s.drawn) {
+		return nil
+	}
 	picture := image.NewRGBA(s.picture.bounds())
 	copy(picture.Pix, s.picture.pixels)
-	s.mu.Unlock()
-	return encodePNG(picture)
+	return func() ([]byte, error) { return encodePNG(picture) }
+}
+
+func isClosed(done <-chan struct{}) bool {
+	select {
+	case <-done:
+		return true
+	default:
+		return false
+	}
 }
 
 // Drawn is closed once there is a picture.

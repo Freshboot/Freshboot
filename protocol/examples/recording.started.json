@@ -1,0 +1,16 @@
+{
+  "from": "host",
+  "event": "recording.started",
+  "events": [
+    {
+      "type": "event",
+      "event": "recording.started",
+      "data": {
+        "artifact": "a_growing",
+        "machine": "m_7K2QX4",
+        "run": 2,
+        "at": "2026-12-26T18:04:00.5Z"
+      }
+    }
+  ]
+}

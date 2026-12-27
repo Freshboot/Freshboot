@@ -33,6 +33,7 @@ type Recording struct {
 	once    sync.Once
 	done    chan struct{}
 	err     error
+	limited bool
 	limits  Limits
 	file    *movie
 }
@@ -68,6 +69,10 @@ func (r *Recording) Stop() error {
 	<-r.done
 	return r.err
 }
+
+// Incomplete says that the file lacks the end of what there was to see, after a
+// limit or a problem. Ask once Done is closed.
+func (r *Recording) Incomplete() bool { return r.limited || r.err != nil }
 
 // Done is closed when the recording has ended, for whatever reason.
 func (r *Recording) Done() <-chan struct{} { return r.done }
@@ -129,6 +134,7 @@ loop:
 		now := Now()
 		if began != 0 && r.limits.Length > 0 && now-began >= r.limits.Length ||
 			r.limits.Bytes > 0 && r.file.size() >= r.limits.Bytes {
+			r.limited = true
 			break
 		}
 		if left := fed + time.Second/recordingFPS - now; fed != 0 && left > 0 {

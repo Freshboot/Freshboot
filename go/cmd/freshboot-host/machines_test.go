@@ -430,8 +430,8 @@ func killed(t *testing.T, data string) {
 	if noVideo == nil {
 		kept := must[protocol.ArtifactListResult](s, "artifact.list", protocol.None{}).Artifacts
 		at := slices.IndexFunc(kept, func(one protocol.Artifact) bool { return one.Kind == protocol.ArtifactRecording })
-		if at < 0 || kept[at].Size == 0 {
-			t.Fatalf("the recording is gone, there is %+v", kept)
+		if at < 0 || kept[at].Size == 0 || !kept[at].Incomplete {
+			t.Fatalf("the recording is gone or says it is whole, there is %+v", kept)
 		}
 		must[protocol.None](s, "artifact.delete", protocol.ArtifactParams{Artifact: kept[at].ID})
 	}

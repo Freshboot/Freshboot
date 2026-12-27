@@ -24,6 +24,14 @@
             "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
             "at": "2026-12-26T18:00:01.25Z"
           }
+        ],
+        "recording": [
+          {
+            "artifact": "a_growing",
+            "machine": "m_7K2QX4",
+            "run": 2,
+            "at": "2026-12-26T18:04:00.5Z"
+          }
         ]
       }
     }

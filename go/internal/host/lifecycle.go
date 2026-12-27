@@ -196,6 +196,10 @@ func (r *run) failed(step protocol.StateName, problem *protocol.Error, usable bo
 	err := r.to(protocol.State{State: protocol.Failed, Step: step, Code: problem.Code, Message: problem.Message, Usable: &usable})
 	if err != nil {
 		r.machine.host.log.Debug("a failure came too late", "error", err)
+		return
+	}
+	if session := r.session; session != nil {
+		r.machine.host.work.Go(func() { r.shoot(session, protocol.MomentFailed) })
 	}
 }
 
@@ -384,7 +388,17 @@ func (r *run) close(reason string) *claim {
 	}
 	h.mu.Lock()
 	copy, session := r.copy, r.session
+	// Only a machine that was ready can be asked for its logs.
+	var answers Machine
+	if slices.ContainsFunc(r.states, func(s protocol.State) bool { return s.State == protocol.Ready }) {
+		answers = copy
+	}
 	h.mu.Unlock()
+	// The proof of what was there, while it still is there.
+	r.shoot(session, protocol.MomentClosing)
+	if at < 0 {
+		r.closingLogs(answers)
+	}
 	if session != nil {
 		// Viewers hear that it is over and recordings are finished. That may
 		// take a moment longer than the machine.

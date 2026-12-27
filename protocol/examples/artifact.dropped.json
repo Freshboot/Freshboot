@@ -1,0 +1,13 @@
+{
+  "from": "host",
+  "event": "artifact.dropped",
+  "events": [
+    {
+      "type": "event",
+      "event": "artifact.dropped",
+      "data": {
+        "artifact": "a_growing"
+      }
+    }
+  ]
+}

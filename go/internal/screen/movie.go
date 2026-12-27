@@ -252,11 +252,7 @@ func (m *movie) close(now time.Duration) error {
 		return errors.Join(err, m.file.Close())
 	}
 	// From here on it is a plain MP4. One small write, so a crash leaves either.
-	var big [16]byte
-	binary.BigEndian.PutUint32(big[:], 1)
-	copy(big[4:], "mdat")
-	binary.BigEndian.PutUint64(big[8:], uint64(m.written-openAt))
-	_, err := m.file.WriteAt(big[:], openAt)
+	err := closeBox(m.file, m.written)
 	m.mu.Lock()
 	m.written += int64(len(index))
 	m.mu.Unlock()
