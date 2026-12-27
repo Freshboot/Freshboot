@@ -2,7 +2,7 @@
 
 How Freshboot is built and the rules its parts agree on. When code and this file disagree, one of them is a bug. Change both in the same commit.
 
-Freshboot is in early development. The server and the host program work for Linux and Windows machines, and Windows 11, Debian and Ubuntu are built from nothing. Installing apps and Android only have their interfaces so far.
+Freshboot is in early development. The server and the host program work for Linux, Windows and Android machines, and all systems are built from nothing. Installing apps on Windows and Linux only has its interface so far.
 
 ## The parts
 
@@ -82,7 +82,7 @@ A build runs these steps:
 | `save`     | `Prepare`: boots it again, waits until it is quiet and saves it while it runs                           |
 | `test`     | Opens a copy, looks for an empty screen or open windows, runs the checks again and makes the clean list |
 
-The first two are the same for every system, the others come from the `Maker`. `desktop` has the one for Linux and Windows. The scripts end in `.sh` for Linux and `.ps1` for Windows.
+The first two are the same for every system, the others come from the `Maker`. The table has the ones of `desktop`, which is for Linux and Windows. Its scripts end in `.sh` for Linux and `.ps1` for Windows. The ones of `android` are in [Phones and tablets](#phones-and-tablets).
 
 - The new system goes into a folder of its own, `<id>/<time>/`. The last thing a build does is to write its name into `<id>/system.json`. So one that fails, is cancelled or crashes never touches the system that works. Machines keep the old folder until the last one that uses it is closed.
 - A download has to have a checksum that the publisher signed, with the key in the folder of the system. Debian does not sign the checksums of its cloud images. There only the encrypted connection to debian.org vouches for them.
@@ -154,10 +154,10 @@ The hash of our helper is in there too, so an update of Freshboot also puts the 
 
 ### Room
 
-Every machine gets a claim on its whole memory plus 256 MB for QEMU and its screen, and on 4 GB of disk, before it starts. What counts is what is free now, less what others claimed but don't use yet, less a reserve for the server itself: a sixteenth of the memory, between 512 MB and 2 GB, and 5 GB of disk. Free memory is the smaller one of `MemAvailable` and what the cgroup of the container allows.
+Every machine gets a claim on its whole memory plus 256 MB for QEMU and its screen or 768 MB for the Android emulator, and on 4 GB of disk, before it starts. What counts is what is free now, less what others claimed but don't use yet, less a reserve for the server itself: a sixteenth of the memory, between 512 MB and 2 GB, and 5 GB of disk. Free memory is the smaller one of `MemAvailable` and what the cgroup of the container allows.
 
 - What does not fit waits in one line in the order it came, as `queued` with its place and the reason `no_memory`, `no_disk` or `preparing`. Nobody overtakes, and it starts by itself. What can never fit on this server is refused at once.
-- Spares are open machines that nobody has used. They are for systems that start slowly, so only for Android unless `FRESHBOOT_SPARES` says more. A spare is offline until it is used, is used once, and is closed when somebody needs its room.
+- Spares are open machines that nobody has used. They are for systems that start slowly, so only for Android unless `FRESHBOOT_SPARES` says more. A spare is offline until it is used, is used once, and is closed when somebody needs its room. The next one waits until no machine opens, since it takes a lot of the processor.
 - When the server still runs low, for example because of another program, the host says so in `host.health`, closes the spares and starts nothing new. A machine somebody uses is never closed for this. When the disk is full, machines pause and go on when there is space.
 
 ### The end of a machine
@@ -191,6 +191,75 @@ Without a server, machines go on for 10 minutes, or `FRESHBOOT_SERVER_LOST_AFTER
 | `saved/…/memory`, `devices`     | The memory, with holes where it is empty, and the devices  |
 | `saved/…/disk.qcow2`, `vars.fd` | What changed on the disk since the installation            |
 | `saved/…/empty.qcow2`           | The empty layer each machine gets a copy of                |
+
+## Phones and tablets
+
+`go/internal/android` runs Android with Google's emulator. It is a QEMU too, but an old and much changed one, so it shares nothing with `vm` but how its process is started (`process`).
+
+### Where it comes from
+
+Nobody but Google may hand out the emulator and Android, so neither is in our image. The host downloads both from Google after an admin accepted the license of the Android SDK, and compares them with the hashes in `system.json`. The images are the ones Google calls `google_apis`: they have Google Play services but no Play Store. The ones with the store are locked, so nothing can prepare them, and nobody could be root in them.
+
+A build has these steps after `download`:
+
+| Step      | What                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------ |
+| `install` | Unpacks both. The phone and the tablet of one Android share their files on the disk and in memory      |
+| `setup`   | Starts Android for the first time without a network, runs `setup.sh` as root, which also compiles apps |
+| `check`   | Runs the checks and turns the phone off. After this step a build survives a restart of the host        |
+| `save`    | Starts it again, waits for a quiet home screen with all its icons, and saves it while it runs          |
+| `test`    | Opens a copy, looks for the home screen, runs the checks again and makes the clean list                |
+
+### How a phone opens
+
+It is the same idea as with other machines: a phone is started once and saved, and every copy goes on from there. Each copy has a folder of its own with links to the big saved files, a small new layer on top of each disk, and the state of the processors and devices, which the emulator wants to write to. The saved files belong to root, so no copy can change or delete them.
+
+After a start Android works for a minute or more with every processor it has. A phone that is saved in the middle of that goes on with it in every copy, which then needs 10 seconds instead of 3. So the host waits until the phone uses less than one processor, at most 8 minutes.
+
+The emulator wants the memory of a phone that will be saved in a file. The fence gives it one that is only in memory, and the host writes it to the disk at the end. With a file on the disk, Linux writes the memory again and again while the phone runs, and it took more than 10 minutes until the phone was quiet.
+
+The emulator maps the saved memory, but it copies all of it before Android runs (`-mem-prealloc`). This takes a second or two. Without it, Linux stops the phone at each page that Android changes. On a server that is a virtual machine itself, that made apps open 3 to 5 times slower, and some phones didn't answer for minutes.
+
+So the start itself takes some seconds. For that the host keeps one phone ready for each Android system when there is room, see [Room](#room).
+
+This is how long 20 opens in a row take until `ready`, on a virtual server with 8 cores of a Ryzen 5 3600:
+
+| System           | Half of them | 95 of 100 | The slowest |
+| ---------------- | ------------ | --------- | ----------- |
+| Android 16       | 3.4 s        | 4.1 s     | 4.1 s       |
+| Android 17       | 3.7 s        | 4.4 s     | 4.9 s       |
+| 16, with a spare | 0.5 s        | 0.8 s     | 0.9 s       |
+| 17, with a spare | 0.4 s        | 0.6 s     | 1.1 s       |
+
+When other machines use most of the processor, a phone without a spare needs up to 6 seconds, and now and then one with a spare needs 1.5.
+
+A copy then gets the time, its own `ANDROID_ID`, the time zone and its name. A spare has the first two before anybody uses it. A phone is `ready` when `sys.boot_completed` is there and a picture was drawn.
+
+### Walls around the emulator
+
+The emulator is a big program that expects to be on somebody's own computer, so it has two walls:
+
+- The Wi-Fi of the phone is a socket pair to `netwall`, which carries the same frames as with QEMU. It has the same address, rules, log and slow connections as every other machine. The network the emulator would make by itself (`10.0.2.x`) is on the SIM card, and that socket leads nowhere.
+- The process has a filter in the kernel (`fence.go`) that takes away connecting. Even an app that breaks out of the phone can't reach the server, the host or a private address. The emulator can only wait for connections, which the host makes.
+
+The kernel asks the host about two calls, and the host does them instead of the emulator:
+
+- `connect`: parts of the emulator talk to each other over ports, like the modem and the phone. When the user of this phone is the only one that waits at the port, the host connects to it on the loopback, `127.0.0.1` or `::1`, and hands the connection over. The address the emulator asked for is never used. Everything else is refused.
+- `openat` of the saved memory: the emulator opens it for writing but never writes, so it gets a file that is only for reading.
+
+This needs Linux 5.9 and a `kernel.yama.ptrace_scope` of 1 at most, since the host reads the address and the file name from the emulator. `freshboot-host check` tries it, and without it there are no phones on that host.
+
+Like QEMU, each emulator has its own user, from the ids 61100 to 61183, a folder only that user can enter, limits, and no rights. It opens `/dev/kvm` itself, so its user gets the group of that device. It listens on three ports from 28000 on, only on the loopback of the host: gRPC needs a token that is made for each phone, and adb a key that only our host has. There is no adb server and no adb program, `adb.go` speaks to the phone itself.
+
+### What the host does in a phone
+
+- Picture, sound, touch, keys and clipboard go over gRPC. The emulator draws into a file in `/dev/shm`, or in the folder of the phone when that is full, which the host reads. The host compares pictures, so only what changed goes on.
+- Typed text goes in key by key with a short pause, because the emulator only holds 16 key changes and drops the rest. Long text and characters without a key are pasted.
+- Files, commands, apps and logs go over adb. The shell of a user is the one a developer knows from `adb shell`, the one of an admin is root.
+- `.apk` files are installed as they are. `.apks`, `.xapk` and `.apkm` files are unpacked inside the phone, never on the host, and only the parts that fit the phone are installed. `.aab` files are only for app stores, and the answer says what to make instead.
+- An app with a "does not respond" window is closed before a phone is saved, or every copy would open with that window. Two programs of Android that only write logs for the emulator are stopped, since they use a part of a processor all the time.
+- Android 17 has 4 GB of memory, since the emulator gives it that much whatever we ask for. Android 16 has 2.5 GB.
+- Bluetooth and UWB are off. For them the emulator would start more programs and look for servers on the computer it runs on. An app sees Bluetooth that is turned off, and turning it on does not work.
 
 ## The network of a machine
 
@@ -359,6 +428,7 @@ The server asks the host:
 | `machine.open`, `.list`, `.wipe`, `.close`, `.limits`             | The life of a machine. The server makes the id                     |
 | `machine.put_file`, `.list_files`, `.install`, `.launch`, `.exec` | Files, apps and commands                                           |
 | `machine.input`, `.clipboard`, `.screenshot`, `.logs`, `.record`  | What a person can do, for the API                                  |
+| `machine.phone`                                                   | Dark mode, text size, language and location of a phone             |
 | `machine.network`, `.changes`                                     | Rules and slow connections, and what an app changed                |
 | `stream.open`                                                     | Asks the host to dial back with a data stream                      |
 | `artifact.list`, `.delete`                                        | Files a machine left behind                                        |
@@ -839,9 +909,9 @@ It never needs `--privileged`, only `--device /dev/kvm`, and works with the defa
 | `freshboot-start` | root                    | The ones of the host, and `SETPCAP` to give up the rest |
 | Server            | 8400                    | None                                                    |
 | `freshboot-host`  | root                    | `CHOWN DAC_OVERRIDE FOWNER KILL SETGID SETUID`          |
-| QEMU              | one of its own, no name | None                                                    |
+| QEMU, emulator    | one of its own, no name | None                                                    |
 
-All but the first also can't get new rights (`no_new_privs`). The host opens `/dev/kvm` and hands it to QEMU, so it does not matter which group the device has.
+All but the first also can't get new rights (`no_new_privs`). The host opens `/dev/kvm` and hands it to QEMU, so it does not matter which group the device has. The emulator opens it itself and gets the group of the device.
 
 Rootless Docker and rootless Podman work too. There the person who runs the container needs the right to use `/dev/kvm`. For Podman that is the group `kvm` and `--group-add keep-groups`. Docker has no such option, so the device itself has to be open to that user.
 

@@ -21,6 +21,10 @@
 - Debian 13 with Xfce, Ubuntu 26.04 with GNOME and Fedora 45 with KDE Plasma, built from the official images without a question. They are like a fresh install, already signed in and without popups
 - Windows 11 Pro, built from Microsoft's own download without a question or a key. It is not activated, and having a license is up to you
 - Windows 11 from your own ISO and key, or from the 90 day evaluation, which is built again before it ends
+- Android 16 and 17 as a phone and as a tablet, with Google's own emulator and Play services. The host downloads both from Google after an admin accepts the license
+- Touch with several fingers, back, home, recent apps, volume, power and turning a phone on its side
+- Install .apk, .apks, .xapk and .apkm files on phones, also apps that only have code for ARM. An .aab file gets an answer that says what to make instead
+- Dark mode, text size, language and location of a phone, from its screen or the API
 - A first run after the first account: it checks the server, suggests a first system and follows the build to the first machine
 - Watch a system while it is built, with its steps, screen and log, and cancel it. One that works stays until the new one is done
 - Systems page with state, hosts, disk use, build date, support end and open machines, where admins build, update and delete
