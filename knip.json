@@ -4,6 +4,7 @@
     "src/ui/main.tsx",
     "src/backend/main.ts",
     "src/types/*.ts",
+    "src/ui/theme/brand-mark.ts",
     "scripts/*.mjs",
     "src/**/tests/**/*.test.{ts,tsx}",
     "scripts/**/*.test.ts",

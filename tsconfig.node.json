@@ -11,7 +11,8 @@
     "src/backend/**/*.ts",
     "src/types/**/*.ts",
     "scripts/**/*.ts",
-    "scripts/**/*.mjs",
+    "scripts/check-*.mjs",
+    "scripts/lib/*.mjs",
     "*.config.ts"
   ]
 }
