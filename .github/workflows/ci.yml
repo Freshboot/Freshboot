@@ -1,0 +1,176 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# The job names are required checks in the ruleset of main. Renaming one means
+# changing the ruleset too.
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - &checkout
+        name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - &node
+        name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - &install
+        name: Install packages
+        run: npm ci --ignore-scripts
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format
+        run: npm run format:check
+
+      - name: Unused code
+        run: npm run knip
+
+  types:
+    name: Types
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+      - *install
+
+      - name: Check types
+        run: npm run type-check
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+      - *install
+
+      - name: Test
+        run: npm test
+
+  go:
+    name: Go
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+
+      - &go
+        name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+
+      - name: Vet
+        working-directory: go
+        run: go vet ./...
+
+      - name: Test
+        working-directory: go
+        run: go test -race ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          version: v2.16.0
+          working-directory: go
+
+      - name: Build every program
+        run: npm run build:go -- --all
+
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+      - *go
+      - *install
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: |
+          npm run build
+          npm run build:go
+
+      - name: Test on the fake host
+        run: npm run test:e2e
+
+      - name: Upload report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-report
+          path: e2e/.run/report
+          retention-days: 7
+
+  workflow-lint:
+    name: Workflow lint
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+
+      - name: actionlint
+        uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2.2.0
+
+      - name: zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.32.0
+          advanced-security: false
+          annotations: true
+          min-severity: high
+
+  supply-chain:
+    name: Supply chain
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+      - *install
+
+      - name: Lockfile
+        run: npm run lint:lockfile
+
+      - name: osv-scanner
+        uses: google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+        with:
+          scan-args: |-
+            --lockfile=package-lock.json
+            --lockfile=go/go.mod
