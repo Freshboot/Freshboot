@@ -1,0 +1,452 @@
+/**
+ * The protocol between the server and a host, version 1. ARCHITECTURE.md
+ * explains it. go/internal/protocol has the same shapes, and the files in
+ * protocol/examples hold both together.
+ */
+import { z } from "zod";
+import { Code, Count, ErrorBody, Id, Message, Time } from "./common.ts";
+import { MachineState } from "./machines.ts";
+import { Connection, NetworkConditions, NetworkPolicy } from "./network.ts";
+import { MachineSize, System, SystemId } from "./systems.ts";
+
+export const PROTOCOL_VERSION = 1;
+
+/** Largest message on the control socket, in bytes. */
+export const MAX_CONTROL_MESSAGE = 4 * 1024 * 1024;
+
+const Percent = z.number().min(0).max(100);
+const Path = z.string().min(1).max(4096);
+const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+const Seconds = z.int().min(1).max(31_536_000);
+
+/** A name of one file, not a path. */
+const FileName = z
+  .string()
+  .min(1)
+  .max(255)
+  // eslint-disable-next-line no-control-regex
+  .regex(/^[^/\\\u0000-\u001f]+$/);
+
+/** A file the host gets from the server with a plain GET. */
+export const FileRef = z.object({
+  name: FileName,
+  size: Count,
+  sha256: Sha256,
+  /** Path on the server with a token that only fits this file. */
+  path: z.string().max(500).startsWith("/host/v1/files/"),
+});
+
+/** Something a machine left behind that the server should fetch and keep. */
+export const Artifact = z.object({
+  id: Id,
+  machine: Id,
+  run: z.int().min(1),
+  kind: z.enum(["screenshot", "recording", "log", "changes"]),
+  name: FileName,
+  type: z.string().max(100),
+  size: Count,
+  sha256: Sha256,
+  at: Time,
+});
+export type Artifact = z.infer<typeof Artifact>;
+
+/** One line of a log artifact. Those are files with one JSON object per line. */
+export const LogEntry = z.object({
+  at: Time.optional(),
+  level: z.enum(["debug", "info", "warning", "error"]),
+  /** Where it is from, like "installer" or "journal". */
+  source: z.string().max(100),
+  text: z.string().max(65_536),
+});
+
+const Limits = z.object({
+  /** From the first ready. Missing means no limit. */
+  lifetimeSeconds: Seconds.optional(),
+  /** Without input from a person or a command. Missing means no limit. */
+  idleSeconds: Seconds.optional(),
+});
+
+const InputEvent = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("key"),
+    /** A KeyboardEvent.code name, see keys.ts. */
+    key: z.string().max(32),
+    action: z.enum(["press", "down", "up"]),
+  }),
+  z.object({ type: z.literal("text"), text: z.string().max(10_000) }),
+  z.object({
+    type: z.literal("click"),
+    x: Count,
+    y: Count,
+    button: z.enum(["left", "middle", "right"]),
+    count: z.int().min(1).max(3),
+  }),
+  z.object({ type: z.literal("move"), x: Count, y: Count }),
+  z.object({
+    type: z.literal("scroll"),
+    x: Count,
+    y: Count,
+    /** Notches of a wheel, down is positive. */
+    dx: z.int().min(-100).max(100),
+    dy: z.int().min(-100).max(100),
+  }),
+]);
+
+const MachineOnly = z.object({ machine: Id });
+const Nothing = z.object({});
+
+/** What the control stream of a host can carry over a stream socket. */
+export const StreamTarget = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("screen"), machine: Id }),
+  z.object({
+    kind: z.literal("terminal"),
+    machine: Id,
+    as: z.enum(["user", "admin"]),
+    cols: z.int().min(1).max(1000),
+    rows: z.int().min(1).max(1000),
+  }),
+  /** Reads a file out of a machine. */
+  z.object({ kind: z.literal("file"), machine: Id, path: Path }),
+  /** Reads an artifact, from an offset after a break. */
+  z.object({ kind: z.literal("artifact"), artifact: Id, offset: Count }),
+]);
+export type StreamTarget = z.infer<typeof StreamTarget>;
+
+/** Requests the server sends to a host. */
+export const hostMethods = {
+  "systems.list": {
+    params: Nothing,
+    result: z.object({ systems: z.array(System).max(200) }),
+  },
+  /** Answers once the build has started. systems.changed tells the rest. */
+  "systems.build": {
+    params: z.object({
+      system: SystemId,
+      /** Licenses a person accepted, with who and when. */
+      accepted: z
+        .array(z.object({ license: Id, by: z.string().max(200), at: Time }))
+        .max(10),
+    }),
+    result: Nothing,
+  },
+  "systems.cancel": {
+    params: z.object({ system: SystemId }),
+    result: Nothing,
+  },
+  "systems.delete": {
+    params: z.object({ system: SystemId }),
+    result: Nothing,
+  },
+  /** Answers once the machine is taken on. machine.state tells the rest. */
+  "machine.open": {
+    params: z.object({
+      /** Made by the server. */
+      machine: Id,
+      system: SystemId,
+      size: MachineSize,
+      display: z.object({
+        width: z.int().min(200).max(7680),
+        height: z.int().min(200).max(7680),
+      }),
+      network: NetworkPolicy,
+      limits: Limits,
+      record: z.boolean(),
+      timeZone: z.string().max(64),
+      locale: z.string().max(35),
+    }),
+    result: Nothing,
+  },
+  /** Every machine this host still has, for the server to compare with. */
+  "machine.list": {
+    params: Nothing,
+    result: z.object({
+      machines: z
+        .array(
+          z.object({
+            system: SystemId,
+            /** All states of the current run, oldest first. The last is now. */
+            states: z.array(MachineState).min(1).max(1000),
+          }),
+        )
+        .max(1000),
+    }),
+  },
+  /** Close plus open with the same id and settings. The run goes up by one. */
+  "machine.wipe": {
+    params: MachineOnly,
+    result: z.object({ run: z.int().min(1) }),
+  },
+  /** Answers once closing has started. */
+  "machine.close": { params: MachineOnly, result: Nothing },
+  /** Sets new limits. They count from now. */
+  "machine.limits": {
+    params: z.object({ machine: Id, limits: Limits }),
+    result: Nothing,
+  },
+  /** Copies a file in. Answers when it is there and its hash was checked. */
+  "machine.put_file": {
+    params: z.object({
+      machine: Id,
+      file: FileRef,
+      folder: z.enum(["desktop", "downloads"]),
+    }),
+    result: z.object({ path: Path }),
+  },
+  "machine.list_files": {
+    params: z.object({ machine: Id, path: Path }),
+    result: z.object({
+      files: z
+        .array(
+          z.object({
+            name: z.string().max(1024),
+            folder: z.boolean(),
+            size: Count,
+            changedAt: Time.optional(),
+          }),
+        )
+        .max(5000),
+      /** More were there than fit. */
+      more: z.boolean(),
+    }),
+  },
+  /**
+   * Copies and installs a file. Answers when the installer ended. A failed
+   * install is an error with the same code as the failed state.
+   */
+  "machine.install": {
+    params: z.object({
+      machine: Id,
+      file: FileRef,
+      /** "quiet" clicks nothing, "manual" opens the installer for a person. */
+      mode: z.enum(["quiet", "manual"]),
+      arguments: z.array(z.string().max(4096)).max(100),
+      timeoutSeconds: Seconds,
+    }),
+    result: z.object({
+      exitCode: z.int().optional(),
+      /** What can be opened now, best match first. */
+      apps: z
+        .array(
+          z.object({ id: z.string().max(1024), name: z.string().max(500) }),
+        )
+        .max(100),
+    }),
+  },
+  /** Opens an app or a web address. Answers with what was seen after it. */
+  "machine.launch": {
+    params: z.object({
+      machine: Id,
+      target: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("app"), id: z.string().max(1024) }),
+        z.object({ kind: z.literal("path"), path: Path }),
+        z.object({ kind: z.literal("url"), url: z.url().max(4096) }),
+      ]),
+      arguments: z.array(z.string().max(4096)).max(100),
+      /** How long to look for a window. */
+      timeoutSeconds: Seconds,
+    }),
+    result: z.object({
+      outcome: z.enum(["opened", "no_window", "unverified"]),
+    }),
+  },
+  "machine.exec": {
+    params: z.object({
+      machine: Id,
+      command: z.string().min(1).max(32_768),
+      as: z.enum(["user", "admin"]),
+      timeoutSeconds: Seconds,
+    }),
+    result: z.object({
+      exitCode: z.int(),
+      /** At most 256 KB each. */
+      stdout: z.string().max(262_144),
+      stderr: z.string().max(262_144),
+      truncated: z.boolean(),
+    }),
+  },
+  "machine.input": {
+    params: z.object({
+      machine: Id,
+      events: z.array(InputEvent).min(1).max(1000),
+    }),
+    result: Nothing,
+  },
+  /** Sets the clipboard when there is a text. Answers with what is in it. */
+  "machine.clipboard": {
+    params: z.object({
+      machine: Id,
+      text: z.string().max(262_144).optional(),
+    }),
+    result: z.object({ text: z.string().max(262_144) }),
+  },
+  "machine.screenshot": {
+    params: MachineOnly,
+    result: z.object({ artifact: Artifact }),
+  },
+  "machine.logs": {
+    params: z.object({ machine: Id, since: Time.optional() }),
+    result: z.object({ artifact: Artifact }),
+  },
+  /** Turns recording on or off. The file comes as an artifact when it ends. */
+  "machine.record": {
+    params: z.object({ machine: Id, on: z.boolean() }),
+    result: Nothing,
+  },
+  "machine.network": {
+    params: z.object({
+      machine: Id,
+      /** Missing keeps the policy as it is. */
+      policy: NetworkPolicy.optional(),
+      conditions: NetworkConditions.optional(),
+    }),
+    result: Nothing,
+  },
+  /** Compares the machine with the clean list of its system. */
+  "machine.changes": {
+    params: MachineOnly,
+    result: z.object({
+      artifact: Artifact,
+      added: Count,
+      changed: Count,
+      removed: Count,
+    }),
+  },
+  /** Asks the host to dial /host/v1/stream/<token> for this target. */
+  "stream.open": {
+    params: z.object({
+      token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+      target: StreamTarget,
+    }),
+    result: Nothing,
+  },
+  /** Artifacts the server has not fetched and deleted yet. */
+  "artifact.list": {
+    params: Nothing,
+    result: z.object({ artifacts: z.array(Artifact).max(10_000) }),
+  },
+  /** The server has it, the host can drop its copy. */
+  "artifact.delete": {
+    params: z.object({ artifact: Id }),
+    result: Nothing,
+  },
+} as const;
+
+const CheckResult = z.object({
+  id: Id,
+  /** "unknown" when it could not be checked. */
+  status: z.enum(["ok", "warning", "error", "unknown"]),
+  message: Message,
+});
+
+const HostFacts = {
+  /** Of freshboot-host. */
+  version: z.string().max(50),
+  hostname: z.string().max(253),
+  arch: z.enum(["amd64", "arm64"]),
+  cpu: z.object({ model: z.string().max(200), cores: z.int().min(1) }),
+  memoryMb: Count,
+  diskMb: Count,
+  diskFreeMb: Count,
+  kvm: z.object({ ok: z.boolean(), message: Message }),
+  /** Extra things this host can do. Unknown names are ignored. */
+  capabilities: z.array(Id).max(100),
+  checks: z.array(CheckResult).max(50),
+  /** True for freshboot-host --fake. */
+  fake: z.boolean(),
+};
+
+/** Requests a host sends to the server. */
+export const serverMethods = {
+  /** Always the first message. Nothing else is answered before it. */
+  hello: {
+    params: z.object({
+      /** The newest protocol version the host speaks. */
+      protocol: z.int().min(1),
+      ...HostFacts,
+      /** The host's clock, so the server can correct times. */
+      time: Time,
+      /** Ids of server requests from an earlier connection still to answer. */
+      unfinished: z.array(Id).max(10_000),
+    }),
+    result: z.object({
+      /** The version both sides use from here on. */
+      protocol: z.int().min(1),
+      version: z.string().max(50),
+      host: z.object({ id: Id, name: z.string().max(100) }),
+    }),
+  },
+} as const;
+
+/** News a host sends without being asked. Nobody answers an event. */
+export const hostEvents = {
+  /** One system as it is now, also for each bit of build progress. */
+  "systems.changed": z.object({ system: System }),
+  "machine.state": MachineState,
+  /** How far copying or installing is. At most 4 a second for a machine. */
+  "machine.progress": z.object({
+    machine: Id,
+    run: z.int().min(1),
+    step: z.enum(["copying", "installing"]),
+    percent: Percent.optional(),
+    message: Message.optional(),
+  }),
+  /** New and changed connections since the last one of these. */
+  "machine.connections": z.object({
+    machine: Id,
+    run: z.int().min(1),
+    connections: z.array(Connection).min(1).max(500),
+  }),
+  /** The host will close the machine at this time if nothing changes. */
+  "machine.closing_soon": z.object({
+    machine: Id,
+    run: z.int().min(1),
+    reason: z.enum(["idle", "lifetime"]),
+    closesAt: Time,
+  }),
+  "artifact.ready": z.object({ artifact: Artifact }),
+  /** Every 10 seconds. */
+  "host.health": z.object({
+    memoryFreeMb: Count,
+    diskFreeMb: Count,
+    /** Of all cores together. */
+    cpuPercent: Percent,
+    machines: Count,
+  }),
+} as const;
+
+/** What travels on the control socket, one JSON object per text message. */
+export const Envelope = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("request"),
+    /** Unique per sender, also across connections. */
+    id: Id,
+    method: Code.or(z.string().regex(/^[a-z_]{1,32}\.[a-z_]{1,32}$/)),
+    params: z.unknown(),
+  }),
+  z.object({
+    type: z.literal("response"),
+    id: Id,
+    result: z.unknown().optional(),
+    error: ErrorBody.optional(),
+  }),
+  z.object({
+    type: z.literal("event"),
+    event: z.string().regex(/^[a-z_]{1,32}\.[a-z_]{1,32}$/),
+    data: z.unknown(),
+  }),
+]);
+export type Envelope = z.infer<typeof Envelope>;
+
+export type HostMethod = keyof typeof hostMethods;
+export type HostParams<M extends HostMethod> = z.input<
+  (typeof hostMethods)[M]["params"]
+>;
+export type HostResult<M extends HostMethod> = z.output<
+  (typeof hostMethods)[M]["result"]
+>;
+export type HostEvent = keyof typeof hostEvents;
+export type HostEventData<E extends HostEvent> = z.output<
+  (typeof hostEvents)[E]
+>;
+export type Hello = z.output<typeof serverMethods.hello.params>;
+export type HelloResult = z.input<typeof serverMethods.hello.result>;

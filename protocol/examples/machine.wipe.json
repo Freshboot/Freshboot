@@ -1,0 +1,21 @@
+{
+  "from": "server",
+  "method": "machine.wipe",
+  "request": {
+    "type": "request",
+    "id": "s_48",
+    "method": "machine.wipe",
+    "params": {
+      "machine": "m_7K2QX4"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_48",
+      "result": {
+        "run": 2
+      }
+    }
+  ]
+}

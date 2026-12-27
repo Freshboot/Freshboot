@@ -1,0 +1,49 @@
+{
+  "from": "server",
+  "method": "machine.input",
+  "request": {
+    "type": "request",
+    "id": "s_56",
+    "method": "machine.input",
+    "params": {
+      "machine": "m_7K2QX4",
+      "events": [
+        {
+          "type": "move",
+          "x": 100,
+          "y": 120
+        },
+        {
+          "type": "click",
+          "x": 100,
+          "y": 120,
+          "button": "left",
+          "count": 2
+        },
+        {
+          "type": "text",
+          "text": "héllo 👋"
+        },
+        {
+          "type": "key",
+          "key": "Enter",
+          "action": "press"
+        },
+        {
+          "type": "scroll",
+          "x": 100,
+          "y": 120,
+          "dx": 0,
+          "dy": 3
+        }
+      ]
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_56",
+      "result": {}
+    }
+  ]
+}

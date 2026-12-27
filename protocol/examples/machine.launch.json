@@ -1,0 +1,65 @@
+{
+  "from": "server",
+  "method": "machine.launch",
+  "request": {
+    "type": "request",
+    "id": "s_54",
+    "method": "machine.launch",
+    "params": {
+      "machine": "m_7K2QX4",
+      "target": {
+        "kind": "app",
+        "id": "demo.desktop"
+      },
+      "arguments": [],
+      "timeoutSeconds": 60
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_54",
+      "result": {
+        "outcome": "no_window"
+      }
+    },
+    {
+      "type": "response",
+      "id": "s_54",
+      "error": {
+        "code": "app_ended",
+        "message": "The app ended after 0.4 seconds with code 1"
+      }
+    }
+  ],
+  "more": [
+    {
+      "type": "request",
+      "id": "s_80",
+      "method": "machine.launch",
+      "params": {
+        "machine": "m_7K2QX4",
+        "target": {
+          "kind": "path",
+          "path": "/opt/demo/demo"
+        },
+        "arguments": ["--verbose"],
+        "timeoutSeconds": 60
+      }
+    },
+    {
+      "type": "request",
+      "id": "s_81",
+      "method": "machine.launch",
+      "params": {
+        "machine": "m_7K2QX4",
+        "target": {
+          "kind": "url",
+          "url": "https://example.com/app?x=1"
+        },
+        "arguments": ["--verbose"],
+        "timeoutSeconds": 60
+      }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "queued": ["starting", "failed", "closing"],
+  "starting": ["ready", "failed", "closing"],
+  "ready": ["copying", "installing", "opening", "failed", "closing"],
+  "copying": ["ready", "installing", "opening", "failed", "closing"],
+  "installing": ["ready", "opening", "failed", "closing"],
+  "opening": ["opened", "no_window", "unverified", "failed", "closing"],
+  "opened": [
+    "ready",
+    "copying",
+    "installing",
+    "opening",
+    "no_window",
+    "failed",
+    "closing"
+  ],
+  "no_window": [
+    "ready",
+    "copying",
+    "installing",
+    "opening",
+    "opened",
+    "failed",
+    "closing"
+  ],
+  "unverified": [
+    "ready",
+    "copying",
+    "installing",
+    "opening",
+    "opened",
+    "failed",
+    "closing"
+  ],
+  "failed": ["copying", "installing", "opening", "closing"],
+  "closing": ["closed"],
+  "closed": []
+}

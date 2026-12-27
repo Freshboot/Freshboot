@@ -1,0 +1,31 @@
+{
+  "from": "server",
+  "method": "artifact.list",
+  "request": {
+    "type": "request",
+    "id": "s_64",
+    "method": "artifact.list",
+    "params": {}
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_64",
+      "result": {
+        "artifacts": [
+          {
+            "id": "a_recording",
+            "machine": "m_7K2QX4",
+            "run": 1,
+            "kind": "recording",
+            "name": "recording.mp4",
+            "type": "video/mp4",
+            "size": 7340032,
+            "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "at": "2026-12-26T18:00:01.25Z"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "from": "server",
+  "method": "machine.clipboard",
+  "request": {
+    "type": "request",
+    "id": "s_57",
+    "method": "machine.clipboard",
+    "params": {
+      "machine": "m_7K2QX4",
+      "text": "copied"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_57",
+      "result": {
+        "text": "copied"
+      }
+    }
+  ]
+}

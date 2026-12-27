@@ -1,0 +1,31 @@
+{
+  "from": "server",
+  "method": "machine.screenshot",
+  "request": {
+    "type": "request",
+    "id": "s_58",
+    "method": "machine.screenshot",
+    "params": {
+      "machine": "m_7K2QX4"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_58",
+      "result": {
+        "artifact": {
+          "id": "a_screenshot",
+          "machine": "m_7K2QX4",
+          "run": 1,
+          "kind": "screenshot",
+          "name": "screen.png",
+          "type": "image/png",
+          "size": 48211,
+          "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+          "at": "2026-12-26T18:00:01.25Z"
+        }
+      }
+    }
+  ]
+}

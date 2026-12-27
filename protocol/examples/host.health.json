@@ -1,0 +1,16 @@
+{
+  "from": "host",
+  "event": "host.health",
+  "events": [
+    {
+      "type": "event",
+      "event": "host.health",
+      "data": {
+        "memoryFreeMb": 12000,
+        "diskFreeMb": 190000,
+        "cpuPercent": 7.5,
+        "machines": 3
+      }
+    }
+  ]
+}

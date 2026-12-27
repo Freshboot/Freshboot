@@ -1,0 +1,26 @@
+{
+  "from": "host",
+  "event": "machine.progress",
+  "events": [
+    {
+      "type": "event",
+      "event": "machine.progress",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "step": "copying",
+        "percent": 12.5
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.progress",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "step": "installing",
+        "message": "Unpacking files"
+      }
+    }
+  ]
+}

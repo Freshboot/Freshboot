@@ -1,0 +1,56 @@
+{
+  "from": "host",
+  "method": "hello",
+  "request": {
+    "type": "request",
+    "id": "h_41",
+    "method": "hello",
+    "params": {
+      "protocol": 1,
+      "version": "0.1.0",
+      "hostname": "server-1",
+      "arch": "amd64",
+      "cpu": {
+        "model": "AMD EPYC 7763",
+        "cores": 8
+      },
+      "memoryMb": 32000,
+      "diskMb": 512000,
+      "diskFreeMb": 200000,
+      "kvm": {
+        "ok": true,
+        "message": "KVM works"
+      },
+      "capabilities": ["video", "audio"],
+      "checks": [
+        {
+          "id": "data_disk",
+          "status": "warning",
+          "message": "/data is not on ext4, Android starts slower"
+        },
+        {
+          "id": "nested",
+          "status": "unknown",
+          "message": "Could not tell if this is a virtual machine"
+        }
+      ],
+      "fake": false,
+      "time": "2026-12-26T18:00:00Z",
+      "unfinished": ["s_41"]
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "h_41",
+      "result": {
+        "protocol": 1,
+        "version": "0.1.0",
+        "host": {
+          "id": "builtin",
+          "name": "This server"
+        }
+      }
+    }
+  ]
+}

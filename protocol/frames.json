@@ -1,0 +1,271 @@
+{
+  "machine": [
+    {
+      "name": "tiles",
+      "hex": "0100000007000000012a05f20001000200400080004000200100000002ffd80000000005000320020000000189",
+      "frame": {
+        "type": "tiles",
+        "sequence": 7,
+        "time": 5000000000,
+        "lossless": true,
+        "more": false,
+        "tiles": [
+          {
+            "x": 64,
+            "y": 128,
+            "width": 64,
+            "height": 32,
+            "format": "jpeg",
+            "data": "ffd8"
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "width": 1280,
+            "height": 800,
+            "format": "png",
+            "data": "89"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tiles with more to come",
+      "hex": "01000000080000000000000001020000",
+      "frame": {
+        "type": "tiles",
+        "sequence": 8,
+        "time": 1,
+        "lossless": false,
+        "more": true,
+        "tiles": []
+      }
+    },
+    {
+      "name": "video",
+      "hex": "020000000900000000000080e8010000000167",
+      "frame": {
+        "type": "video",
+        "sequence": 9,
+        "time": 33000,
+        "keyFrame": true,
+        "data": "0000000167"
+      }
+    },
+    {
+      "name": "audio",
+      "hex": "030000000000004e20fc0102",
+      "frame": {
+        "type": "audio",
+        "time": 20000,
+        "data": "fc0102"
+      }
+    },
+    {
+      "name": "cursor hidden",
+      "hex": "0400",
+      "frame": {
+        "type": "cursor",
+        "kind": "hidden"
+      }
+    },
+    {
+      "name": "cursor shape",
+      "hex": "040100180020000100028950",
+      "frame": {
+        "type": "cursor",
+        "kind": "shape",
+        "width": 24,
+        "height": 32,
+        "hotX": 1,
+        "hotY": 2,
+        "png": "8950"
+      }
+    },
+    {
+      "name": "cursor moved",
+      "hex": "040202800190",
+      "frame": {
+        "type": "cursor",
+        "kind": "moved",
+        "x": 640,
+        "y": 400
+      }
+    },
+    {
+      "name": "clipboard",
+      "hex": "0568c3a96c6c6f",
+      "frame": {
+        "type": "clipboard",
+        "text": "héllo"
+      }
+    },
+    {
+      "name": "size",
+      "hex": "060438096000d801e00064005a",
+      "frame": {
+        "type": "size",
+        "width": 1080,
+        "height": 2400,
+        "pictureWidth": 216,
+        "pictureHeight": 480,
+        "scalePercent": 100,
+        "rotation": 90
+      }
+    },
+    {
+      "name": "control mode",
+      "hex": "077b2274797065223a226d6f6465222c226d6f6465223a22766964656f222c22636f646563223a22617663312e343265303166222c22617564696f223a747275657d",
+      "frame": {
+        "type": "control",
+        "control": {
+          "type": "mode",
+          "mode": "video",
+          "codec": "avc1.42e01f",
+          "audio": true
+        }
+      }
+    },
+    {
+      "name": "control pong",
+      "hex": "077b2274797065223a22706f6e67222c226964223a337d",
+      "frame": {
+        "type": "control",
+        "control": {
+          "type": "pong",
+          "id": 3
+        }
+      }
+    },
+    {
+      "name": "control ended",
+      "hex": "077b2274797065223a22656e646564222c22636f6465223a22636c6f736564222c226d657373616765223a22546865206d616368696e652077617320636c6f736564227d",
+      "frame": {
+        "type": "control",
+        "control": {
+          "type": "ended",
+          "code": "closed",
+          "message": "The machine was closed"
+        }
+      }
+    }
+  ],
+  "viewer": [
+    {
+      "name": "key down",
+      "hex": "100101001e",
+      "frame": {
+        "type": "key",
+        "code": 30,
+        "down": true
+      }
+    },
+    {
+      "name": "pointer",
+      "hex": "1002012c01f405",
+      "frame": {
+        "type": "pointer",
+        "x": 300,
+        "y": 500,
+        "buttons": 5
+      }
+    },
+    {
+      "name": "wheel",
+      "hex": "10030000ff10",
+      "frame": {
+        "type": "wheel",
+        "dx": 0,
+        "dy": -240
+      }
+    },
+    {
+      "name": "touch",
+      "hex": "10040101000a07d0",
+      "frame": {
+        "type": "touch",
+        "finger": 1,
+        "phase": "move",
+        "x": 10,
+        "y": 2000
+      }
+    },
+    {
+      "name": "text",
+      "hex": "10056f6b20f09f918b",
+      "frame": {
+        "type": "text",
+        "text": "ok 👋"
+      }
+    },
+    {
+      "name": "device button",
+      "hex": "10060201",
+      "frame": {
+        "type": "button",
+        "button": "home",
+        "down": true
+      }
+    },
+    {
+      "name": "release",
+      "hex": "1007",
+      "frame": {
+        "type": "release"
+      }
+    },
+    {
+      "name": "set clipboard",
+      "hex": "117061737465",
+      "frame": {
+        "type": "setClipboard",
+        "text": "paste"
+      }
+    },
+    {
+      "name": "set size",
+      "hex": "1205a00384007d",
+      "frame": {
+        "type": "setSize",
+        "width": 1440,
+        "height": 900,
+        "scalePercent": 125
+      }
+    },
+    {
+      "name": "viewer start",
+      "hex": "207b2274797065223a227374617274222c226d6f646573223a5b22766964656f222c2274696c6573225d2c22617564696f223a747275652c226d6178467073223a33302c226d61785769647468223a3438307d",
+      "frame": {
+        "type": "viewer",
+        "control": {
+          "type": "start",
+          "modes": ["video", "tiles"],
+          "audio": true,
+          "maxFps": 30,
+          "maxWidth": 480
+        }
+      }
+    },
+    {
+      "name": "viewer seen",
+      "hex": "207b2274797065223a227365656e222c2273657175656e6365223a377d",
+      "frame": {
+        "type": "viewer",
+        "control": {
+          "type": "seen",
+          "sequence": 7
+        }
+      }
+    },
+    {
+      "name": "viewer key frame",
+      "hex": "207b2274797065223a226b65795f6672616d65227d",
+      "frame": {
+        "type": "viewer",
+        "control": {
+          "type": "key_frame"
+        }
+      }
+    }
+  ]
+}

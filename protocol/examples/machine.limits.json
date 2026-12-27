@@ -1,0 +1,22 @@
+{
+  "from": "server",
+  "method": "machine.limits",
+  "request": {
+    "type": "request",
+    "id": "s_50",
+    "method": "machine.limits",
+    "params": {
+      "machine": "m_7K2QX4",
+      "limits": {
+        "lifetimeSeconds": 3600
+      }
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_50",
+      "result": {}
+    }
+  ]
+}

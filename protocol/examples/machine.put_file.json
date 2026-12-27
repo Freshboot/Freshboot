@@ -1,0 +1,36 @@
+{
+  "from": "server",
+  "method": "machine.put_file",
+  "request": {
+    "type": "request",
+    "id": "s_51",
+    "method": "machine.put_file",
+    "params": {
+      "machine": "m_7K2QX4",
+      "file": {
+        "name": "setup.exe",
+        "size": 104857600,
+        "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "path": "/host/v1/files/q3Zr8c"
+      },
+      "folder": "downloads"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_51",
+      "result": {
+        "path": "C:\\Users\\User\\Downloads\\setup.exe"
+      }
+    },
+    {
+      "type": "response",
+      "id": "s_51",
+      "error": {
+        "code": "hash_mismatch",
+        "message": "The file changed on its way, nothing was copied"
+      }
+    }
+  ]
+}

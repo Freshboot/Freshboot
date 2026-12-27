@@ -1,0 +1,20 @@
+{
+  "from": "server",
+  "method": "machine.record",
+  "request": {
+    "type": "request",
+    "id": "s_60",
+    "method": "machine.record",
+    "params": {
+      "machine": "m_7K2QX4",
+      "on": false
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_60",
+      "result": {}
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "from": "server",
+  "method": "machine.list_files",
+  "request": {
+    "type": "request",
+    "id": "s_52",
+    "method": "machine.list_files",
+    "params": {
+      "machine": "m_7K2QX4",
+      "path": "/home/user/Downloads"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_52",
+      "result": {
+        "files": [
+          {
+            "name": "app.deb",
+            "folder": false,
+            "size": 1024,
+            "changedAt": "2026-12-26T18:00:00Z"
+          },
+          {
+            "name": "logs",
+            "folder": true,
+            "size": 0
+          }
+        ],
+        "more": false
+      }
+    }
+  ]
+}

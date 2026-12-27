@@ -1,0 +1,44 @@
+{
+  "from": "server",
+  "method": "machine.install",
+  "request": {
+    "type": "request",
+    "id": "s_53",
+    "method": "machine.install",
+    "params": {
+      "machine": "m_7K2QX4",
+      "file": {
+        "name": "setup.exe",
+        "size": 104857600,
+        "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        "path": "/host/v1/files/q3Zr8c"
+      },
+      "mode": "quiet",
+      "arguments": ["/S"],
+      "timeoutSeconds": 600
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_53",
+      "result": {
+        "exitCode": 0,
+        "apps": [
+          {
+            "id": "C:\\Program Files\\Demo\\demo.exe",
+            "name": "Demo"
+          }
+        ]
+      }
+    },
+    {
+      "type": "response",
+      "id": "s_53",
+      "error": {
+        "code": "installer_failed",
+        "message": "The installer ended with code 1603"
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "from": "server",
+  "method": "systems.delete",
+  "request": {
+    "type": "request",
+    "id": "s_45",
+    "method": "systems.delete",
+    "params": {
+      "system": "debian-13"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_45",
+      "result": {}
+    },
+    {
+      "type": "response",
+      "id": "s_45",
+      "error": {
+        "code": "conflict",
+        "message": "2 machines use this system"
+      }
+    }
+  ]
+}

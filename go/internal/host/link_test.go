@@ -1,0 +1,190 @@
+package host
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/Freshboot/Freshboot/go/internal/protocol"
+)
+
+// slowBackend answers machine.exec when it is told to. Every other request
+// would crash, which the link has to survive.
+type slowBackend struct {
+	Backend
+	finish chan struct{}
+	send   chan func(protocol.Event)
+}
+
+func (b *slowBackend) Start(_ context.Context, send func(protocol.Event)) { b.send <- send }
+func (b *slowBackend) Hello() protocol.HelloParams {
+	return protocol.HelloParams{Version: "test", Hostname: "test", Arch: "amd64"}
+}
+func (b *slowBackend) Exec(ctx context.Context, _ protocol.ExecParams) (protocol.ExecResult, error) {
+	select {
+	case <-b.finish:
+	case <-ctx.Done():
+	}
+	return protocol.ExecResult{Stdout: "done"}, nil
+}
+
+// server hands each connection of the link to the test.
+func startLink(t *testing.T, backend Backend) <-chan *websocket.Conn {
+	t.Helper()
+	conns := make(chan *websocket.Conn)
+	ctx, stop := context.WithCancel(t.Context())
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != protocol.ControlPath || r.Header.Get("Authorization") != "Bearer secret" {
+			t.Errorf("wrong request: %s", r.URL.Path)
+		}
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		select {
+		case conns <- conn:
+			<-ctx.Done()
+		case <-ctx.Done():
+		}
+		_ = conn.CloseNow()
+	}))
+	link, err := NewLink(server.URL+"/", "secret", backend, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() { defer close(done); link.Run(ctx) }()
+	t.Cleanup(func() { stop(); <-done; server.Close() })
+	return conns
+}
+
+func read(t *testing.T, conn *websocket.Conn) protocol.Envelope {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	message, err := receive(ctx, conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return message
+}
+
+func write(t *testing.T, conn *websocket.Conn, text string) {
+	t.Helper()
+	if err := conn.Write(t.Context(), websocket.MessageText, []byte(text)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func welcome(t *testing.T, conn *websocket.Conn) protocol.HelloParams {
+	t.Helper()
+	hello := read(t, conn)
+	var params protocol.HelloParams
+	if err := protocol.Decode(hello.Params, &params); err != nil || hello.Method != "hello" {
+		t.Fatalf("the first message is %s: %v", hello.Method, err)
+	}
+	write(t, conn, `{"type":"response","id":"`+string(hello.ID)+`","result":{"protocol":1,"version":"test","host":{"id":"h","name":"Test"}}}`)
+	return params
+}
+
+func TestAnswersSurviveALostConnection(t *testing.T) {
+	backend := &slowBackend{finish: make(chan struct{}), send: make(chan func(protocol.Event), 1)}
+	conns := startLink(t, backend)
+
+	first := <-conns
+	if hello := welcome(t, first); len(hello.Unfinished) != 0 || hello.Protocol != protocol.Version {
+		t.Errorf("wrong hello: %+v", hello)
+	}
+	const params = `{"machine":"m","command":"x","as":"user","timeoutSeconds":1}`
+	write(t, first, `{"type":"request","id":"s_1","method":"machine.exec","params":`+params+`}`)
+	// The answer to this one shows that the one above has arrived.
+	write(t, first, `{"type":"request","id":"s_2","method":"machine.nonsense","params":{}}`)
+	if answer := read(t, first); answer.ID != "s_2" || answer.Error == nil || answer.Error.Code != protocol.CodeUnknownMethod {
+		t.Errorf("wrong answer to an unknown method: %+v", answer)
+	}
+	_ = first.CloseNow()
+
+	second := <-conns
+	if hello := welcome(t, second); len(hello.Unfinished) != 1 || hello.Unfinished[0] != "s_1" {
+		t.Errorf("the host forgot what it is working on: %v", hello.Unfinished)
+	}
+	close(backend.finish)
+	if answer := read(t, second); answer.ID != "s_1" || !strings.Contains(string(answer.Result), "done") {
+		t.Errorf("the answer got lost: %+v", answer)
+	}
+}
+
+func TestBadRequestsAndCrashesAreAnswered(t *testing.T) {
+	backend := &slowBackend{send: make(chan func(protocol.Event), 1)}
+	conn := <-startLink(t, backend)
+	welcome(t, conn)
+	for text, code := range map[string]string{
+		`"method":"machine.exec","params":{"machine":"../x"}`: protocol.CodeBadRequest,
+		`"method":"machine.close","params":{"machine":"m"}`:   protocol.CodeInternal,
+	} {
+		write(t, conn, `{"type":"request","id":"s_1",`+text+`}`)
+		if answer := read(t, conn); answer.Error == nil || answer.Error.Code != code {
+			t.Errorf("%s: got %+v, want %s", text, answer.Error, code)
+		}
+	}
+	(<-backend.send)(protocol.Health{Machines: 3})
+	if event := read(t, conn); event.Event != "host.health" {
+		t.Errorf("wrong event: %+v", event)
+	}
+}
+
+func TestEveryServerRequestHasAHandler(t *testing.T) {
+	files, err := filepath.Glob("../../../protocol/examples/*.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	known := handlers(&slowBackend{})
+	known["stream.open"] = nil
+	want := 0
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var example struct {
+			From    string         `json:"from"`
+			Method  string         `json:"method"`
+			Request jsontext.Value `json:"request"`
+		}
+		if err := json.Unmarshal(data, &example); err != nil {
+			t.Fatal(err)
+		}
+		if example.From != "server" {
+			continue
+		}
+		want++
+		if _, found := known[example.Method]; !found {
+			t.Errorf("no handler for %s", example.Method)
+		}
+	}
+	if want != len(known) {
+		t.Errorf("%d handlers for %d requests", len(known), want)
+	}
+}
+
+func TestBadSettings(t *testing.T) {
+	for _, server := range []string{"", "freshboot", "ftp://a", "http://"} {
+		if _, err := NewLink(server, "secret", &slowBackend{}, nil); err == nil {
+			t.Errorf("%q was taken as an address", server)
+		}
+	}
+	if _, err := NewLink("http://a", "", &slowBackend{}, nil); err == nil {
+		t.Error("an empty token was taken")
+	}
+}

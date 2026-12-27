@@ -1,0 +1,45 @@
+{
+  "from": "server",
+  "method": "machine.list",
+  "request": {
+    "type": "request",
+    "id": "s_47",
+    "method": "machine.list",
+    "params": {}
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_47",
+      "result": {
+        "machines": [
+          {
+            "system": "windows-11",
+            "states": [
+              {
+                "machine": "m_7K2QX4",
+                "run": 1,
+                "at": "2026-12-26T18:00:00Z",
+                "state": "starting"
+              },
+              {
+                "machine": "m_7K2QX4",
+                "run": 1,
+                "at": "2026-12-26T18:00:01.25Z",
+                "state": "ready",
+                "timing": {
+                  "totalMs": 640,
+                  "parts": {
+                    "copy": 85,
+                    "resume": 120,
+                    "helper": 435
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

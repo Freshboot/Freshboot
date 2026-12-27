@@ -1,0 +1,43 @@
+{
+  "from": "server",
+  "method": "machine.network",
+  "request": {
+    "type": "request",
+    "id": "s_61",
+    "method": "machine.network",
+    "params": {
+      "machine": "m_7K2QX4",
+      "policy": {
+        "mode": "internet",
+        "allow": [
+          {
+            "address": "192.168.1.20",
+            "ports": [443]
+          },
+          {
+            "address": "10.0.0.0/24",
+            "ports": []
+          }
+        ],
+        "block": ["203.0.113.10"],
+        "conditions": {
+          "delayMs": 300,
+          "jitterMs": 50,
+          "lossPercent": 1.5,
+          "downKbps": 400,
+          "upKbps": 128
+        }
+      },
+      "conditions": {
+        "offline": true
+      }
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_61",
+      "result": {}
+    }
+  ]
+}

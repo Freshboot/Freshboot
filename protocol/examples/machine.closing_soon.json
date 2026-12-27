@@ -1,0 +1,16 @@
+{
+  "from": "host",
+  "event": "machine.closing_soon",
+  "events": [
+    {
+      "type": "event",
+      "event": "machine.closing_soon",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "reason": "idle",
+        "closesAt": "2026-12-26T18:00:01.25Z"
+      }
+    }
+  ]
+}

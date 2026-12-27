@@ -1,0 +1,66 @@
+{
+  "from": "server",
+  "method": "stream.open",
+  "request": {
+    "type": "request",
+    "id": "s_63",
+    "method": "stream.open",
+    "params": {
+      "token": "Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmE",
+      "target": {
+        "kind": "screen",
+        "machine": "m_7K2QX4"
+      }
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_63",
+      "result": {}
+    }
+  ],
+  "more": [
+    {
+      "type": "request",
+      "id": "s_90",
+      "method": "stream.open",
+      "params": {
+        "token": "Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmE",
+        "target": {
+          "kind": "terminal",
+          "machine": "m_7K2QX4",
+          "as": "admin",
+          "cols": 120,
+          "rows": 40
+        }
+      }
+    },
+    {
+      "type": "request",
+      "id": "s_91",
+      "method": "stream.open",
+      "params": {
+        "token": "Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmE",
+        "target": {
+          "kind": "file",
+          "machine": "m_7K2QX4",
+          "path": "/home/user/report.txt"
+        }
+      }
+    },
+    {
+      "type": "request",
+      "id": "s_92",
+      "method": "stream.open",
+      "params": {
+        "token": "Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmE",
+        "target": {
+          "kind": "artifact",
+          "artifact": "a_recording",
+          "offset": 1048576
+        }
+      }
+    }
+  ]
+}

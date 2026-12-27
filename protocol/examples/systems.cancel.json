@@ -1,0 +1,19 @@
+{
+  "from": "server",
+  "method": "systems.cancel",
+  "request": {
+    "type": "request",
+    "id": "s_44",
+    "method": "systems.cancel",
+    "params": {
+      "system": "debian-13"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_44",
+      "result": {}
+    }
+  ]
+}

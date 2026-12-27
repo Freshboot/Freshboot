@@ -1,0 +1,19 @@
+{
+  "from": "server",
+  "method": "artifact.delete",
+  "request": {
+    "type": "request",
+    "id": "s_65",
+    "method": "artifact.delete",
+    "params": {
+      "artifact": "a_recording"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_65",
+      "result": {}
+    }
+  ]
+}

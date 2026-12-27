@@ -1,0 +1,64 @@
+{
+  "from": "server",
+  "method": "machine.open",
+  "request": {
+    "type": "request",
+    "id": "s_46",
+    "method": "machine.open",
+    "params": {
+      "machine": "m_7K2QX4",
+      "system": "windows-11",
+      "size": {
+        "cpus": 4,
+        "memoryMb": 4096
+      },
+      "display": {
+        "width": 1280,
+        "height": 800
+      },
+      "network": {
+        "mode": "internet",
+        "allow": [
+          {
+            "address": "192.168.1.20",
+            "ports": [443]
+          },
+          {
+            "address": "10.0.0.0/24",
+            "ports": []
+          }
+        ],
+        "block": ["203.0.113.10"],
+        "conditions": {
+          "delayMs": 300,
+          "jitterMs": 50,
+          "lossPercent": 1.5,
+          "downKbps": 400,
+          "upKbps": 128
+        }
+      },
+      "limits": {
+        "lifetimeSeconds": 7200,
+        "idleSeconds": 1200
+      },
+      "record": true,
+      "timeZone": "America/Chicago",
+      "locale": "en-US"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_46",
+      "result": {}
+    },
+    {
+      "type": "response",
+      "id": "s_46",
+      "error": {
+        "code": "not_ready",
+        "message": "Windows 11 is not built on this host"
+      }
+    }
+  ]
+}

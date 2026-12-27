@@ -1,0 +1,35 @@
+{
+  "from": "server",
+  "method": "machine.exec",
+  "request": {
+    "type": "request",
+    "id": "s_55",
+    "method": "machine.exec",
+    "params": {
+      "machine": "m_7K2QX4",
+      "command": "uname -a",
+      "as": "user",
+      "timeoutSeconds": 30
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_55",
+      "result": {
+        "exitCode": 0,
+        "stdout": "Linux FB-7K2Q\n",
+        "stderr": "",
+        "truncated": false
+      }
+    },
+    {
+      "type": "response",
+      "id": "s_55",
+      "error": {
+        "code": "timed_out",
+        "message": "Still running after 30 seconds, it was stopped"
+      }
+    }
+  ]
+}

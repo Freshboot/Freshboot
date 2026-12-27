@@ -1,0 +1,63 @@
+{
+  "from": "host",
+  "event": "systems.changed",
+  "events": [
+    {
+      "type": "event",
+      "event": "systems.changed",
+      "data": {
+        "system": {
+          "id": "debian-13",
+          "name": "Debian 13",
+          "family": "linux",
+          "version": "13",
+          "form": "desktop",
+          "state": "building",
+          "sizes": [
+            {
+              "cpus": 2,
+              "memoryMb": 2048
+            }
+          ],
+          "licenses": [],
+          "build": {
+            "step": "download",
+            "number": 2,
+            "steps": 8,
+            "percent": 41.5,
+            "message": "Downloading the cloud image",
+            "startedAt": "2026-12-26T18:00:00Z"
+          }
+        }
+      }
+    },
+    {
+      "type": "event",
+      "event": "systems.changed",
+      "data": {
+        "system": {
+          "id": "windows-11",
+          "name": "Windows 11",
+          "family": "windows",
+          "version": "25H2",
+          "form": "desktop",
+          "state": "ready",
+          "sizes": [
+            {
+              "cpus": 4,
+              "memoryMb": 4096
+            },
+            {
+              "cpus": 4,
+              "memoryMb": 8192
+            }
+          ],
+          "licenses": ["windows"],
+          "builtAt": "2026-12-26T18:00:00Z",
+          "supportEndsAt": "2027-10-12T00:00:00Z",
+          "diskMb": 18400
+        }
+      }
+    }
+  ]
+}

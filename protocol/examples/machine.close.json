@@ -1,0 +1,27 @@
+{
+  "from": "server",
+  "method": "machine.close",
+  "request": {
+    "type": "request",
+    "id": "s_49",
+    "method": "machine.close",
+    "params": {
+      "machine": "m_7K2QX4"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_49",
+      "result": {}
+    },
+    {
+      "type": "response",
+      "id": "s_49",
+      "error": {
+        "code": "not_found",
+        "message": "There is no such machine"
+      }
+    }
+  ]
+}

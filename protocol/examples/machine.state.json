@@ -1,0 +1,156 @@
+{
+  "from": "host",
+  "event": "machine.state",
+  "events": [
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "queued",
+        "place": 2,
+        "reason": "no_memory",
+        "message": "Waiting for 4 GB of memory"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "starting"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "ready",
+        "timing": {
+          "totalMs": 640,
+          "parts": {
+            "copy": 85
+          }
+        }
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "ready"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "copying"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "installing"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "opening"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "opened",
+        "window": {
+          "title": "Demo",
+          "program": "demo.exe"
+        }
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "no_window",
+        "message": "The app runs but showed no window for 60 seconds"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "unverified",
+        "message": "This system cannot tell whether a window opened"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "failed",
+        "step": "installing",
+        "code": "installer_failed",
+        "message": "The installer ended with code 1603",
+        "usable": true
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "closing",
+        "reason": "idle"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "closed"
+      }
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "from": "server",
+  "method": "systems.build",
+  "request": {
+    "type": "request",
+    "id": "s_43",
+    "method": "systems.build",
+    "params": {
+      "system": "windows-11",
+      "accepted": [
+        {
+          "license": "windows",
+          "by": "ada",
+          "at": "2026-12-26T18:00:00Z"
+        }
+      ]
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_43",
+      "result": {}
+    },
+    {
+      "type": "response",
+      "id": "s_43",
+      "error": {
+        "code": "no_room",
+        "message": "Building needs 40 GB of free disk space, 12 GB are free"
+      }
+    }
+  ]
+}
