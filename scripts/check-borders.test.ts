@@ -33,7 +33,7 @@ function box(
     bg: Color;
     borders: { side: string; width: number; color: Color }[];
     shadows: object[];
-    layer: string;
+    layer: number;
     scroll: object | null;
     stickyHead: boolean;
     radius: number[];
@@ -49,7 +49,7 @@ function box(
     desc: `box${next}`,
     rect: { left, top, right, bottom },
     clip: VIEW,
-    layer: extra.layer ?? "base",
+    layer: extra.layer ?? 0,
     area: extra.area ?? null,
     areaBg: extra.area ? bg : null,
     bg,
@@ -104,6 +104,15 @@ describe("check-borders analysis", () => {
     ).toContain("line-color");
   });
 
+  it("compares a question on a dialog only with itself", () => {
+    const at = (layer: number) => [
+      box([0, 0, 101, 40], { layer: 1, borders: [line("right")] }),
+      box([102, 0, 202, 40], { layer, borders: [line("left")] }),
+    ];
+    expect(kinds(at(1))).toContain("double-line");
+    expect(kinds(at(2))).not.toContain("double-line");
+  });
+
   it("fails two lines within 3 px", () => {
     expect(
       kinds([
@@ -122,7 +131,7 @@ describe("check-borders analysis", () => {
         box([10, 10, 200, 200], {
           area: "float",
           bg: tokens.frame,
-          layer: "float",
+          layer: 1,
           borders: [line("top"), line("left"), line("right")],
         }),
       ]),
@@ -153,7 +162,7 @@ describe("check-borders analysis", () => {
     expect(
       kinds([
         box([0, 0, 10, 10], {
-          layer: "float",
+          layer: 1,
           shadows: [shadow(8), shadow(0, tokens.accent)],
         }),
       ]),
@@ -259,7 +268,7 @@ describe("check-borders analysis", () => {
       kinds([
         box([300, 100, 500, 200], {
           area: "float",
-          layer: "float",
+          layer: 1,
           bg: tokens.frame,
           borders: all4,
           radius: [6, 6, 6, 6],
@@ -270,7 +279,7 @@ describe("check-borders analysis", () => {
       kinds([
         box([300, 100, 500, 200], {
           area: "float",
-          layer: "float",
+          layer: 1,
           bg: tokens.frame,
           borders: all4,
           radius: [6, 0, 6, 6],
