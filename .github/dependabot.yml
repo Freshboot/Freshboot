@@ -45,3 +45,13 @@ updates:
           - "*"
     commit-message:
       prefix: chore
+
+  # The Debian that QEMU is built on.
+  - package-ecosystem: docker
+    directory: /docker/qemu
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore

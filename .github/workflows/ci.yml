@@ -106,6 +106,75 @@ jobs:
       - name: Build every program
         run: npm run build:go -- --all
 
+  machines:
+    name: Machines
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      image: ${{ steps.qemu.outputs.image }}
+      built: ${{ steps.qemu.outputs.built }}
+    steps:
+      - *checkout
+      - *go
+
+      # Takes about 3 minutes when docker/qemu changed.
+      - name: Get or build QEMU
+        id: qemu
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: scripts/qemu-image.sh get >> "$GITHUB_OUTPUT"
+
+      - name: Install genisoimage
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends genisoimage
+
+      - name: Test with real machines
+        env:
+          IMAGE: ${{ steps.qemu.outputs.image }}
+        run: scripts/test-machines.sh "$IMAGE"
+
+      - name: Save the new QEMU image
+        if: ${{ steps.qemu.outputs.built == 'true' && github.event_name == 'push' }}
+        env:
+          IMAGE: ${{ steps.qemu.outputs.image }}
+        run: docker save "$IMAGE" | gzip > qemu-image.tar.gz
+
+      - name: Upload it for the next job
+        if: ${{ steps.qemu.outputs.built == 'true' && github.event_name == 'push' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qemu-image
+          path: qemu-image.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  # Only this job may push, and only what passed the tests on main.
+  qemu-image:
+    name: Keep QEMU image
+    needs: machines
+    if: ${{ needs.machines.outputs.built == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - name: Download image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qemu-image
+
+      - name: Push
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+          IMAGE: ${{ needs.machines.outputs.image }}
+        run: |
+          docker load --input qemu-image.tar.gz
+          printf %s "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
+          docker push "$IMAGE"
+
   e2e:
     name: Browser tests
     runs-on: ubuntu-24.04

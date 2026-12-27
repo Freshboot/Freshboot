@@ -35,6 +35,13 @@ CI runs all of these.
 | `npm run build` and `npm run build:go` | The server with the UI, and the Go programs                            |
 | `npm run test:e2e`                     | Browser tests. Needs both builds and `npx playwright install chromium` |
 
+To test real machines you need Linux with KVM, Docker and genisoimage:
+
+```bash
+scripts/qemu-image.sh get
+scripts/test-machines.sh "$(scripts/qemu-image.sh)"
+```
+
 ## Making a change
 
 1. Fork the repo and create a branch from `main`.
