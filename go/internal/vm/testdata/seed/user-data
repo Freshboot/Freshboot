@@ -1,0 +1,50 @@
+#!/bin/sh
+# Runs once in the test system. It installs a tiny stand in for the helper that
+# runs each line it gets, and turns the machine off.
+set -e
+cat > /usr/local/bin/test-agent.py <<'X'
+import base64, glob, os, subprocess, time
+
+subprocess.run(["modprobe", "virtio_console"])
+
+def port():
+    while True:
+        for path in glob.glob("/sys/class/virtio-ports/*/name"):
+            if open(path).read().strip() == "site.freshboot.helper":
+                return os.open("/dev/" + path.split("/")[-2], os.O_RDWR)
+        time.sleep(0.2)
+
+fd, line = port(), b""
+# The firmware swallows what the host sends while it runs, so we speak first.
+os.write(fd, b"\nready\n")
+while True:
+    data = os.read(fd, 4096)
+    if not data:
+        time.sleep(0.1)
+        continue
+    line += data
+    while b"\n" in line:
+        command, line = line.split(b"\n", 1)
+        done = subprocess.run(["sh", "-c", command], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        answer = b"%d %s\n" % (done.returncode, base64.b64encode(done.stdout))
+        while answer:
+            answer = answer[os.write(fd, answer):]
+X
+if [ -d /run/systemd/system ]; then
+  cat > /etc/systemd/system/test-agent.service <<'X'
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/test-agent.py
+[Install]
+WantedBy=multi-user.target
+X
+  systemctl enable test-agent
+else
+  mkdir -p /etc/local.d
+  echo 'setsid /usr/bin/python3 /usr/local/bin/test-agent.py >/dev/null 2>&1 &' > /etc/local.d/test-agent.start
+  chmod +x /etc/local.d/test-agent.start
+  rc-update add local default
+fi
+# Not needed again, and it makes the start slow.
+touch /etc/cloud/cloud-init.disabled
+sync
+poweroff

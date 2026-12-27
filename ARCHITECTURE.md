@@ -2,7 +2,7 @@
 
 How Freshboot is built and the rules its parts agree on. When code and this file disagree, one of them is a bug. Change both in the same commit.
 
-Freshboot is in early development. The server, the protocol and a fake host work. `netwall` is done too. The other packages that run real machines only have their interfaces so far.
+Freshboot is in early development. The server, the protocol and a fake host work. `vm` and `netwall` are done too. The other packages that run real machines only have their interfaces so far.
 
 ## The parts
 
@@ -52,11 +52,53 @@ The interfaces between them:
 
 - `host.Backend` answers each request of the protocol. The real host and `fake` are the two of them. `host.Link` keeps the connection and calls it.
 - `host.Machine` is one running copy. QEMU with the helper and the Android emulator both fit it, so the rest can't tell them apart. It does what it is told and says what it saw. Which state that is gets decided in `host`.
-- `vm.Engine` builds, saves and opens. `Fits` says when a saved system belongs to another processor or QEMU version. Such a system is saved again, not installed again.
+- `vm.Engine` builds, saves and opens. A `vm.VM` is one running QEMU and has the connections for `netwall`, `screen` and `helper`. `Config.Settle` says when a system that just started is ready to be saved.
 - `netwall.Wall` takes over the network of a machine. Nothing gets through before that. Rules are checked on the real address when dialing, never only on a name.
 - `screen.Source` is one kind of screen. `screen.Session` is the one pipeline behind it for all viewers and the recording.
 - `helper.Client` talks over a serial port, never the network. When a system can't answer a question, it returns `ErrCantTell`.
 - `systems.Builder` builds systems. A failed build never replaces a system that works.
+
+## How a machine opens
+
+`vm` starts QEMU with KVM. Starting Windows takes a minute, so a system is started once and saved while it runs. Every machine after that is a copy of the saved one.
+
+1. `Create` makes the disk of a new system and `Build` boots it, to install it. This is slow.
+2. `Prepare` boots the installed system on a new layer, waits until it is ready, stops it and writes its memory and devices to files. Then it reads them, so the kernel has them in memory. The host does this for each system at the start.
+3. `Open` starts a new QEMU process with the saved state. That takes about 100 ms.
+
+The memory of a copy is a private map of the saved file. All copies share its pages in the memory of the host, and the kernel makes an own page for a copy when it writes to one. The disk is a new layer over the saved one, over the installed one. QEMU gets the saved files already open and only for reading, so no copy can change them or see another one.
+
+The copies are equal, also in their network address. `vmgenid` tells the system to make new random numbers, and the helper sets the clock and the name.
+
+### What a saved state fits
+
+A state only works with the same QEMU, processor and virtual hardware. `saved.json` has a hash of each, and `Fits` compares them with this host. When one is different, `Prepare` and `Open` save the system again from its installed disk. Nothing is installed again. The installed disk can move to another host, a saved state can't.
+
+The virtual hardware of a system is its profile in `profile.go`. An installed system keeps its profile, so one that was released does not change.
+
+### Walls around QEMU
+
+- Each process has its own user without any rights, from the ids 60600 to 61099, and a folder only that user can enter. The host program needs root for this.
+- The seccomp sandbox of QEMU is on. It can't start programs or get more rights, and it has limits for files, threads and sizes.
+- Its monitor, network, helper port and screen are socket pairs that only the host program has the other end of. There are no ports and no socket files.
+- It gets no environment and no open files but its own.
+- The kernel ends it when the host program dies. What is left after a crash is ended and deleted at the next start.
+
+### Our QEMU
+
+`docker/qemu` builds QEMU with only the devices a machine has, without the emulator, VNC and SPICE. The image is `ghcr.io/freshboot/qemu`. Its tag is the version and a hash of the folder, so CI only builds it when something changes. `scripts/test-machines.sh` tests the engine in it with real machines.
+
+A folder in `/data/systems` has:
+
+| File                            | What                                                       |
+| ------------------------------- | ---------------------------------------------------------- |
+| `image.json`                    | The id, profile and disk size                              |
+| `disk.qcow2`, `vars.fd`         | The installed disk and the settings of the firmware        |
+| `saved/<cpus>x<MB>/`            | A saved state, for machines of this size                   |
+| `saved/…/saved.json`            | What the state fits. Written last, so half a state is none |
+| `saved/…/memory`, `devices`     | The memory, with holes where it is empty, and the devices  |
+| `saved/…/disk.qcow2`, `vars.fd` | What changed on the disk since the installation            |
+| `saved/…/empty.qcow2`           | The empty layer each machine gets a copy of                |
 
 ## The network of a machine
 

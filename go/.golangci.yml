@@ -19,6 +19,8 @@ linters:
         # File paths and program names are checked where they are made.
         - G204
         - G304
+        - G702
+        - G703
         # Not used for secrets, only for waits.
         - G404
     revive:
