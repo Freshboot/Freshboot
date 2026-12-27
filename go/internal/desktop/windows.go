@@ -5,16 +5,20 @@ package desktop
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
 
 	"github.com/Freshboot/Freshboot/go/internal/iso"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
+	"github.com/Freshboot/Freshboot/go/internal/screen"
 	"github.com/Freshboot/Freshboot/go/internal/systems"
+	"github.com/Freshboot/Freshboot/go/internal/vm"
 )
 
 const (
@@ -139,4 +143,36 @@ func startSetup(ctx context.Context, b *build) {
 			b.job.Progress(-1, "Windows gets ready for the first time")
 		}
 	}
+}
+
+// openMenus opens the Start menu and the menu of the desktop once and closes
+// them again. Windows loads much for the first time, which took up to 20 seconds
+// in a copy. The second time takes half of one.
+func openMenus(ctx context.Context, v *vm.VM) error {
+	display, err := screen.NewQEMU(v.Display(), nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = display.Close() }()
+	for _, step := range []struct {
+		keys []string
+		wait time.Duration
+	}{
+		{[]string{"MetaLeft"}, 20 * time.Second},
+		{[]string{"Escape"}, 2 * time.Second},
+		{[]string{"MetaLeft", "KeyD"}, 2 * time.Second}, // The keys go to the desktop.
+		{[]string{"ContextMenu"}, 40 * time.Second},
+		{[]string{"Escape"}, 2 * time.Second},
+	} {
+		for _, key := range step.keys {
+			err = errors.Join(err, display.Input(protocol.KeyInput{Code: protocol.KeyCodes[key], Down: true}))
+		}
+		for _, key := range slices.Backward(step.keys) {
+			err = errors.Join(err, display.Input(protocol.KeyInput{Code: protocol.KeyCodes[key]}))
+		}
+		if err := errors.Join(err, pause(ctx, step.wait)); err != nil {
+			return err
+		}
+	}
+	return nil
 }

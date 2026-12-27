@@ -114,7 +114,7 @@ When an admin chose one of them, only that one is tried. Every address, also eac
 - `seed/freshboot/specialize.cmd` runs before the first account is made, for what has to be there before somebody signs in. Everything else is in `setup.ps1`.
 - Edge, the Store, Defender and SmartScreen work like on every new computer. Automatic updates, tasks on a schedule, SysMain, sleep, the lock screen and windows with tips are off, because every copy starts at the same moment of the same day and would do all of it at once. The build updates Edge once. To look for updates in the settings of a machine, first run `sc config UsoSvc start= demand` as an administrator. Smart App Control is off too, since a new Windows tries it for some weeks and then decides alone if it stays.
 - Windows has no network while it is installed. Else it loads updates in the middle of its first start, and installs them when it turns off.
-- Windows starts some services two minutes after the others, so it is only saved when it runs for three.
+- Windows starts some services two minutes after the others, so it is only saved when it runs for three. Meanwhile the Start menu and the menu of the desktop are opened once, since the first time takes long: the desktop menu took 22 seconds in a copy on the test server, and 3.5 after this.
 - The display driver is added after the setup, whose screen stays black with it.
 - Administrators get their rights without a question. To test the question itself, move the slider in "Change User Account Control settings" up, or set `ConsentPromptBehaviorAdmin` to 5 in `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System`. Both work at once.
 

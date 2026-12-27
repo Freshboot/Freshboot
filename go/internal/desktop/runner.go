@@ -235,6 +235,9 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 		return ended(fmt.Errorf("could not set a name: %w", err))
 	}
 	if image.Profile == protocol.Windows {
+		if err := openMenus(ctx, v); err != nil {
+			return ended(fmt.Errorf("could not open the menus: %w", err))
+		}
 		if err := pause(ctx, time.Until(started.Add(lateServices))); err != nil {
 			return ended(err)
 		}
