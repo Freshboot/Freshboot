@@ -12,8 +12,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"golang.org/x/sys/unix"
 )
 
 // Encoders for H.264. Software works everywhere. The others need an ffmpeg
@@ -154,10 +152,7 @@ func startEncoder[T any](settings encoderSettings, units func(unit[T])) (*encode
 		}
 		pipes = append(pipes, read, write)
 	}
-	// Fewer, larger writes. It works without, only slower.
-	if raw, err := pipes[1].SyscallConn(); err == nil {
-		_ = raw.Control(func(fd uintptr) { _, _ = unix.FcntlInt(fd, unix.F_SETPIPE_SZ, 1<<20) })
-	}
+	widen(pipes[1])
 	e.input = pipes[1]
 	// It ends when its input does, also when this process crashed.
 	e.process = exec.Command(settings.program, settings.arguments()...) //nolint:noctx // finish ends it.
