@@ -1,7 +1,43 @@
 /** How tools tell an agent about tests, machines and operations. */
-import type { Machine, Operation, Test, TestWait } from "../../types/tests.ts";
-import type { Outcome } from "../../types/tests.ts";
+import type {
+  Machine,
+  Operation,
+  OperationState,
+  Outcome,
+  Test,
+  TestState,
+  TestWait,
+} from "../../types/tests.ts";
 import { fromMachine, head, quoted, tail } from "./text.ts";
+
+const TESTS: Record<TestState, string> = {
+  queued: "waiting for room",
+  opening: "still opening",
+  running: "machines are open",
+  problem: "something went wrong",
+  finished: "all machines closed",
+};
+
+const OUTCOMES: Record<Outcome, string> = {
+  working: "still working",
+  opened: "the app opened and its window was seen",
+  ready: "ready",
+  closed: "closed",
+  timed_out: "timed out",
+  problem: "something went wrong",
+  not_opened: "no window of the app was seen",
+  install_failed: "the install failed",
+  crashed: "the app crashed",
+};
+
+const ENDS: Record<Exclude<OperationState, "running">, string> = {
+  done: "is done",
+  failed: "failed",
+  timed_out: "ran out of time",
+  not_supported: "is not supported here",
+  cancelled: "was cancelled",
+  unknown: "may or may not have happened, the host was lost",
+};
 
 function stateOf(machine: Machine): string {
   const { state, progress, lost } = machine;
@@ -15,7 +51,10 @@ function stateOf(machine: Machine): string {
 function machineLine(machine: Machine, outcome?: Outcome): string {
   const { id, system, state, failure, endedAt } = machine;
   const parts = [`${id} ${system.name}: ${stateOf(machine)}`];
-  if (outcome) parts.push(`outcome ${outcome.replaceAll("_", " ")}`);
+  // "ready" and "closed" are said by the state and the end already.
+  if (outcome && outcome !== "ready" && outcome !== "closed") {
+    parts.push(OUTCOMES[outcome]);
+  }
   if (failure) parts.push(failure.message);
   if (state.state === "ready" && state.message) parts.push(state.message);
   if (state.state === "opened") {
@@ -36,7 +75,7 @@ export function testText(test: Test, waited?: TestWait): string {
       : line;
   });
   return [
-    `Test ${test.id} ${quoted(test.name)}: ${test.state}`,
+    `Test ${test.id} ${quoted(test.name)}: ${TESTS[test.state]}`,
     ...lines,
     ...(waited && !waited.done
       ? [
@@ -52,7 +91,7 @@ export function operationText(operation: Operation): string {
   if (state === "running") {
     return `The ${what} still runs as operation ${id}. Call test_status with operation "${id}" to wait for it.`;
   }
-  const lines = [`The ${what} ${state.replaceAll("_", " ")}.`];
+  const lines = [`The ${what} ${ENDS[state]}.`];
   if (error) lines.push(error.message);
   if (error?.details?.length) {
     lines.push(fromMachine("log lines", tail(error.details.join("\n"), 5000)));
