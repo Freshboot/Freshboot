@@ -14,9 +14,11 @@
 package main
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"sync"
 )
@@ -60,7 +62,21 @@ func fail(err error) {
 	os.Exit(1)
 }
 
+// likeAndroid makes up for what Go looks for on Linux and Android has elsewhere:
+// the DNS server, and who may sign a web page.
+func likeAndroid() error {
+	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, network, net.JoinHostPort(gateway, "53"))
+	}}
+	return os.Setenv("SSL_CERT_DIR", "/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts")
+}
+
 func main() {
+	if isAndroid() {
+		if err := likeAndroid(); err != nil {
+			fail(err)
+		}
+	}
 	if len(os.Args) < 2 {
 		fail(fmt.Errorf("say what to do"))
 	}

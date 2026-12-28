@@ -345,13 +345,14 @@ async function main(): Promise<void> {
 
   for (const system of systems) {
     console.log(`\n${system}:`);
-    try {
-      const goos = osOf(system) === "windows" ? "windows" : "linux";
-      const file = path.join(dir, await build(dir, goos));
-      await attack(system, file);
-      await leakTest(system, file);
-    } catch (error) {
-      note(system, `could not finish: ${(error as Error).message}`);
+    const goos = osOf(system) === "windows" ? "windows" : "linux";
+    const file = path.join(dir, await build(dir, goos));
+    for (const part of [attack, leakTest]) {
+      try {
+        await part(system, file);
+      } catch (error) {
+        note(system, `could not finish: ${(error as Error).message}`);
+      }
     }
   }
   await fs.promises.rm(dir, { recursive: true, force: true });
