@@ -166,6 +166,13 @@ export function appRoutes(services: Services): Route[] {
     defineRoute({
       method: "POST",
       path: "/api/v1/builds",
+      example: {
+        body: {
+          link: "https://example.com/releases/hello_1.4.0_amd64.deb",
+          name: "Hello",
+          version: "1.4.0",
+        },
+      },
       tag: "Apps",
       summary: "Adds a build from uploads, a link or a web address",
       description:
@@ -334,6 +341,7 @@ export function appRoutes(services: Services): Route[] {
     defineRoute({
       method: "PUT",
       path: "/api/v1/me/github-token",
+      example: { body: { token: "your_personal_access_token" } },
       tag: "Your account",
       summary: "Saves a GitHub token for private repos and higher limits",
       body: NewGitHubToken,

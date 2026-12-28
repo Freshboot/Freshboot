@@ -28,6 +28,8 @@
     "format": "prettier --write . && gofmt -w go",
     "format:check": "prettier --check .",
     "openapi": "vitest run src/backend/tests/http/api.test.ts --update",
+    "openapi:release": "node scripts/check-api.mjs --release",
+    "check:api": "node scripts/check-api.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "prepare": "husky || true"
   },
@@ -59,6 +61,7 @@
     "@playwright/test": "1.66.1",
     "@primer/octicons-react": "19.44.0",
     "@radix-ui/react-slider": "1.7.1",
+    "@redocly/cli": "2.99.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-virtual": "3.15.4",
     "@testing-library/dom": "10.4.2",

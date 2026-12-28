@@ -111,6 +111,9 @@ export function systemRoutes(services: Services): Route[] {
     defineRoute({
       method: "POST",
       path: "/api/v1/hosts/:id/systems/:system/build",
+      example: {
+        body: { accepted: ["windows"], source: { kind: "evaluation" } },
+      },
       tag: "Systems",
       summary: "Starts to build a system on a host",
       description:

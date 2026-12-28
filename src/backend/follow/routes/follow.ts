@@ -51,6 +51,12 @@ export function followRoutes(services: Services): Route[] {
     defineRoute({
       method: "PUT",
       path: "/api/v1/apps/:id/follow",
+      example: {
+        body: {
+          link: "https://github.com/example/hello",
+          token: "your_personal_access_token",
+        },
+      },
       tag: "Follow",
       summary: "Follows a repo, so new releases become builds",
       description:

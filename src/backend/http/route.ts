@@ -35,6 +35,17 @@ interface RouteDescription {
   rawBody?: string;
   /** Each call costs a lot, so there is a lower limit on them. */
   heavy?: boolean;
+  /**
+   * For the API description, where the shape alone makes an example that reads
+   * wrong or that the server would turn down.
+   */
+  example?: {
+    params?: Record<string, string>;
+    query?: Record<string, unknown>;
+    headers?: Record<string, string>;
+    body?: unknown;
+    response?: unknown;
+  };
 }
 
 /**

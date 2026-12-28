@@ -16,6 +16,7 @@ export function fileRoutes(services: Services): Route[] {
     defineRoute({
       method: "POST",
       path: "/api/v1/iso-uploads",
+      example: { body: { name: "windows.iso", size: 6442450944 } },
       tag: "Systems",
       summary: "Starts the upload of a Windows ISO",
       description:

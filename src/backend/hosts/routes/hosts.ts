@@ -59,6 +59,7 @@ export function hostRoutes(services: Services): Route[] {
     defineRoute({
       method: "DELETE",
       path: "/api/v1/hosts/:id",
+      example: { query: { close: "true" } },
       tag: "Hosts",
       summary: "Removes a host, its key stops working at once",
       description:

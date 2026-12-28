@@ -30,6 +30,7 @@ CI runs all of these but the last two, run those after a UI change.
 | `npm run type-check`                   | TypeScript                                                                   |
 | `npm test`                             | Unit tests                                                                   |
 | `npm run knip`                         | Finds code and packages nobody uses                                          |
+| `npm run check:api`                    | Lints `openapi.json` and looks for breaking changes. Needs Go                |
 | `npm run test:go`                      | `go vet` and the Go tests                                                    |
 | `scripts/test-helper-linux.sh`         | Tests of the helper that need root, `xvfb`, `openbox` and `xterm`            |
 | `npm run lint:go`                      | golangci-lint 2.16.0                                                         |

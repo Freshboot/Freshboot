@@ -26,6 +26,7 @@ export function shareRoutes({ audit, shares }: Services): Route[] {
     defineRoute({
       method: "GET",
       path: "/api/v1/shares",
+      example: { query: { all: "true" } },
       tag,
       summary: "Your shared links that have not ended, newest first",
       query: PageQuery.extend({

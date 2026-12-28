@@ -10,6 +10,7 @@ import { version } from "../../config.ts";
 import { createApp } from "../../http/app.ts";
 import type { describeApi } from "../../http/openapi.ts";
 import { pageOfList } from "../../http/paging.ts";
+import { allRoutes } from "../../http/routes.ts";
 import { defineRoute } from "../../http/route.ts";
 import { openGate, testServer } from "../lib/server.ts";
 
@@ -159,4 +160,65 @@ it("describes itself", async () => {
       },
     ],
   });
+});
+
+/** A query as it arrives, in words. */
+const asQuery = (values: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(values).map(([name, value]) => [name, String(value)]),
+  );
+
+type Content = Record<string, { example?: unknown }>;
+interface Operation {
+  parameters: { in: string; name: string; example: unknown }[];
+  requestBody?: { content: Content };
+  responses: Record<string, { content?: Content }>;
+}
+
+it("has examples that the server would take", async () => {
+  const { url, services } = await testServer();
+  const api = (await (
+    await fetch(`${url}/api/v1/openapi.json`)
+  ).json()) as ReturnType<typeof describeApi>;
+  const wrong: string[] = [];
+  for (const route of allRoutes(services, {})) {
+    const path = route.path.replace(/:(\w+)/g, "{$1}");
+    const operation = api.paths[path]?.[route.method.toLowerCase()] as
+      Operation | undefined;
+    if (!operation) continue;
+    const given = (place: string) =>
+      Object.fromEntries(
+        (
+          operation.parameters as {
+            in: string;
+            name: string;
+            example: unknown;
+          }[]
+        )
+          .filter((one) => one.in === place)
+          .map(({ name, example }) => [name, example]),
+      );
+    const json = "application/json";
+    const checks = [
+      ["params", route.params, given("path")],
+      ["query", route.query, asQuery(given("query"))],
+      ["headers", route.headers, given("header")],
+      ["body", route.body, operation.requestBody?.content[json]?.example],
+      [
+        "response",
+        route.response,
+        operation.responses["200"]?.content?.[json]?.example,
+      ],
+    ] as const;
+    for (const [what, type, example] of checks) {
+      const result = type?.safeParse(example);
+      if (result && !result.success) {
+        const issue = result.error.issues[0];
+        wrong.push(
+          `${route.method} ${route.path} ${what} ${issue?.path.join(".")}: ${issue?.message}`,
+        );
+      }
+    }
+  }
+  expect(wrong).toEqual([]);
 });

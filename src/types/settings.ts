@@ -13,6 +13,8 @@ export const Settings = z.object({
     .url({ protocol: /^https?$/ })
     .max(300)
     .transform((url) => new URL(url).origin)
+    /* Says what comes out, so the API description knows it is text. */
+    .pipe(z.string())
     .nullable(),
   /** A session nobody used for this long ends. */
   "sessions.idleDays": z.int().min(1).max(365),

@@ -5,6 +5,7 @@ package-lock.json
 LICENSE
 # Written by npm run openapi.
 openapi.json
+openapi.released.json
 go
 # Written by drizzle.
 drizzle

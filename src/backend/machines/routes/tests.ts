@@ -38,6 +38,7 @@ export function testRoutes(services: Services): Route[] {
     defineRoute({
       method: "GET",
       path: "/api/v1/tests",
+      example: { query: { open: "true" } },
       tag,
       summary: "Tests you may see, the newest first",
       query: PageQuery.extend({
@@ -59,6 +60,15 @@ export function testRoutes(services: Services): Route[] {
     defineRoute({
       method: "POST",
       path: "/api/v1/tests",
+      example: {
+        body: {
+          name: "Release check",
+          build: "b_5NcX8rWy2jFk7HaU",
+          systems: [{ system: "windows-11" }, { system: "debian-13" }],
+          record: true,
+          lifetimeSeconds: 1800,
+        },
+      },
       tag,
       summary: "Opens machines as a new test",
       description:

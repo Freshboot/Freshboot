@@ -17,7 +17,8 @@ import {
   Upload,
 } from "../../types/tests.ts";
 import { version } from "../config.ts";
-import { ruleFor, type Rules } from "./authz.ts";
+import { ruleFor, type Rule, type Rules } from "./authz.ts";
+import { exampleOf } from "./examples.ts";
 import type { Route } from "./route.ts";
 
 /** Shapes with a name of their own, so they are in the file only once. */
@@ -79,18 +80,94 @@ const access = {
   admin: "Needs the role admin.",
 };
 
+/** What an id looks like, by the part of the path before it. */
+const ids: Record<string, string> = {
+  apps: "p_2Lm7QwRt9xKc4VbN",
+  artifacts: "a_9TgH3mPz6vQs1LdE",
+  builds: "b_5NcX8rWy2jFk7HaU",
+  hosts: "builtin",
+  invites: "i_3Vd8KpLq2sRm6TzY",
+  keys: "k_7HsB2nWx9cFj4QpM",
+  machines: "m_8JcVQxA7rWp3nKdT",
+  operations: "s_6PfK1yRz8tGh3VwB",
+  sessions: "se_4Rm9XkQ2vLp7NcD",
+  systems: "debian-13",
+  tests: "t_4kQ9sVbJ1pZm6XeA",
+  users: "u_1WqZ5tHj8bNs3FdG",
+};
+
+/** The segment before `:name` in the path says what the id is of. */
+function idFor(path: string, name: string): string | undefined {
+  const parts = path.split("/");
+  return ids[parts[parts.indexOf(`:${name}`) - 1] ?? ""];
+}
+
+interface Parameter {
+  name: string;
+  in: "path" | "query" | "header";
+  required: boolean;
+  schema: Shape;
+  example: unknown;
+}
+
 function parameters(
+  route: Route,
   type: z.ZodObject | undefined,
-  place: "path" | "query" | "header",
-) {
+  place: Parameter["in"],
+): Parameter[] {
   if (!type) return [];
-  const { properties = {}, required = [] } = describer().schema(type, "input");
+  const { schema, schemas } = describer();
+  const { properties = {}, required = [] } = schema(type, "input");
+  const own =
+    route.example?.[
+      place === "path" ? "params" : place === "query" ? "query" : "headers"
+    ];
   return Object.entries(properties).map(([name, value]) => ({
     name,
     in: place,
     required: required.includes(name),
-    schema: value,
+    schema: value as Shape,
+    example:
+      own?.[name] ??
+      (place === "path" ? idFor(route.path, name) : undefined) ??
+      exampleOf(value as Shape, schemas, name),
   }));
+}
+
+const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
+
+/** The same call with curl. */
+function curl(
+  route: Route,
+  rule: Rule,
+  given: Parameter[],
+  body: unknown,
+): string {
+  const path = route.path.replace(/:(\w+)/g, (_, name: string) =>
+    String(given.find((one) => one.name === name)?.example),
+  );
+  const query = given
+    .filter((one) => one.in === "query" && one.required)
+    .map(
+      ({ name, example }) => `${name}=${encodeURIComponent(String(example))}`,
+    )
+    .join("&");
+  const words = [`curl "$FRESHBOOT_URL${path}${query && `?${query}`}"`];
+  if (route.method !== "GET") words[0] += ` -X ${route.method}`;
+  if (rule.session || rule.access === "guest") {
+    words.push("-b cookies.txt");
+  } else if (rule.access !== "public" && rule.access !== "host") {
+    words.push('-H "Authorization: Bearer $FRESHBOOT_TOKEN"');
+  }
+  if (body !== undefined) {
+    words.push('-H "Content-Type: application/json"');
+    words.push(`-d ${quoted(JSON.stringify(body))}`);
+  }
+  if (route.rawBody) {
+    words.push(`-H "Content-Type: ${route.rawBody}"`, "--data-binary @file");
+  }
+  if (route.raw) words.push("-o file");
+  return words.join(" \\\n  ");
 }
 
 /** "GET /api/v1/hosts/:id" becomes getHostsId, a name code generators like. */
@@ -109,21 +186,38 @@ export function describeApi(routes: Route[], rules: Rules) {
   for (const route of routes) {
     const rule = ruleFor(rules, route);
     const path = route.path.replace(/:(\w+)/g, "{$1}");
+    const media = (type: z.ZodType, io: "input" | "output", own: unknown) => {
+      const shape = schema(type, io);
+      return {
+        schema: shape,
+        example: own ?? exampleOf(shape, schemas),
+      };
+    };
     const content = route.raw
       ? { [route.raw]: { schema: { type: "string" } } }
       : route.response && {
-          "application/json": { schema: schema(route.response, "output") },
+          "application/json": media(
+            route.response,
+            "output",
+            route.example?.response,
+          ),
         };
+    const sent = route.body && media(route.body, "input", route.example?.body);
+    const given = [
+      ...parameters(route, route.params, "path"),
+      ...parameters(route, route.query, "query"),
+      ...parameters(route, route.headers, "header"),
+    ];
     paths[path] ??= {};
     paths[path][route.method.toLowerCase()] = {
       operationId: operationId(route),
       tags: [route.tag],
       summary: route.summary,
       description: [
-        route.description,
+        route.description ?? `${route.summary}.`,
         access[rule.access],
         rule.session && "Needs a session, an API key can't do this.",
-        rule.note,
+        rule.note && `${rule.note.replace(/\.$/, "")}.`,
       ]
         .filter(Boolean)
         .join("\n\n"),
@@ -133,17 +227,11 @@ export function describeApi(routes: Route[], rules: Rules) {
           : rule.access === "guest"
             ? [{ guest: [] }]
             : [...(rule.session ? [] : [{ token: [] }]), { session: [] }],
-      parameters: [
-        ...parameters(route.params, "path"),
-        ...parameters(route.query, "query"),
-        ...parameters(route.headers, "header"),
-      ],
-      ...(route.body && {
+      parameters: given,
+      ...(sent && {
         requestBody: {
           required: true,
-          content: {
-            "application/json": { schema: schema(route.body, "input") },
-          },
+          content: { "application/json": sent },
         },
       }),
       ...(route.rawBody && {
@@ -159,8 +247,12 @@ export function describeApi(routes: Route[], rules: Rules) {
           description: content ? "It worked" : "It worked, there is no content",
           ...(content && { content }),
         },
+        "4XX": { $ref: "#/components/responses/Error" },
         default: { $ref: "#/components/responses/Error" },
       },
+      "x-codeSamples": [
+        { lang: "Shell", source: curl(route, rule, given, sent?.example) },
+      ],
     };
   }
   return {
@@ -172,6 +264,8 @@ export function describeApi(routes: Route[], rules: Rules) {
         "Lists answer with items and next. Pass next as cursor to get the page after it. Every error has the same shape: a code for programs and a message for people.",
       license: { name: "Apache 2.0", identifier: "Apache-2.0" },
     },
+    // The address is wherever you run it.
+    servers: [{ url: "/", description: "Your Freshboot server" }],
     paths,
     components: {
       schemas,
