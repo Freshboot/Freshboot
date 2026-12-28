@@ -386,23 +386,33 @@ func (b *build) check(ctx context.Context) error {
 
 // off turns the system off and closes the machine.
 func (b *build) off(ctx context.Context) error {
-	err := b.alive(ctx, offTime, func(ctx context.Context) error {
+	asked := b.alive(ctx, offTime, func(ctx context.Context) error {
 		return b.run(ctx, helper.Command{Line: b.family.off})
 	})
-	if err != nil {
-		return err
-	}
-	select {
-	case <-b.vm.Done():
-	case <-time.After(offTime):
-		return errors.New("the system did not turn itself off")
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-	if err := b.vm.Err(); !errors.Is(err, vm.ErrOff) {
+	if err := turnedOff(ctx, asked, b.vm, offTime); err != nil {
 		return err
 	}
 	b.end()
+	return nil
+}
+
+// turnedOff waits for a machine that was asked to turn off. The answer to that
+// may never come, since the system can stop the helper first, so what counts is
+// that the machine turns itself off.
+func turnedOff(ctx context.Context, asked error, machine interface {
+	Done() <-chan struct{}
+	Err() error
+}, limit time.Duration) error {
+	select {
+	case <-machine.Done():
+	case <-time.After(limit):
+		return cmp.Or(asked, errors.New("the system did not turn itself off"))
+	case <-ctx.Done():
+		return errors.Join(asked, ctx.Err())
+	}
+	if err := machine.Err(); !errors.Is(err, vm.ErrOff) {
+		return errors.Join(asked, err)
+	}
 	return nil
 }
 
