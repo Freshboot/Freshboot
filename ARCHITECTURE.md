@@ -263,7 +263,7 @@ This is how long 20 opens in a row take until `ready`, on a virtual server with 
 
 When other machines use most of the processor, a phone without a spare needs up to 6 seconds, and now and then one with a spare needs 1.5.
 
-A copy then gets the time, its own `ANDROID_ID`, the time zone and its name. A spare has the first two before anybody uses it. It also opened the list of apps and went back home: the emulator gets a drawing ready the first time it is on the screen, which took the first swipe from 0.3 to 1.2 seconds. A phone is `ready` when `sys.boot_completed` is there and a picture was drawn.
+A copy then gets the time, its own `ANDROID_ID`, the time zone and its name. A spare has the first two before anybody uses it. It also opened the list of apps and went back home. The emulator gets each drawing ready when it is first on the screen, so without this the first swipe is only answered after a second. A phone is `ready` when `sys.boot_completed` is there and a picture was drawn.
 
 ### Walls around the emulator
 
