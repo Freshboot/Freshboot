@@ -1168,7 +1168,7 @@ Rootless Docker and rootless Podman work too. There the person who runs the cont
 
 ## Releases
 
-A person starts `.github/workflows/release.yml` with a version. It only goes on when every version number agrees (`scripts/release/check.mjs`), CI passed for the commit and the version is new. It builds the image for amd64 and arm64 with all parts from their source, scans it, uses it with a real machine and gathers the files of the release (`scripts/release/files.sh`): the command line tool for six systems, `compose.yaml` with the version, the SBOMs, the source of the GPL and LGPL programs and `SHA256SUMS`. GitHub attestations sign the files and the image.
+A person starts `.github/workflows/release.yml` with a version. It only goes on when every version number agrees (`scripts/release/check.mjs`), CI passed for the commit and the version is new. It builds the image for amd64 and arm64 with all parts from their source, scans it, uses it with a real machine and gathers the files of the release (`scripts/release/files.sh`): the command line tool for six systems, `compose.yaml` with the version, the SBOMs, the license texts (listed in `THIRD_PARTY.md`), the source of the GPL and LGPL programs and `SHA256SUMS`. GitHub attestations sign the files and the image.
 
 A dry run, the default, ends there with everything as artifacts. A real run waits for a reviewer of the environment `release`, then `scripts/release/publish.sh` makes a draft release with every file, pushes the image with the version as its tag, publishes the release and moves `latest` last. Releases are immutable, so a fix is always a new version.
 

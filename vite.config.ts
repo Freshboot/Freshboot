@@ -19,6 +19,8 @@ export default defineConfig({
   build: {
     outDir: "dist/ui",
     emptyOutDir: true,
+    // The licenses of what ends up in the page, served with it.
+    license: { fileName: "licenses.md" },
     // The content security policy blocks a font put into the CSS as data.
     assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined),
   },

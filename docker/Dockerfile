@@ -16,7 +16,8 @@ COPY tsconfig*.json vite.config.ts index.html authz.json ./
 COPY public public
 COPY scripts scripts
 COPY src src
-RUN npm run build
+RUN npm run build \
+  && cp node_modules/@fontsource-variable/jetbrains-mono/LICENSE /src/jetbrains-mono.txt
 # What the server needs while it runs, without the other systems' programs.
 ARG TARGETARCH
 RUN npm ci --omit=dev --ignore-scripts \
@@ -33,6 +34,8 @@ COPY package.json ../
 COPY go ./
 ARG TARGETARCH
 ENV CGO_ENABLED=0
+COPY scripts/go-licenses.sh ../scripts/
+RUN sh ../scripts/go-licenses.sh /out/licenses
 RUN version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' ../package.json) \
   && build() { go build -trimpath -ldflags "-s -w -X github.com/Freshboot/Freshboot/go/internal/version.Version=$version" "$@"; } \
   && mkdir -p /out/server /out/host \
@@ -52,8 +55,11 @@ LABEL org.opencontainers.image.source=https://github.com/Freshboot/Freshboot
 LABEL org.opencontainers.image.licenses=Apache-2.0
 ENV PATH=/opt/freshboot/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ENV NODE_ENV=production
-COPY LICENSE THIRD_PARTY.md /usr/share/doc/freshboot/
+COPY LICENSE NOTICE THIRD_PARTY.md /usr/share/doc/freshboot/
 COPY --from=node /usr/local/LICENSE /usr/share/doc/freshboot/node.txt
+# The licenses of the Go modules in the programs and of the font in the page.
+COPY --from=go /out/licenses /usr/share/doc/freshboot/go-modules
+COPY --from=app /src/jetbrains-mono.txt /usr/share/doc/freshboot/
 COPY --from=node /usr/local/bin/node /usr/local/bin/
 COPY --from=app /src/dist /opt/freshboot/app
 # The command line tool for every system, offered at /downloads.

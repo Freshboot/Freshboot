@@ -29,6 +29,9 @@ says freshboot-helper "$(docker run --rm --entrypoint freshboot-helper-linux-amd
 # The command line tool, the same files the server offers at /downloads.
 container=$(docker create "$local")
 docker cp "$container:/opt/freshboot/app/downloads/." "$out/files/"
+# The licenses of what is in those, for people who only download one.
+docker cp "$container:/usr/share/doc/freshboot" "$unpack/licenses"
+tar -czf "$out/files/freshboot-$version-licenses.tar.gz" -C "$unpack" licenses
 docker rm "$container" >/dev/null
 tool=$("$out/files/freshboot-linux-amd64" --version)
 says freshboot "${tool##* }"

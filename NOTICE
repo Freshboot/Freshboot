@@ -1,0 +1,12 @@
+Freshboot
+Copyright 2026 Luke Gustafson
+
+Licensed under the Apache License, Version 2.0, see LICENSE.
+
+Parts of the web interface (the themes, components and layouts under src/ui)
+come from Termix, https://github.com/Termix-SSH/Termix, Copyright 2026
+Luke Gustafson, under the Apache License, Version 2.0.
+
+go/internal/android/control holds a part of emulator_controller.proto and the
+code made from it, Copyright 2018 The Android Open Source Project, under the
+Apache License, Version 2.0.
