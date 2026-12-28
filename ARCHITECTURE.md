@@ -158,8 +158,8 @@ The memory of a copy is a private map of the saved file. All copies share its pa
 
 The first write to such a page is slow, because the kernel stops all processors of the machine to change the map. The first read of one costs less, but there are many more. The first second has thousands of both, on nearly the same pages in every copy. So after a save one copy is opened and tried out: it gets a name and the time like a real one, somebody watches it, drags the mouse over the desktop, opens a menu and reads the logs. Then we look at what it touched (`touched.go`):
 
-- `busy` has the parts of 2 MB in which it used at least 32 pages, at most a third of the memory. Every later copy gets these as its own memory in huge pages. Our QEMU copies them with up to 8 threads while it makes the devices, see [Our QEMU](#our-qemu).
-- `touched` has the other pages it wrote to. The host gives the copy its own of them before it runs, which takes about 5 ms for each 1000.
+- `busy` has the parts of 2 MB in which it used the most pages, at most half of the memory. A page that it wrote to counts 8 times. Every later copy gets these as its own memory in huge pages. Our QEMU copies them with up to 8 threads while it makes the devices, see [Our QEMU](#our-qemu).
+- `touched` has the other pages it wrote to. The host gives the copy its own of them before it runs, which takes about 5 ms for each 1000 on a real server, and up to 20 on a nested one.
 
 On the nested test server this took the first answer of Windows 11 to the mouse from 1.1 seconds to 0.6. When it does not work, machines only open slower, and the host says so in its log.
 

@@ -32,10 +32,11 @@ const (
 	pageSize = 4096
 	partSize = 2 << 20
 	// busyPages is how many pages of a part a copy needs to touch, so that the
-	// whole part is copied.
+	// whole part is copied. One that it writes to counts as many as writeCost.
 	busyPages = 32
+	writeCost = 8
 	// busyShare is how much of the memory is copied at most: one part of it.
-	busyShare = 3
+	busyShare = 2
 )
 
 // learn finds what a copy of the state in dir touches at first. The list of pages
@@ -90,7 +91,7 @@ func (e *Engine) learn(ctx context.Context, image Image, size protocol.MachineSi
 }
 
 // busiest gives the parts that are worth a copy, the busiest first. Used has how
-// many pages of each were touched.
+// many pages of each were touched, see touched.
 func busiest(used []int) []uint32 {
 	var parts []uint32
 	for part, pages := range used {
@@ -170,8 +171,8 @@ func (v *VM) memoryAt() (uintptr, error) {
 	return 0, errors.New("the memory is not in the process")
 }
 
-// touched lists the pages that the machine has for its own, and counts the pages
-// it used in each part of the memory.
+// touched lists the pages that the machine has for its own, and says how much it
+// used each part of the memory.
 func (v *VM) touched(size int64) (own []uint32, used []int, err error) {
 	start, err := v.memoryAt()
 	if err != nil {
@@ -196,6 +197,7 @@ func (v *VM) touched(size int64) (own []uint32, used []int, err error) {
 		used[i/(partSize/pageSize)]++
 		if entry&swapped != 0 || entry&ofFile == 0 {
 			own = append(own, i)
+			used[i/(partSize/pageSize)] += writeCost - 1
 		}
 	}
 	return own, used, nil
