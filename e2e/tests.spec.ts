@@ -167,6 +167,10 @@ test("an app that crashes later says why, and can be uninstalled", async ({
 }) => {
   await page.goto("/tests/new");
   await give(page, "Choose files", file("hello.deb", "hello-crash-later.deb"));
+  // The choice of systems changes when the file is there.
+  await expect(
+    page.getByRole("checkbox", { name: "Windows 11" }),
+  ).toBeDisabled();
   await choose(page, "Debian 13", "Ubuntu 26.04");
   await page.getByRole("button", { name: "Open 2 machines" }).click();
   const debian = card(page, "Debian 13");
