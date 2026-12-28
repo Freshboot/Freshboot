@@ -45,6 +45,12 @@ const testSystem protocol.SystemID = "test-linux"
 
 var testSize = protocol.MachineSize{CPUs: 2, MemoryMb: 1024}
 
+// TestMain lets a copy of this program become QEMU, like the real one does.
+func TestMain(m *testing.M) {
+	started()
+	os.Exit(m.Run())
+}
+
 func setting(name string, otherwise int) int {
 	if n, err := strconv.Atoi(os.Getenv("FRESHBOOT_TEST_" + name)); err == nil {
 		return n
