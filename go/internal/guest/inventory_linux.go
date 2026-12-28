@@ -29,7 +29,14 @@ func skipInventory(path string, info, root fs.FileInfo) bool {
 	case "/lost+found", "/tmp", "/var/tmp", "/var/log/journal":
 		return true
 	}
-	return info.IsDir() && info.Sys().(*syscall.Stat_t).Dev != root.Sys().(*syscall.Stat_t).Dev
+	return info.IsDir() && info.Sys().(*syscall.Stat_t).Dev != root.Sys().(*syscall.Stat_t).Dev && !likeRoot(path)
+}
+
+// likeRoot says if a folder is on the same kind of disk as the system. Fedora has
+// /home and /var on parts of the same one, which look like other disks.
+func likeRoot(path string) bool {
+	var here, root unix.Statfs_t
+	return unix.Statfs(path, &here) == nil && unix.Statfs(inventoryRoot, &root) == nil && here.Type == root.Type
 }
 
 func hasSettings(path string) bool {

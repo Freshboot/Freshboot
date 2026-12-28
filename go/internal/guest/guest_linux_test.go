@@ -251,3 +251,11 @@ func TestLogOfWhatAnAppPrints(t *testing.T) {
 		}
 	}
 }
+
+func TestLikeRoot(t *testing.T) {
+	for path, want := range map[string]bool{"/": true, "/etc": true, "/proc": false, "/sys": false, "/not/there": false} {
+		if likeRoot(path) != want {
+			t.Errorf("%s is like the root: %t", path, !want)
+		}
+	}
+}
