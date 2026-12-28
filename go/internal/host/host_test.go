@@ -896,7 +896,7 @@ func TestBuilds(t *testing.T) {
 			}
 			return list.Systems[0]
 		}
-		if now := system(); now.State != protocol.SystemReady || now.Build == nil || !strings.HasPrefix(now.Build.Message, "Waiting for") {
+		if now := system(); now.State != protocol.SystemReady || now.Build == nil || !strings.HasPrefix(now.Build.Message, "Waiting for") || !strings.HasSuffix(now.Build.Message, "is free for it now") {
 			t.Errorf("the build did not wait for memory: %+v", now)
 		}
 		l.close("a")

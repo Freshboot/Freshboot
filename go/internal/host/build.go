@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
@@ -191,7 +192,7 @@ func (b *build) withRoom(ctx context.Context, system protocol.System) (protocol.
 	started := protocol.Now()
 	for said := ""; ; {
 		h.mu.Lock()
-		missing := h.missing(need)
+		missing, left := h.missing(need), h.left(h.config.Usage())
 		var room *claim
 		if missing == "" {
 			room = h.take(need)
@@ -201,9 +202,13 @@ func (b *build) withRoom(ctx context.Context, system protocol.System) (protocol.
 			defer h.release(room)
 			break
 		}
-		if missing != said {
-			b.Progress(protocol.BuildProgress{Step: "wait", Number: 1, Steps: 1, Message: waitingFor(missing, need), StartedAt: started})
-			said = missing
+		free := left.MemoryMb
+		if missing == waitDisk {
+			free = left.DiskMb
+		}
+		if message := fmt.Sprintf("%s, %s is free for it now", waitingFor(missing, need), gigabytes(max(0, free))); message != said {
+			b.Progress(protocol.BuildProgress{Step: "wait", Number: 1, Steps: 1, Message: message, StartedAt: started})
+			said = message
 		}
 		select {
 		case <-ctx.Done():

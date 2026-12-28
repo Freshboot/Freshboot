@@ -300,7 +300,11 @@ func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none pro
 		if err == nil {
 			return
 		}
-		job.Logf("The build ended: %v", err)
+		if errors.Is(context.Cause(ctx), ErrCancelled) {
+			job.Logf("The build was cancelled")
+		} else {
+			job.Logf("The build ended: %v", err)
+		}
 		// Without a crash and without a person who stops it, it goes on later.
 		if ctx.Err() != nil && !errors.Is(context.Cause(ctx), ErrCancelled) {
 			return

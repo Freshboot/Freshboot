@@ -322,6 +322,10 @@ func TestWhatGoesWrongLeavesTheOldSystem(t *testing.T) {
 			if len(w.Unfinished()) != 0 {
 				t.Error("it would start again by itself")
 			}
+			log, err := os.ReadFile(filepath.Join(w.folder(testID), logFile))
+			if err != nil || strings.Contains(string(log), "The build was cancelled") != (name == "somebody cancels") {
+				t.Errorf("the log says %s, %v", log, err)
+			}
 		})
 	}
 }

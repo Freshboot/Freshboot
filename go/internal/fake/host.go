@@ -186,7 +186,7 @@ func (b *builder) Build(ctx context.Context, order systems.Order, watch systems.
 				StartedAt: started, Plan: plan,
 			})
 			if err := sleep(ctx, pause); err != nil {
-				b.write(system.ID, "The build ended: "+err.Error(), false)
+				b.write(system.ID, "The build was cancelled", false)
 				return system, err
 			}
 		}

@@ -376,7 +376,7 @@ export function SystemsPage() {
                       return at ? date(at) : "";
                     },
                     sortValue: builtAt,
-                    width: 120,
+                    width: 140,
                     dim: true,
                   },
                   {
@@ -407,7 +407,7 @@ export function SystemsPage() {
                       );
                     },
                     sortValue: (system) => system.supportEndsAt,
-                    width: 130,
+                    width: 180,
                     dim: true,
                   },
                   {

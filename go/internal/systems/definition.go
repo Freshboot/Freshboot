@@ -175,10 +175,10 @@ func load(catalog fs.FS) ([]Definition, error) {
 func DiskToBuild(id protocol.SystemID) int {
 	for _, d := range Definitions() {
 		if d.ID == id && d.BuildGb > 0 {
-			return d.BuildGb * 1000
+			return d.BuildGb << 10
 		}
 	}
-	return 20_000
+	return 20 << 10
 }
 
 // Catalog lists every system of this version, none of them built.

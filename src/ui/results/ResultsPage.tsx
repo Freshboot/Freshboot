@@ -249,7 +249,7 @@ export function ResultsPage() {
                   sortValue: (test) =>
                     test.pinned ? "" : (test.keptUntil ?? ""),
                   dim: true,
-                  width: 120,
+                  width: 140,
                 },
               ]}
             />
