@@ -27,7 +27,7 @@ func useful(text string) []string {
 		// A progress bar writes over the same line.
 		line = strings.TrimRight(line, "\r\n ")
 		line = strings.TrimSpace(line[strings.LastIndexByte(line, '\r')+1:])
-		if line = helper.Clean(line, protocol.MaxDetail); line != "" {
+		if line = helper.Clean(line, protocol.MaxDetail); line != "" && !talk.MatchString(line) {
 			lines = append(lines, line)
 		}
 	}
@@ -61,6 +61,9 @@ func useful(text string) []string {
 	}
 	return picked
 }
+
+// talk is what apt says each time, whatever the reason is.
+var talk = regexp.MustCompile(`^(Reading (package lists|state information)|Building dependency tree|Solving dependencies)|^(Some packages could not be installed|requested an impossible situation|distribution that some required|or been moved out of Incoming|The following information (may help|from --solver))`)
 
 // harmless are lines that only look like a problem.
 var harmless = regexp.MustCompile(`(?i)error status: 0\b|ignoring error|0 errors|MainEngineThread is returning 0|unsandboxed as root`)

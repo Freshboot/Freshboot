@@ -2,6 +2,7 @@ package apps
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -91,7 +92,7 @@ func TestInstallRunsEveryKindItsOwnWay(t *testing.T) {
 			family: protocol.Linux, path: deb, kind: "deb", want: "Joplin", line: "update",
 			answers: []answer{
 				{has: "command -v"},
-				{has: "install -y", code: 100, out: "The following packages have unmet dependencies:\n app : Depends: libfoo1 but it is not installable\n"},
+				{has: "install -y", code: 100, out: "Reading state information...\nSolving dependencies...\nThe following packages have unmet dependencies:\n app : Depends: libfoo1 but it is not installable\n"},
 				{has: "install -y", then: adds(joplin)},
 			},
 		},
@@ -369,5 +370,13 @@ func TestArgumentsStayWhole(t *testing.T) {
 	m := &Machine{system: protocol.System{Family: protocol.Linux}}
 	if got := m.single(`it's; rm`); got != `'it'\''s; rm'` {
 		t.Error(got)
+	}
+}
+
+func TestUsefulLeavesOutTheTalk(t *testing.T) {
+	got := useful("Reading state information...\nSolving dependencies...\nThe following packages have unmet dependencies:\n app : Depends: libfoo1 but it is not installable\nE: Unable to correct problems\n")
+	want := []string{"The following packages have unmet dependencies:", "app : Depends: libfoo1 but it is not installable", "E: Unable to correct problems"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q", got)
 	}
 }

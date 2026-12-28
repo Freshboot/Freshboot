@@ -175,3 +175,13 @@ func recognize(text, system string) string {
 	}
 	return ""
 }
+
+// signals are how Linux ends a program that broke.
+var signals = map[string]string{
+	"SIGSEGV": "it used memory that does not belong to it",
+	"SIGBUS":  "it used memory that is not there",
+	"SIGABRT": "it noticed a serious error and stopped itself",
+	"SIGFPE":  "it divided by zero",
+	"SIGILL":  "it used an instruction this processor does not have",
+	"SIGSYS":  "it asked the system for something that is not allowed",
+}

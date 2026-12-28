@@ -211,6 +211,19 @@ func TestLaunchOnLinux(t *testing.T) {
 	open := func(t *testing.T, f *fake, m *Machine) (host.Seen, error) {
 		return m.Launch(t.Context(), protocol.LaunchParams{Target: protocol.LaunchTarget{Kind: protocol.LaunchApp, ID: image}, TimeoutSeconds: 60})
 	}
+	t.Run("a signal", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			f, m := newFake(t, protocol.Linux)
+			f.open = func() (int, error) { return f.run(helper.Process{ID: 10, Path: image}), nil }
+			f.later(time.Second, func() {
+				f.end(helper.Ended{Process: 10, Name: "KeePassXC.AppImage", Reason: "SIGSEGV", Crashed: true})
+			})
+			_, err := open(t, f, m)
+			if known := problem(t, err); known.Code != codeCrashed || known.Message != "It crashed right away: it used memory that does not belong to it (SIGSEGV)" {
+				t.Errorf("got %+v", known)
+			}
+		})
+	})
 	t.Run("a missing library", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			f, m := newFake(t, protocol.Linux)

@@ -519,6 +519,8 @@ func (l *launch) explain(ctx context.Context, ended helper.Ended, when string) e
 		} else if words == "" {
 			words = "exit code " + codeText(*ended.ExitCode)
 		}
+	} else if known := signals[ended.Reason]; known != "" {
+		words = known + " (" + ended.Reason + ")"
 	}
 	if !ended.Crashed && ended.ExitCode != nil && statusCodes[uint32(*ended.ExitCode)] == "" { //nolint:gosec // The same bits.
 		return failed(code, lines, "It %s %s with exit code %s", how, when, codeText(*ended.ExitCode))
