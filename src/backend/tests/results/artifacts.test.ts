@@ -137,3 +137,20 @@ it("keeps what arrived of a recording the host lost", async () => {
     .toEqual([["incomplete", 800]]);
   expect((await me.machine(id)).recording).toBe(false);
 });
+
+it("deletes one log, and nothing else by itself", async () => {
+  const { host, me, id, kept, folder } = await start();
+  host.keep(id, "log", Buffer.from("{}\n"));
+  host.keep(id, "changes", Buffer.from("x"));
+  await expect.poll(async () => (await kept()).length).toBe(2);
+  const of = async (kind: string) =>
+    (await kept()).find((file) => file.kind === kind)?.id;
+
+  const list = await of("changes");
+  expect((await me.ask(`DELETE /artifacts/${list}`)).status).toBe(409);
+  const log = await of("log");
+  await me.must(`DELETE /artifacts/${log}`);
+  expect((await kept()).map((file) => file.kind)).toEqual(["changes"]);
+  expect((await me.ask(`GET /artifacts/${log}`)).status).toBe(404);
+  expect(fs.readdirSync(folder)).toEqual([list]);
+});

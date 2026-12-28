@@ -39,5 +39,26 @@ export function artifactRoutes({ artifacts, records }: Services): Route[] {
         sendArtifact(res, found);
       },
     }),
+    defineRoute({
+      method: "DELETE",
+      path: "/api/v1/artifacts/:id",
+      tag: "Tests",
+      summary: "Deletes a log file",
+      description:
+        "Only logs can go one at a time, like the pieces that `freshboot logs -f` collects. Everything else stays until its test is deleted.",
+      params: z.object({ id: Id }),
+      handle: ({ params, caller }) => {
+        const found = artifacts.find(params.id);
+        const test = found && records.findTest(found.testId);
+        if (!test || !can(caller, "change", test)) {
+          throw new Problem("not_found", "There is no such file");
+        }
+        const { kind, state } = found.kept;
+        if (kind !== "log" || state !== "complete") {
+          throw new Problem("conflict", "Only a finished log can be deleted");
+        }
+        artifacts.drop(params.id);
+      },
+    }),
   ];
 }

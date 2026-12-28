@@ -22556,6 +22556,51 @@
             "source": "curl \"$FRESHBOOT_URL/api/v1/artifacts/a_9TgH3mPz6vQs1LdE\" \\\n  -H \"Authorization: Bearer $FRESHBOOT_TOKEN\" \\\n  -o file"
           }
         ]
+      },
+      "delete": {
+        "operationId": "deleteArtifactsId",
+        "tags": [
+          "Tests"
+        ],
+        "summary": "Deletes a log file",
+        "description": "Only logs can go one at a time, like the pieces that `freshboot logs -f` collects. Everything else stays until its test is deleted.\n\nNeeds the role member or admin.\n\nLogs of your own tests, admins every one.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "example": "a_9TgH3mPz6vQs1LdE"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "It worked, there is no content"
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "source": "curl \"$FRESHBOOT_URL/api/v1/artifacts/a_9TgH3mPz6vQs1LdE\" -X DELETE \\\n  -H \"Authorization: Bearer $FRESHBOOT_TOKEN\""
+          }
+        ]
       }
     },
     "/api/v1/artifacts/{id}/changes": {

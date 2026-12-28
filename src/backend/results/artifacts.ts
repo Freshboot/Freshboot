@@ -491,6 +491,16 @@ export class Artifacts {
   }
 
   /** A file with the test it belongs to and where it is. */
+  /** For whoever collects logs over and over to follow them. */
+  drop(id: string): void {
+    const row = this.db
+      .select()
+      .from(artifacts)
+      .where(eq(artifacts.id, id))
+      .get();
+    if (row) this.forget(row);
+  }
+
   find(id: string) {
     const row = this.db
       .select()

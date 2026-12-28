@@ -230,6 +230,10 @@
       "access": "viewer",
       "note": "Your own or public tests."
     },
+    "DELETE /api/v1/artifacts/:id": {
+      "access": "member",
+      "note": "Logs of your own tests, admins every one."
+    },
     "GET /api/v1/artifacts/:id/changes": {
       "access": "viewer",
       "note": "Your own or public tests, also for the list it is compared with."
