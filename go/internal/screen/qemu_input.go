@@ -3,6 +3,7 @@
 package screen
 
 import (
+	"image"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -46,6 +47,12 @@ func (q *QEMU) SetSize(size protocol.SetSize) error {
 	// The size in millimeters tells the system how dense the pixels are.
 	millimeters := func(pixels uint32) uint16 { return uint16(pixels * 254 * 100 / (96 * 10 * scale)) }
 	return q.call(qemuConsole+".SetUIInfo", millimeters(width), millimeters(height), int32(0), int32(0), width, height)
+}
+
+// Shows says if the screen has this size now.
+func (q *QEMU) Shows(width, height int) bool {
+	size := q.size.Load()
+	return size != nil && *size == image.Pt(width, height)
 }
 
 // Input implements Source.

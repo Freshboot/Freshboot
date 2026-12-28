@@ -34,13 +34,21 @@ type display struct {
 	// used says that somebody did something.
 	used chan struct{}
 
-	mu        sync.Mutex
+	mu sync.Mutex
+	// asked is the last size that somebody asked for, and shows says if the screen
+	// has a size now.
+	asked     protocol.SetSize
+	shows     func(width, height int) bool
 	clipboard string
 	listens   atomic.Bool
 }
 
 func newDisplay(qemu *screen.QEMU, link *helper.Link) *display {
-	return &display{QEMU: qemu, helper: link, size: make(chan protocol.Display, 1), used: make(chan struct{}, 1)}
+	return &display{
+		QEMU: qemu, helper: link, size: make(chan protocol.Display, 1), used: make(chan struct{}, 1),
+		asked: protocol.SetSize{Width: uint16(savedDisplay.Width), Height: uint16(savedDisplay.Height), ScalePercent: 100},
+		shows: qemu.Shows,
+	}
 }
 
 // Listen implements screen.Source.
@@ -54,6 +62,14 @@ func (d *display) Listen(listener screen.Listener) error {
 func (d *display) SetSize(size protocol.SetSize) error {
 	// Like QEMU does it, so both ask for the same.
 	size.Width, size.Height = size.Width&^7, size.Height&^1
+	if size.ScalePercent == 0 {
+		size.ScalePercent = 100
+	}
+	if d.has(size) {
+		// Even the same size makes a desktop start over, and it forgets what the
+		// mouse was doing.
+		return nil
+	}
 	select {
 	case <-d.size:
 	default:
@@ -63,6 +79,15 @@ func (d *display) SetSize(size protocol.SetSize) error {
 	default:
 	}
 	return d.QEMU.SetSize(size)
+}
+
+// has says if somebody asked for this size last, and the screen has it.
+func (d *display) has(size protocol.SetSize) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	was := d.asked
+	d.asked = size
+	return size == was && d.shows(int(size.Width), int(size.Height))
 }
 
 // Input implements screen.Source.

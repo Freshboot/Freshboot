@@ -67,3 +67,28 @@ func TestTypeText(t *testing.T) {
 		})
 	}
 }
+
+func TestSameSize(t *testing.T) {
+	d := newDisplay(nil, nil)
+	shown := [2]int{savedDisplay.Width, savedDisplay.Height}
+	d.shows = func(width, height int) bool { return shown == [2]int{width, height} }
+	asks := func(width, height, scale int) bool {
+		return !d.has(protocol.SetSize{Width: uint16(width), Height: uint16(height), ScalePercent: uint16(scale)})
+	}
+	if asks(shown[0], shown[1], 100) {
+		t.Error("the size of the save was asked for again")
+	}
+	if !asks(1920, 1080, 100) {
+		t.Error("a new size was not asked for")
+	}
+	if !asks(1920, 1080, 100) {
+		t.Error("a size that is not there yet was not asked for again")
+	}
+	shown = [2]int{1920, 1080}
+	if asks(1920, 1080, 100) {
+		t.Error("the size on the screen was asked for again")
+	}
+	if !asks(1920, 1080, 150) {
+		t.Error("a new scale was not asked for")
+	}
+}
