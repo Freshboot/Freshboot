@@ -184,9 +184,9 @@ const middle = (part) => {
 const half = Math.ceil((counts.length + 1) / 2);
 const grew = [];
 /** Compares the first half with the second one. */
-const compare = (name, value, most) => {
-  const before = middle(counts.slice(1, half).map(value));
-  const after = middle(counts.slice(half).map(value));
+const compare = (name, value, most, pick = middle) => {
+  const before = pick(counts.slice(1, half).map(value));
+  const after = pick(counts.slice(half).map(value));
   say(`${name}: ${before} before, ${after} after`);
   if (after > most(before)) grew.push(name);
 };
@@ -198,7 +198,13 @@ compare("folders of machines", (one) => one.folders, same);
 for (const part of ["server", "host"]) {
   compare(`open files of the ${part}`, (one) => one[part].files, little);
   compare(`threads of the ${part}`, (one) => one[part].threads, little);
-  compare(`MB of the ${part}`, (one) => one[part].memoryMb, little);
+  // Most of it waits to be collected, so the lowest is closest to what is kept.
+  compare(
+    `lowest MB of the ${part}`,
+    (one) => one[part].memoryMb,
+    little,
+    (all) => Math.min(...all),
+  );
 }
 compare("MB of systems", (one) => one.systemsMb, little);
 compare("MB of the cache", (one) => one.cacheMb, little);
