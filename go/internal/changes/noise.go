@@ -139,6 +139,10 @@ var (
 	systemWindows = regexp.MustCompile(`^c:\\(?:` + strings.Join([]string{
 		`windows\\(?:prefetch|softwaredistribution|logs|appcompat|serviceprofiles|servicestate|servicing|temp\\freshboot-)(?:\\|$|[^\\]*$)`,
 		`windows\\system32\\(?:config|sru|catroot2|logfiles|wbem|winevt|tasks|spp|sleepstudy|driverstore\\(?:infstrings|infpub)[^\\]*)(?:\\|$)`,
+		`windows\\(?:system32\\wdi|inf\\wmiaprpl|debug)(?:\\|$)`, `windows\\system32\\perf(?:[ch][0-9]+\.dat|stringbackup\.ini)$`,
+		// Only the apps that are a part of Windows have this publisher.
+		`users\\[^\\]+\\appdata\\local\\packages\\(?:[^\\]+_cw5n1h2txyewy|microsoft\.windowsstore_8wekyb3d8bbwe)(?:\\|$)`,
+		`users\\[^\\]+\\appdata\\locallow\\microsoft\\cryptneturlcache(?:\\|$)`,
 		`windows\\syswow64\\config(?:\\|$)`, `windows\\systemtemp(?:\\|$)`, `windows\\inf\\[^\\]*(?:\.log|\.pnf)$`,
 		`windows\\assembly\\nativeimages`, `windows\\microsoft\.net\\framework(?:64)?\\[^\\]+\\ngen`, `windows\\bootstat\.dat$`,
 		`programdata\\microsoft\\(?:windows\\(?:wer|apprepository|caches|clipsvc)|windows defender|windows security health|search|network|diagnosis|edgeupdate|usoprivate)(?:\\|$)`,

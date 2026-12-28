@@ -242,6 +242,9 @@ func TestFilesOfTheSystem(t *testing.T) {
 		"/var/log/dpkg.log": System, "/var/log/apt/history.log": System, "/var/log/syslog.1": System,
 		"/var/log/dnf5.log": System, "/var/log/Xorg.0.log": System, "/var/log/journal/1/system.journal": System,
 		"/etc/mailcap": System, "/etc/mailcap.order": "", "/etc/app/mailcap": "",
+		`C:\Users\User\AppData\Local\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\LocalState\x`: System,
+		`C:\Users\User\AppData\Local\Packages\Microsoft.PowerShell_8wekyb3d8bbwe\LocalState\x`:        "",
+		`C:\Windows\System32\perfc009.dat`: System, `C:\Windows\System32\performer.dll`: "",
 	} {
 		found := compare(t, nil, []inventory.Item{item(inventory.File, name)})
 		Hide(found, nil, "FB-1", nil)
