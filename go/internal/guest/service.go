@@ -263,6 +263,14 @@ func (s *Service) answer(c *call) {
 			home = person.about.Home
 		}
 		c.finish(listFiles(c, home))
+	case helper.MethodElements:
+		// The part with elevated rights also sees inside the windows of programs
+		// that run as administrator, such as installers.
+		if admin != nil {
+			c.passOn(admin.mux)
+			return
+		}
+		c.passOnTo(person)
 	case helper.MethodRun:
 		var params helper.RunParams
 		if err := c.decode(&params); err != nil {
