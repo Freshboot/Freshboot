@@ -6,7 +6,9 @@
 // The file has {"username", "password"} of an admin. Use a server of its own: the
 // pictures show its accounts, hosts and tests. Without names it takes all of
 // them. Options: --url, --out <folder>, --app <link to a release with files for
-// every system>. CHROMIUM is the browser, if not the one of Playwright.
+// every system>, --clicks "windows-11=0.4,0.7" clicks there in the screen (parts
+// of its width and height), for what a system asks when the app opens the first
+// time. CHROMIUM is the browser, if not the one of Playwright.
 import fs from "node:fs";
 import { parseArgs } from "node:util";
 import { chromium } from "@playwright/test";
@@ -20,6 +22,7 @@ const { values, positionals } = parseArgs({
     account: { type: "string" },
     out: { type: "string", default: "pictures" },
     app: { type: "string" },
+    clicks: { type: "string", multiple: true, default: [] },
   },
 });
 const account = JSON.parse(fs.readFileSync(values.account, "utf8"));
@@ -38,10 +41,11 @@ const PHONE = "android-17-phone";
 async function findBuild() {
   const { items: apps } = await api.call("GET", "/apps");
   if (!apps.length) await api.call("POST", "/builds", { link: values.app });
-  const [app] = (await api.call("GET", "/apps")).items;
   return until(
     "the build",
     async () => {
+      // Its name comes from the files, so it is only right in the end.
+      const [app] = (await api.call("GET", "/apps")).items;
       const [build] = (await api.call("GET", `/apps/${app.id}/builds`)).items;
       return build?.state === "ready" && { ...build, app };
     },
@@ -106,6 +110,26 @@ const closeTest = async ({ id }) => {
   });
 };
 
+/** Answers what the systems ask when the app opens, like a person would. */
+async function answer(test) {
+  for (const click of values.clicks) {
+    const [system, at] = click.split("=");
+    const machine = test.machines.find((one) => one.system.id === system);
+    if (!machine) continue;
+    const page = await openPage(`/tests/${test.id}/${machine.id}`);
+    await live(page);
+    await settled(page);
+    const screen = await page.locator("[data-phase=live] canvas").boundingBox();
+    const [x, y] = at.split(",").map(Number);
+    await page.mouse.click(
+      screen.x + x * screen.width,
+      screen.y + y * screen.height,
+    );
+    await page.waitForTimeout(2000);
+    await page.close();
+  }
+}
+
 /** One machine with the panel beside it on a tab. */
 async function machinePage(test, tab, size) {
   const page = await openPage(`/tests/${test.id}/${test.machines[0].id}`, size);
@@ -126,7 +150,9 @@ const scenes = {
   /** The picture of the README and the home page. */
   async wall() {
     const test = await openTest([WINDOWS, UBUNTU, PHONE]);
-    const page = await openPage(`/tests/${test.id}`);
+    await answer(test);
+    // As high as one row of cards needs.
+    const page = await openPage(`/tests/${test.id}`, { height: 600 });
     await live(page, 3);
     await settled(page);
     await take(page, "wall");
@@ -135,6 +161,7 @@ const scenes = {
 
   async machines() {
     const test = await openTest([DEBIAN, UBUNTU, WINDOWS]);
+    await answer(test);
     const page = await openPage(`/tests/${test.id}`, SMALL);
     await live(page, 3);
     await page.getByRole("button", { name: "Add system" }).click();
@@ -186,7 +213,7 @@ const scenes = {
     await new Promise((resolve) => setTimeout(resolve, 15_000));
     await api.call("PUT", `/machines/${id}/mark`, {
       verdict: "problem",
-      comment: "The window opens behind the taskbar",
+      comment: "Windows asks about the firewall the first time it opens",
     });
     await until(
       "what the installer changed",
@@ -201,7 +228,7 @@ const scenes = {
     await page.waitForTimeout(3000);
     await take(page, "result");
     await page.getByRole("tab", { name: "Changes" }).click();
-    await page.getByRole("button", { name: /^Services/ }).waitFor();
+    await page.getByRole("button", { name: /^Programs/ }).waitFor();
     await take(page, "changes");
   },
 

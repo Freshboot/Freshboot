@@ -49,8 +49,10 @@ export function MachineCard({
   const closed = state.state === "closed";
   // A narrow card, and any card on a phone, keeps its buttons in the menu.
   const wide = width !== undefined && width >= 340;
-  // A large card gets a sharper picture. It is a new connection each time.
-  const sharpness = width !== undefined && width > 600 ? 960 : 480;
+  // A large card, or one on a sharp display, gets a sharper picture. It is a new
+  // connection each time.
+  const sharpness =
+    width !== undefined && width * devicePixelRatio > 600 ? 960 : 480;
   const seeLog = () => {
     showDetails(usable ? "logs" : "activity");
     actions.open();

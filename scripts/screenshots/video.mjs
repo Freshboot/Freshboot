@@ -201,7 +201,7 @@ for (let state = ""; ; await sleep(100)) {
   if (machines.every((one) => one.state.state === "opened")) break;
   if (Date.now() - began > 120_000) throw new Error("it took too long");
 }
-await sleep(4000);
+await sleep(2000);
 film.stdin.write("q");
 await once(film, "exit");
 await browser.close();
