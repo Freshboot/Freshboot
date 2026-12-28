@@ -315,7 +315,7 @@ func (r *Runner) save(ctx context.Context, i installed, size protocol.MachineSiz
 	err = errors.Join(r.settle(ctx, m), ctx.Err())
 	show(nil)
 	if err == nil {
-		err = m.phone.off(ctx)
+		err = m.off(ctx)
 	}
 	if err == nil {
 		if _, err = os.Stat(filepath.Join(dir, snapshotFolder, "ram.bin")); err != nil {

@@ -348,7 +348,7 @@ func (b *build) check(ctx context.Context) error {
 		return err
 	}
 	b.job.Progress(-1, "Turning it off")
-	if err := b.phone.phone.off(ctx); err != nil {
+	if err := b.phone.off(ctx); err != nil {
 		return err
 	}
 	b.end()

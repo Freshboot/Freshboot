@@ -383,6 +383,9 @@ func (p *phone) run(how start, first int, files []*os.File) error {
 		// The memory of a phone is a file. The emulator only does it when it is
 		// told to.
 		"ANDROID_EMU_FORCE_QUICKBOOT_FILE_BACKED=1",
+		// On its own it kills a phone that takes longer than 20 seconds to turn
+		// off, which happens on a busy server.
+		fmt.Sprintf("ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL=%.0f", offTime.Seconds()),
 	}
 	p.cmd.Stdout, p.cmd.Stderr = p.output, p.output
 	p.cmd.ExtraFiles = files

@@ -18,6 +18,7 @@ import (
 
 	"github.com/Freshboot/Freshboot/go/internal/android/control"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
+	"github.com/Freshboot/Freshboot/go/internal/screen"
 )
 
 // fakeEmulator keeps the input it gets.
@@ -25,6 +26,28 @@ type fakeEmulator struct {
 	control.UnimplementedEmulatorControllerServer
 
 	input chan *control.InputEvent
+	// listening is full while somebody gets the sound.
+	listening chan struct{}
+	off       func()
+}
+
+func (f *fakeEmulator) StreamAudio(_ *control.AudioFormat, stream grpc.ServerStreamingServer[control.AudioPacket]) error {
+	f.listening <- struct{}{}
+	defer func() { <-f.listening }()
+	if err := stream.Send(&control.AudioPacket{Audio: make([]byte, 4)}); err != nil {
+		return err
+	}
+	<-stream.Context().Done()
+	return nil
+}
+
+// SetVmState ends the emulator like the real one: not before all streams did.
+func (f *fakeEmulator) SetVmState(context.Context, *control.VmRunState) (*emptypb.Empty, error) {
+	go func() {
+		f.listening <- struct{}{}
+		f.off()
+	}()
+	return &emptypb.Empty{}, nil
 }
 
 func (f *fakeEmulator) StreamInputEvent(stream grpc.ClientStreamingServer[control.InputEvent, emptypb.Empty]) error {
@@ -39,7 +62,7 @@ func (f *fakeEmulator) StreamInputEvent(stream grpc.ClientStreamingServer[contro
 
 func testDisplay(t *testing.T, form string) (*display, chan *control.InputEvent) {
 	t.Helper()
-	fake := &fakeEmulator{input: make(chan *control.InputEvent, 100)}
+	fake := &fakeEmulator{input: make(chan *control.InputEvent, 100), listening: make(chan struct{}, 1)}
 	listener := bufconn.Listen(64 << 10)
 	server := grpc.NewServer()
 	control.RegisterEmulatorControllerServer(server, fake)
@@ -49,7 +72,12 @@ func testDisplay(t *testing.T, form string) (*display, chan *control.InputEvent)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := newDisplay(&phone{control: control.NewEmulatorControllerClient(conn), done: make(chan struct{})}, screens[form])
+	p := &phone{control: control.NewEmulatorControllerClient(conn), done: make(chan struct{})}
+	fake.off = func() {
+		p.err = errOff
+		close(p.done)
+	}
+	d := newDisplay(p, screens[form])
 	t.Cleanup(func() {
 		_ = d.Close()
 		_ = conn.Close()
@@ -166,4 +194,25 @@ func TestStreamsEndWithThePhone(t *testing.T) {
 			t.Errorf("it asked %d times in a second", tries)
 		}
 	})
+}
+
+// hears is somebody who gets the sound.
+type hears struct {
+	screen.Listener
+
+	audio chan struct{}
+}
+
+func (h hears) Audio(time.Duration, []int16) { h.audio <- struct{}{} }
+
+func TestOffWhileSomebodyWatches(t *testing.T) {
+	d, _ := testDisplay(t, "phone")
+	somebody := hears{audio: make(chan struct{}, 1)}
+	d.follow(func() error { return d.sound(somebody) })
+	<-somebody.audio
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if err := (&machine{phone: d.phone, screen: d}).off(ctx); err != nil {
+		t.Error(err)
+	}
 }

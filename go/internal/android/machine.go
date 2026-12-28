@@ -586,6 +586,13 @@ func (m *machine) Err() error {
 	return err
 }
 
+// off turns the phone off, so everything is on the disk. The emulator only ends
+// when nobody gets its picture and sound any more.
+func (m *machine) off(ctx context.Context) error {
+	_ = m.screen.Close()
+	return m.phone.off(ctx)
+}
+
 // Close implements host.Machine.
 func (m *machine) Close() error {
 	m.stop()
