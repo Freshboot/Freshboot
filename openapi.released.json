@@ -5459,7 +5459,7 @@
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "maxLength": 64
+                        "maxLength": 253
                       }
                     },
                     "apps.maxFileMb": {
@@ -5801,7 +5801,7 @@
                     "type": "array",
                     "items": {
                       "type": "string",
-                      "maxLength": 64
+                      "maxLength": 253
                     }
                   },
                   "apps.maxFileMb": {
@@ -6075,7 +6075,7 @@
                       "type": "array",
                       "items": {
                         "type": "string",
-                        "maxLength": 64
+                        "maxLength": 253
                       }
                     },
                     "apps.maxFileMb": {
