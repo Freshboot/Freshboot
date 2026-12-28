@@ -416,21 +416,24 @@ func TestPainted(t *testing.T) {
 	if start < 0.99 {
 		t.Errorf("a whole picture counts as %.2f", start)
 	}
-	change := func(area image.Rectangle) (float64, time.Duration) {
-		time.Sleep(50 * time.Millisecond)
+	// Counted says if the change was a big one.
+	change := func(area image.Rectangle) (painted float64, counted bool) {
 		next := image.NewRGBA(picture.Rect)
 		copy(next.Pix, picture.Pix)
 		draw.Draw(next, area, image.Black, image.Point{}, draw.Src)
-		source.Show(next)
 		picture = next
-		return session.Painted()
+		time.Sleep(time.Millisecond)
+		began := time.Now()
+		source.Show(next)
+		painted, quiet := session.Painted()
+		return painted, quiet <= time.Since(began)
 	}
-	small, quiet := change(image.Rect(2, 2, 4, 20))
-	if small-start > 0.01 || quiet < 50*time.Millisecond {
-		t.Errorf("a cursor counts as %.3f, the last big change was %s ago", small-start, quiet)
+	small, counted := change(image.Rect(2, 2, 4, 20))
+	if small-start > 0.01 || counted {
+		t.Errorf("a cursor counts as %.3f, as a big change %t", small-start, counted)
 	}
-	if window, quiet := change(image.Rect(300, 200, 900, 600)); window-small < 0.2 || quiet >= 50*time.Millisecond {
-		t.Errorf("a window counts as %.3f, the last big change was %s ago", window-small, quiet)
+	if window, counted := change(image.Rect(300, 200, 900, 600)); window-small < 0.2 || !counted {
+		t.Errorf("a window counts as %.3f, as a big change %t", window-small, counted)
 	}
 }
 
