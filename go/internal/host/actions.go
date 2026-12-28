@@ -27,7 +27,7 @@ const (
 	pressTime = 20 * time.Millisecond
 	// A window that just opened gets this long to draw itself before its picture.
 	drawTime     = time.Second
-	mostDrawTime = 4 * time.Second
+	mostDrawTime = 15 * time.Second
 	// windowShare is how much of the screen has to be new for that.
 	windowShare = 0.03
 	// closingLogTime is what closing waits for the logs of a machine at most.
