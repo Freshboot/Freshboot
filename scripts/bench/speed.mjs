@@ -5,7 +5,8 @@
 //   node scripts/bench/speed.mjs --account <file> --systems "Debian 13,Windows 11"
 //
 // The file has {"username", "password"} of a member. Options: --url, --opens
-// <n>, --at-once <n> opens so many together, --cold <command> runs before each
+// <n>, --at-once <n> opens so many together, --rest <seconds> waits before each
+// open, so a phone can have its next spare, --cold <command> runs before each
 // open to empty the memory of the server, --window <width>x<height> is the size
 // of the page and makes each machine take over a new size first, --out <file>
 // keeps every number, --picture <file> gets the page when something never came,
@@ -25,6 +26,7 @@ const { values } = parseArgs({
     systems: { type: "string" },
     opens: { type: "string", default: "30" },
     "at-once": { type: "string", default: "1" },
+    rest: { type: "string", default: "0" },
     cold: { type: "string" },
     window: { type: "string" },
     out: { type: "string" },
@@ -51,6 +53,7 @@ async function close(test) {
 }
 
 async function measure(system, times) {
+  await sleep(Number(values.rest) * 1000);
   if (values.cold) execSync(values.cold, { stdio: "inherit" });
   const test = await open(system.name, atOnce);
   try {

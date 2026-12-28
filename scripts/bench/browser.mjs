@@ -111,9 +111,9 @@ export const answers = {
   "windows-11": lightFrame,
   // A swipe up on the home screen opens the list of apps.
   "android-17-phone": {
-    from: [540, 1900],
-    to: [540, 900],
-    part: { x: 440, y: 1000, width: 200, height: 40 },
+    from: [360, 1250],
+    to: [360, 600],
+    part: { x: 60, y: 1050, width: 100, height: 20 },
   },
 };
 
