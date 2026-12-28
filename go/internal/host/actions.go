@@ -25,6 +25,11 @@ const (
 	shortTime = time.Minute
 	// pressTime is how long a key or button of a script stays down.
 	pressTime = 20 * time.Millisecond
+	// clickTime is how long a mouse button is held, and clickGap how long it
+	// rests before the next click. Linux drops a press that follows within 25 ms
+	// as a switch that bounces, and Android wants 40 ms for a double tap.
+	clickTime = 50 * time.Millisecond
+	clickGap  = 60 * time.Millisecond
 	// A window that just opened gets this long to draw itself before its picture.
 	drawTime     = time.Second
 	mostDrawTime = 15 * time.Second
@@ -833,12 +838,12 @@ func play(ctx context.Context, session *screen.Session, event protocol.InputEven
 		if err := session.Input(at); err != nil {
 			return err
 		}
-		held := max(pressTime, time.Duration(min(event.HoldMs, 10_000))*time.Millisecond)
+		held := max(clickTime, time.Duration(min(event.HoldMs, 10_000))*time.Millisecond)
 		for range max(1, event.Count) {
 			at.Buttons = mouseButton(event.Button)
 			err := errors.Join(session.Input(at), wait(held))
 			at.Buttons = 0
-			if err := errors.Join(err, session.Input(at), pause()); err != nil {
+			if err := errors.Join(err, session.Input(at), wait(clickGap)); err != nil {
 				return err
 			}
 		}
