@@ -41,6 +41,18 @@ func shell(line string) *exec.Cmd {
 	return command
 }
 
+// direct starts the program at the beginning of a line.
+func direct(line string) *exec.Cmd {
+	program := line
+	if arguments, err := windows.DecomposeCommandLine(line); err == nil && len(arguments) > 0 {
+		program = arguments[0]
+	}
+	command := exec.Command(program) //nolint:noctx,gosec // Its tree ends it.
+	command.Env = environment()
+	command.SysProcAttr = &syscall.SysProcAttr{CmdLine: line, CreationFlags: windows.CREATE_NO_WINDOW}
+	return command
+}
+
 // tree is a command with everything it started. A job keeps the ones together
 // whose parent has already ended.
 type tree struct{ job windows.Handle }
@@ -60,6 +72,9 @@ func startTree(command *exec.Cmd) (tree, error) {
 	// It must not start anything before it is in the job.
 	command.SysProcAttr.CreationFlags |= windows.CREATE_SUSPENDED
 	if err := command.Start(); err != nil {
+		if errors.Is(err, windows.ERROR_ELEVATION_REQUIRED) {
+			return tree{}, helper.ErrNeedsAdmin
+		}
 		return tree{}, err
 	}
 	var all tree

@@ -1,6 +1,7 @@
 package guest
 
 import (
+	"cmp"
 	"errors"
 	"os"
 	"runtime"
@@ -70,7 +71,8 @@ func listWindows() ([]helper.Window, error) {
 		if !windows.IsWindowVisible(window) || isCloaked(window) {
 			continue
 		}
-		switch className(window) {
+		class := className(window)
+		switch class {
 		case "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd":
 			continue // The desktop and the taskbar.
 		}
@@ -86,7 +88,12 @@ func listWindows() ([]helper.Window, error) {
 		_, _, _ = procGetWindowText.Call(uintptr(window), pointer(&title[0]), uintptr(len(title)))
 		small, _, _ := procIsIconic.Call(uintptr(window))
 		id := windowProcess(window)
+		message := ""
+		if class == "#32770" {
+			message = messageIn(window)
+		}
 		list = append(list, helper.Window{
+			Class: class, Message: message,
 			ID:    strconv.FormatUint(uint64(window), 16),
 			Title: helper.Clean(windows.UTF16ToString(title), 1000), Program: programName(int(id)), Process: int(id),
 			Width: width, Height: height, Visible: small == 0,
@@ -128,6 +135,50 @@ func windowProcess(window windows.HWND) uint32 {
 		}
 	}
 	return id
+}
+
+// messageIn gives the text of a message box, and nothing for every other
+// dialog. A message box only has an icon, a text and buttons. The newer kind
+// draws everything itself, so its text can't be read.
+func messageIn(window windows.HWND) string {
+	children, _ := enumerate(func(callback uintptr) error {
+		windows.EnumChildWindows(window, callback, nil)
+		return nil
+	})
+	text, buttons := "", 0
+	for _, child := range children {
+		switch className(child) {
+		case "Static":
+			text = strings.TrimSpace(text + " " + controlText(child))
+		case "Button":
+			// The ids of OK, Cancel, Yes and so on.
+			if id, _, _ := procGetDlgCtrlID.Call(uintptr(child)); id < 1 || id > 11 {
+				return ""
+			}
+			buttons++
+		case "DirectUIHWND":
+			// The dialogs for files have more next to it.
+			if len(children) <= 12 && !strings.Contains(programName(int(windowProcess(window))), "explorer") {
+				return " "
+			}
+			return ""
+		default:
+			return ""
+		}
+	}
+	if buttons == 0 || buttons > 4 {
+		return ""
+	}
+	return cmp.Or(helper.Clean(text, 2000), " ")
+}
+
+// controlText asks a control for its text. A program that hangs does not
+// answer, and nobody waits for that.
+func controlText(control windows.HWND) string {
+	const getText, abortIfHung = 0x000D, 0x0002
+	text := make([]uint16, 2048)
+	_, _, _ = procSendMessageTimeout.Call(uintptr(control), getText, uintptr(len(text)), pointer(&text[0]), abortIfHung, 200, 0)
+	return windows.UTF16ToString(text)
 }
 
 const clipboardText = 13 // CF_UNICODETEXT

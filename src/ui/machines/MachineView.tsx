@@ -178,8 +178,9 @@ export function MachineView({
   const reason = machineReason(t, machine);
   const toWall = () => navigate(`/tests/${test.id}`);
   const send = (picked: File[]) => files.send(machine, picked);
+  const wentWrong = ["failed", "no_window", "unverified"].includes(state.state);
   const needsWords =
-    machine.lost || ["failed", "no_window", "unverified"].includes(state.state);
+    machine.lost || wentWrong || (state.state === "ready" && !!state.message);
   const band = screen && (needsWords || machine.closingSoon || isMobile);
 
   return (
@@ -243,7 +244,7 @@ export function MachineView({
                     {reason}
                   </span>
                 )}
-                {needsWords && !machine.lost && (
+                {wentWrong && !machine.lost && (
                   <Button
                     onClick={() => showDetails(usable ? "logs" : "activity")}
                   >

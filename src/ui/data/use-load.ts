@@ -9,12 +9,12 @@ import type { ServerEvent } from "@/types/api";
  * events named.
  */
 export function useLoad<T extends z.ZodType>(
-  path: string,
+  path: string | null,
   type: T,
   events: ServerEvent[] = [],
 ) {
   const [result, setResult] = useState<{
-    path: string;
+    path: string | null;
     data: z.output<T> | null;
     error: string | null;
   }>({ path, data: null, error: null });
@@ -22,6 +22,7 @@ export function useLoad<T extends z.ZodType>(
   const reload = useCallback(() => setTurn((n) => n + 1), []);
 
   useEffect(() => {
+    if (path === null) return;
     const load = new AbortController();
     get(path, type, load.signal).then(
       (data) => setResult({ path, data, error: null }),

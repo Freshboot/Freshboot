@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -54,6 +55,9 @@ type machine struct {
 	files     []protocol.FileInfo
 	log       []protocol.LogEntry
 	settings  protocol.PhoneSettings
+	apps      []protocol.App
+	// say adds a line to the log the host keeps.
+	say func(protocol.LogEntry)
 }
 
 // Warm implements host.Machine.
@@ -62,6 +66,7 @@ func (m *machine) Warm(ctx context.Context) error { return sleep(ctx, m.whole*3/
 // Ready implements host.Machine.
 func (m *machine) Ready(ctx context.Context, setup host.Setup) error {
 	m.note("system", "This machine is called "+setup.Name)
+	m.say = setup.Note
 	return sleep(ctx, m.whole*3/4)
 }
 
@@ -133,19 +138,80 @@ func (m *machine) ListFiles(context.Context, string) (protocol.ListFilesResult, 
 	return protocol.ListFilesResult{Files: append([]protocol.FileInfo(nil), m.files...)}, nil
 }
 
+// Accepts implements host.Machine.
+func (m *machine) Accepts(options protocol.InstallParams) error {
+	if strings.HasSuffix(options.File.Name, ".aab") {
+		return protocol.Errorf(protocol.CodeNotSupported, "An .aab file is only for app stores, no phone can install it")
+	}
+	return nil
+}
+
 // Install implements host.Machine.
 func (m *machine) Install(ctx context.Context, path string, options protocol.InstallParams, progress func(string)) (result protocol.InstallResult, err error) {
+	result.Apps = []protocol.App{}
 	name := options.File.Name
+	switch options.Mode {
+	case protocol.InstallCopy:
+		result.Message = "The file is on the desktop"
+		return result, nil
+	case protocol.InstallManual:
+		m.screen.open(appName(name))
+		result.Message = "The installer is open. Go through it like your users do, then open the app"
+		return result, nil
+	}
 	progress("Unpacking " + name)
+	if strings.Contains(name, "wait-install") {
+		progress(`The installer waits for a click in the window "Setup"`)
+		if err := sleep(ctx, pace(name, time.Second)); err != nil {
+			return result, err
+		}
+		return result, protocol.Errorf("installer_waiting", `The installer waits for a click in the window "Setup" and does not go on by itself. It is still open on the screen`)
+	}
 	if err := sleep(ctx, pace(name, 400*time.Millisecond)); err != nil {
 		return result, err
 	}
+	for _, line := range []string{"Running: " + path + " /S", "Copying files", "Copying is done"} {
+		m.say(protocol.LogEntry{At: protocol.Now(), Level: "info", Source: "installer", Text: line})
+	}
 	if strings.Contains(name, "fail-install") {
-		return result, protocol.Errorf("installer_failed", "The installer ended with code 1603")
+		problem := protocol.Errorf("installer_failed", "The installer ended with exit code 1603: a step of the installation failed")
+		problem.Details = []string{"Action start 10:20:01: InstallFiles.", "Error 1921. Service 'Example' could not be stopped.", "Action ended 10:20:02: InstallFiles. Return value 3."}
+		return result, problem
 	}
 	m.note("installer", "Installed "+path)
 	code := 0
-	return protocol.InstallResult{ExitCode: &code, Apps: []protocol.App{{ID: name, Name: appName(name)}}}, nil
+	app := protocol.App{ID: name, Name: appName(name)}
+	m.mu.Lock()
+	m.apps = append(slices.DeleteFunc(m.apps, func(one protocol.App) bool { return one.ID == app.ID }), app)
+	m.mu.Unlock()
+	result.ExitCode, result.Apps = &code, []protocol.App{app}
+	return result, nil
+}
+
+// Apps implements host.Machine.
+func (m *machine) Apps(context.Context) ([]protocol.App, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Clone(m.apps), nil
+}
+
+// Uninstall implements host.Machine.
+func (m *machine) Uninstall(ctx context.Context, options protocol.UninstallParams) (result protocol.UninstallResult, err error) {
+	if err := sleep(ctx, pace(options.App, 200*time.Millisecond)); err != nil {
+		return result, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	at := slices.IndexFunc(m.apps, func(one protocol.App) bool { return one.ID == options.App })
+	switch {
+	case at < 0:
+		return result, protocol.Errorf(protocol.CodeNotFound, "This app is not installed")
+	case strings.Contains(options.App, "fail-uninstall"):
+		return result, protocol.Errorf("uninstall_failed", "The uninstaller ended with exit code 1")
+	}
+	m.apps = slices.Delete(m.apps, at, at+1)
+	code := 0
+	return protocol.UninstallResult{ExitCode: &code}, nil
 }
 
 func appName(file string) string {
@@ -160,7 +226,9 @@ func (m *machine) Launch(ctx context.Context, options protocol.LaunchParams) (se
 		return seen, err
 	}
 	if strings.Contains(name, "fail-launch") {
-		return seen, protocol.Errorf("app_ended", "The app ended after 0.2 seconds with code 1")
+		problem := protocol.Errorf("app_ended", "It ended right away with exit code 1")
+		problem.Details = []string{"Error: Cannot find module 'example'"}
+		return seen, problem
 	}
 	at := protocol.Now()
 	m.spec.Log(protocol.Connection{
@@ -177,7 +245,22 @@ func (m *machine) Launch(ctx context.Context, options protocol.LaunchParams) (se
 		}, nil
 	}
 	m.screen.open(appName(name))
-	return host.Seen{Outcome: protocol.Opened, Window: &protocol.Window{Title: appName(name), Program: name}}, nil
+	return host.Seen{Outcome: protocol.Opened, Window: &protocol.Window{Title: appName(name), Program: name}, After: m.after(name)}, nil
+}
+
+// crashTime is how long an app that crashes later stays open.
+const crashTime = 2 * time.Second
+
+func (m *machine) after(name string) func(context.Context, func(protocol.Window)) error {
+	return func(ctx context.Context, _ func(protocol.Window)) error {
+		if !strings.Contains(name, "crash-later") {
+			return nil
+		}
+		if err := sleep(ctx, crashTime); err != nil {
+			return err
+		}
+		return protocol.Errorf("app_crashed", "It crashed after 2 seconds: it used memory that does not belong to it (0xC0000005)")
+	}
 }
 
 // Run implements host.Machine.

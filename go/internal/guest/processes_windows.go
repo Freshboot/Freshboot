@@ -57,12 +57,41 @@ func programName(id int) string {
 }
 
 func handleName(handle windows.Handle) string {
+	path := handlePath(handle)
+	if path == "" {
+		return ""
+	}
+	return helper.Clean(filepath.Base(path), 256)
+}
+
+func handlePath(handle windows.Handle) string {
 	path := make([]uint16, 1024)
 	size := uint32(len(path))
 	if windows.QueryFullProcessImageName(handle, 0, &path[0], &size) != nil {
 		return ""
 	}
-	return helper.Clean(filepath.Base(windows.UTF16ToString(path[:size])), 256)
+	return helper.Clean(windows.UTF16ToString(path[:size]), 4096)
+}
+
+// detail adds what is only wanted in a list for the host.
+func detail(one *helper.Process) {
+	handle, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(one.ID))
+	if err != nil {
+		return
+	}
+	defer func() { _ = windows.CloseHandle(handle) }()
+	one.Path = handlePath(handle)
+	var started, ended, kernel, user windows.Filetime
+	if windows.GetProcessTimes(handle, &started, &ended, &kernel, &user) == nil {
+		for _, spent := range []windows.Filetime{kernel, user} {
+			// These count 100 ns, not a date.
+			one.Work += (int64(spent.HighDateTime)<<32 | int64(spent.LowDateTime)) / 10_000
+		}
+	}
+	var moved windows.IO_COUNTERS
+	if _, err := ask(procGetProcessIoCounters, uintptr(handle), pointer(&moved)); err == nil {
+		one.Work += int64((moved.ReadTransferCount + moved.WriteTransferCount) >> 10)
+	}
 }
 
 func killProcess(id int) {

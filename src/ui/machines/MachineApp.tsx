@@ -1,23 +1,32 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { buildLabel } from "@/apps/actions";
-import { Button } from "@/components/button";
+import { buildLabel, useCanChange } from "@/apps/actions";
+import { Button, IconButton } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
+import { ErrorLine } from "@/components/form-row";
 import {
   GlobeIcon,
   PackageIcon,
+  PinIcon,
+  SearchIcon,
   SyncIcon,
+  TrashIcon,
   UploadIcon,
 } from "@/components/icons";
 import { List, ListRow } from "@/components/list";
-import { get } from "@/lib/api";
+import { useLoad } from "@/data/use-load";
+import { ask, get } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { pickFiles } from "@/lib/pick-files";
-import { Build } from "@/types/apps";
-import { Operation, type Machine, type Test } from "@/types/tests";
+import { attempt } from "@/settings/save";
+import { App, Build, defaultOpenSettings } from "@/types/apps";
+import { hostMethods } from "@/types/host-protocol";
+import type { Machine, Operation, Test } from "@/types/tests";
 import { act, openInstalled, operationProblem } from "./send-files";
 import { useTimeline } from "./use-timeline";
+
+const Installed = hostMethods["machine.apps"].result;
 
 /** The build of a test. Null when it has none or it was deleted. */
 function useBuild(id: string | undefined) {
@@ -33,35 +42,26 @@ function useBuild(id: string | undefined) {
   return build;
 }
 
-/** The apps installers added since the machine was clean, as they said it. */
+/** What can be opened and was not there when the machine was clean. */
 function useInstalled(machine: Machine) {
   const { entries } = useTimeline(machine.test, machine.id);
-  const done = (entries ?? [])
-    .filter(
-      ({ run, operation }) =>
-        run === machine.state.run &&
-        operation?.kind === "install" &&
-        operation.state === "done",
-    )
-    .map(({ operation }) => operation!.id)
-    .join(" ");
-  const [apps, setApps] = useState<{ id: string; name: string }[]>([]);
+  // A person may install something too, so every change is worth a look.
+  const changes = (entries ?? []).filter(
+    ({ run, operation }) =>
+      run === machine.state.run &&
+      (operation?.kind === "install" || operation?.kind === "uninstall") &&
+      operation.state !== "running",
+  ).length;
+  const { run } = machine.state;
+  const found = useLoad(`/machines/${machine.id}/apps`, Installed);
+  const { reload } = found;
+  const [seen, setSeen] = useState(`${run} ${changes}`);
   useEffect(() => {
-    let current = true;
-    const ids = done ? done.split(" ") : [];
-    Promise.all(ids.map((id) => get(`/operations/${id}`, Operation))).then(
-      (all) => {
-        if (!current) return;
-        const found = all.flatMap((one) =>
-          one.kind === "install" ? (one.result?.apps ?? []) : [],
-        );
-        setApps([...new Map(found.map((app) => [app.id, app])).values()]);
-      },
-      () => {},
-    );
-    return () => void (current = false);
-  }, [done]);
-  return apps;
+    if (seen === `${run} ${changes}`) return;
+    setSeen(`${run} ${changes}`);
+    reload();
+  }, [seen, run, changes, reload]);
+  return found;
 }
 
 /** The app that is tested on a machine: open it or install it once more. */
@@ -77,6 +77,14 @@ export function MachineApp({
   const { t } = useTranslation();
   const build = useBuild(test.setup.build);
   const installed = useInstalled(machine);
+  const apps = installed.data?.apps ?? [];
+  const system = machine.system.id;
+  const { data: app } = useLoad(build ? `/apps/${build.app.id}` : null, App, [
+    "app.changed",
+  ]);
+  const settings = app?.install[system] ?? defaultOpenSettings;
+  const canChange = useCanChange();
+  const mayPin = app !== null && canChange(app) && !build?.url;
   const [doing, setDoing] = useState<string | null>(null);
   const busy =
     doing !== null ||
@@ -100,6 +108,29 @@ export function MachineApp({
       if (install.state !== "done") return install;
       return openInstalled(machine.id, install);
     });
+
+  const uninstall = (id: string, name: string) =>
+    run(`-${id}`, async () => {
+      const operation = await act(machine.id, "uninstall", { app: id });
+      if (operation.state === "done") {
+        toast.success(t("machineApp.uninstalled", { name }), {
+          description:
+            operation.kind === "uninstall"
+              ? operation.result?.message
+              : undefined,
+        });
+      }
+      return operation;
+    });
+  const pin = (open: string | null) =>
+    attempt(t, () =>
+      ask(
+        "PUT",
+        `/apps/${build?.app.id}/install/${system}`,
+        { ...settings, open },
+        App,
+      ),
+    );
 
   const url = build?.url;
   return (
@@ -137,41 +168,87 @@ export function MachineApp({
           </span>
         </>
       ) : (
-        !installed.length && (
+        !apps.length && (
           <EmptyState
             icon={PackageIcon}
             title={t("machineApp.none")}
             hint={t("machineApp.noneHint")}
             action={
-              <Button onClick={() => void pickFiles().then(onFiles)}>
-                <UploadIcon />
-                {t("files.send")}
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={() => void pickFiles().then(onFiles)}>
+                  <UploadIcon />
+                  {t("files.send")}
+                </Button>
+                <Button onClick={installed.reload}>
+                  <SearchIcon />
+                  {t("machineApp.look")}
+                </Button>
+              </div>
             }
           />
         )
       )}
-      <List label={t("machineApp.installed")}>
-        {installed.map((app) => (
-          <ListRow
-            key={app.id}
-            icon={<PackageIcon />}
-            title={app.name}
-            actions={
-              <Button
-                aria-label={t("machineApp.open", { name: app.name })}
-                busy={doing === app.id}
-                disabled={busy && doing !== app.id}
-                onClick={() =>
-                  void run(app.id, () => launch({ kind: "app", id: app.id }))
-                }
-              >
-                {t("apps.open")}
-              </Button>
+      {(build || apps.length > 0) && (
+        <section className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-strong">{t("machineApp.installed")}</h2>
+            <IconButton label={t("machineApp.look")} onClick={installed.reload}>
+              <SearchIcon />
+            </IconButton>
+          </div>
+          {installed.error && <ErrorLine>{installed.error}</ErrorLine>}
+          <List
+            label={t("machineApp.installed")}
+            empty={
+              <p className="p-2 text-fg-dim">
+                {installed.data ? t("machineApp.nothing") : t("common.loading")}
+              </p>
             }
-          />
-        ))}
-      </List>
+          >
+            {apps.map(({ id, name }) => (
+              <ListRow
+                key={id}
+                icon={<PackageIcon />}
+                title={name}
+                actions={
+                  <>
+                    {mayPin && (apps.length > 1 || settings.open === name) && (
+                      <IconButton
+                        label={t("machineApp.openFirst", { name })}
+                        aria-pressed={settings.open === name}
+                        onClick={() =>
+                          void pin(settings.open === name ? null : name)
+                        }
+                      >
+                        <PinIcon />
+                      </IconButton>
+                    )}
+                    <IconButton
+                      label={t("machineApp.uninstall", { name })}
+                      busy={doing === `-${id}`}
+                      disabled={busy && doing !== `-${id}`}
+                      onClick={() => void uninstall(id, name)}
+                    >
+                      <TrashIcon />
+                    </IconButton>
+                    <Button
+                      variant="ghost"
+                      aria-label={t("machineApp.open", { name })}
+                      busy={doing === id}
+                      disabled={busy && doing !== id}
+                      onClick={() =>
+                        void run(id, () => launch({ kind: "app", id }))
+                      }
+                    >
+                      {t("apps.open")}
+                    </Button>
+                  </>
+                }
+              />
+            ))}
+          </List>
+        </section>
+      )}
     </div>
   );
 }

@@ -600,6 +600,32 @@ it("a result link shows the parts that were picked", async () => {
   expect((await guest.of("POST /close")).status).toBe(404);
 });
 
+it("shows the lines of a failure only with the log", async () => {
+  const { server, host, share, first, ada } = await start();
+  host.say(first, {
+    state: "failed",
+    step: "installing",
+    code: "installer_failed",
+    message: "The installer ended with exit code 1603",
+    details: ["a secret line"],
+    usable: true,
+  });
+  await expect.poll(() => ada.state(first)).toBe("failed");
+  const seen = async (terms: object) => {
+    const { link } = await share({ machine: first, ...terms });
+    const guest = await openLink(server, link);
+    return JSON.stringify((await guest.of("GET ")).body);
+  };
+  const without = await seen({ kind: "result", shows: ["screenshots"] });
+  expect(without).toContain("exit code 1603");
+  expect(without).not.toContain("a secret line");
+  const live = await seen({ after: ["logs"] });
+  expect(live).toContain("exit code 1603");
+  expect(live).not.toContain("a secret line");
+  const withLog = await seen({ kind: "result", shows: ["logs"] });
+  expect(withLog).toContain("a secret line");
+});
+
 it("shows the edited copy of a screenshot, never the original", async () => {
   const { server, host, share, ada, test, first } = await start();
   // The smallest PNG there is.

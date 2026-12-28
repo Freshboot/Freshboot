@@ -54,7 +54,35 @@ func readProcess(id int) (process, bool) {
 	}
 	parent, _ := strconv.Atoi(fields[1])
 	started, _ := strconv.ParseUint(fields[19], 10, 64)
-	return process{helper.Process{ID: id, Parent: parent, Name: programName(id)}, started}, true
+	ticks := func(at int) int64 { n, _ := strconv.ParseInt(fields[at], 10, 64); return n }
+	return process{helper.Process{
+		ID: id, Parent: parent, Name: programName(id),
+		// A tick is 10 ms on every Linux we have.
+		Work: (ticks(11) + ticks(12)) * 10,
+	}, started}, true
+}
+
+// detail adds what is only wanted in a list for the host.
+func detail(one *helper.Process) {
+	one.Path = processPath(one.ID)
+	one.Work += movedKB(one.ID)
+}
+
+func processPath(id int) string {
+	path, _ := os.Readlink("/proc/" + strconv.Itoa(id) + "/exe")
+	return helper.Clean(strings.TrimSuffix(path, " (deleted)"), 4096)
+}
+
+// movedKB is what a process read and wrote. Only root sees it for all of them.
+func movedKB(id int) (total int64) {
+	counts, _ := os.ReadFile("/proc/" + strconv.Itoa(id) + "/io")
+	for line := range strings.Lines(string(counts)) {
+		if name, value, _ := strings.Cut(line, ":"); name == "rchar" || name == "wchar" {
+			n, _ := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+			total += n >> 10
+		}
+	}
+	return total
 }
 
 // programName is the file name of a program, or the name of the script when

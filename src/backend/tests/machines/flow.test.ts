@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import type { Operation, Test } from "../../../types/tests.ts";
+import { Problem } from "../../http/errors.ts";
 import { debian, person, playHost } from "../lib/machines.ts";
 import { addHost, testServer } from "../lib/server.ts";
 
@@ -335,4 +336,46 @@ it("says what is wrong with a new test", async () => {
   expect(await code({ timeZone: "Mars/Base" })).toBe("bad_request");
   expect(await code({ lifetimeSeconds: 7201 })).toBe("bad_request");
   expect((await me.must("GET /tests")).items).toEqual([]);
+});
+
+it("lists what was installed and uninstalls it", async () => {
+  const app = { id: "user\\Demo.lnk", name: "Demo" };
+  let gone = false;
+  const answers = {
+    "machine.apps": () => ({ apps: gone ? [] : [app] }),
+    "machine.uninstall": ({ app: asked }: { app: string }) => {
+      if (asked !== app.id) {
+        return new Problem("not_found", "This app is not installed");
+      }
+      gone = true;
+      return { exitCode: 0 };
+    },
+  };
+  const { me, id } = await ready({ answers });
+  expect(await me.must(`GET /machines/${id}/apps`)).toEqual({ apps: [app] });
+  const wrong = await me.must(`POST /machines/${id}/uninstall`, { app: "x" });
+  expect(wrong).toMatchObject({
+    kind: "uninstall",
+    state: "failed",
+    error: { code: "not_found" },
+  });
+  const done = await me.must(`POST /machines/${id}/uninstall`, { app: app.id });
+  expect(done).toMatchObject({ state: "done", result: { exitCode: 0 } });
+  expect(await me.must(`GET /machines/${id}/apps`)).toEqual({ apps: [] });
+});
+
+it("keeps the lines that explain a failure", async () => {
+  const { host, me, id } = await ready();
+  const details = ["Error 1921.", "Return value 3."];
+  host.say(id, {
+    state: "failed",
+    step: "installing",
+    code: "installer_failed",
+    message: "The installer ended with exit code 1603",
+    details,
+    usable: true,
+  });
+  await expect
+    .poll(async () => (await me.machine(id)).failure)
+    .toMatchObject({ code: "installer_failed", details });
 });

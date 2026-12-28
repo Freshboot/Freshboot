@@ -71,6 +71,79 @@ type Install = HostParams<"machine.install">;
 type Launch = HostParams<"machine.launch">;
 
 describe("a test with a build", () => {
+  test("lets the host copy its file while the machine starts", async () => {
+    const { server, host, open, calls, installs } = await start();
+    await open(await addDeb(server));
+    await expect.poll(() => calls.length).toBe(2);
+    const [opened] = host.sent("machine.open");
+    const { file: early } = opened?.params as HostParams<"machine.open">;
+    const { file } = installs()[0]?.params as Install;
+    expect(early).toMatchObject({
+      folder: "downloads",
+      file: { name: "hello.deb", sha256: file.sha256 },
+    });
+    // The host has it now, so nobody can fetch it there any more.
+    const after = await fetch(`${server.url}${early?.file.path}`, {
+      headers: { Authorization: `Bearer ${server.services.hostToken}` },
+    });
+    expect(after.status).toBe(404);
+  });
+
+  test("tells the host what the file is", async () => {
+    const { server, open, installs } = await start();
+    const build = await addDeb(server);
+    await open(build);
+    await expect.poll(() => installs().length).toBe(1);
+    expect(installs()[0]?.params).toMatchObject({
+      kind: "deb",
+      app: build.app.name,
+    });
+  });
+
+  test("installs the way that was chosen for it", async () => {
+    const { server, host, me, open, launches, installs } = await start(() => ({
+      apps: [],
+      message: "The file is on the desktop",
+    }));
+    const build = await addDeb(server);
+    const copied = await open(build, { install: "copy" });
+    expect(copied.setup.install).toBe("copy");
+    await expect
+      .poll(async () => (await me.timeline(copied.id)).at(-1)?.operation?.state)
+      .toBe("done");
+    expect(installs()[0]?.params).toMatchObject({ mode: "copy" });
+    const [opened] = host.sent("machine.open");
+    expect(opened?.params).toMatchObject({ file: { folder: "desktop" } });
+
+    // The next test starts with the same choice, on this system only.
+    const { install } = await me.must(`GET /apps/${build.app.id}`);
+    expect(install["debian-13"]).toMatchObject({ mode: "copy" });
+    expect(Object.keys(install)).toEqual(["debian-13"]);
+    await open(build);
+    await expect.poll(() => installs().length).toBe(2);
+    expect(installs()[1]?.params).toMatchObject({ mode: "copy" });
+    expect(launches()).toEqual([]);
+  });
+
+  test("leaves an installer nobody knows to the person", async () => {
+    const { server, me, open, launches } = await start(() => ({
+      apps: [],
+      message: "It is open for you",
+    }));
+    const build = await addDeb(server);
+    await me.must(`PUT /apps/${build.app.id}/install/debian-13`, {
+      mode: "quiet",
+      arguments: [],
+      open: "/usr/bin/hello",
+      waitSeconds: 60,
+    });
+    const test = await open(build);
+    await expect
+      .poll(async () => (await me.timeline(test.id)).at(-1)?.operation?.state)
+      .toBe("done");
+    expect(launches()).toEqual([]);
+  });
+
   test("installs its file and opens the app", async () => {
     const { server, open, me, calls, installs } = await start();
     const test = await open(await addDeb(server));

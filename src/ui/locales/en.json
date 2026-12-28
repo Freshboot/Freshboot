@@ -77,7 +77,8 @@
       "command": "Running a command",
       "put_file": "Copying a file",
       "screenshot": "Taking a screenshot",
-      "logs": "Collecting logs"
+      "logs": "Collecting logs",
+      "uninstall": "Uninstalling an app"
     },
     "uploading": "Uploading {{name}}",
     "downloading": "Downloading {{name}}"
@@ -286,16 +287,18 @@
       "system": "System",
       "changed": "{{name}} (changed)",
       "mode": "Install",
-      "quiet": "By itself",
-      "manual": "By hand",
+      "quiet": "Install for me",
+      "manual": "Let me do it",
+      "copy": "Only copy the file",
       "modeHint": {
         "quiet": "The installer runs without questions, then the app opens",
-        "manual": "The installer opens and you click through it"
+        "manual": "The file is on the desktop and its installer is open, like your users see it",
+        "copy": "The file is on the desktop and nothing is opened"
       },
       "arguments": "Installer options",
       "argumentsHint": "One per line, like /S",
       "open": "What to open",
-      "openHint": "A path in the machine. Empty opens what the installer added",
+      "openHint": "The name of an app the installer adds, or a path in the machine. Empty takes the best match",
       "wait": "Seconds to wait",
       "waitHint": "How long to look for a window of the app",
       "reset": "Use the defaults"
@@ -343,6 +346,8 @@
     "openNone": "Open",
     "cancel": "Don't wait",
     "options": "Options",
+    "installAsBefore": "As set in the app",
+    "installMixed": "The chosen systems install it in different ways",
     "name": "Name",
     "clean": "Clean machines",
     "size": "Size of {{system}}",
@@ -1142,7 +1147,8 @@
       "command": "Run {{name}}",
       "put_file": "Copy {{name}}",
       "screenshot": "Screenshot",
-      "logs": "Collect logs"
+      "logs": "Collect logs",
+      "uninstall": "Uninstall {{name}}"
     },
     "window": "Window: {{title}}",
     "note": "Note",
@@ -1179,6 +1185,7 @@
   },
   "logs": {
     "collect": "Get logs",
+    "telling": "Lines that say the most",
     "none": "No logs yet",
     "noneHint": "They come from the system and from what Freshboot did in it",
     "at": "From {{time}}",
@@ -1204,7 +1211,12 @@
     "file": "File",
     "again": "Install again",
     "installed": "Installed",
+    "look": "Look for installed apps",
+    "nothing": "Nothing new is installed",
     "open": "Open {{name}}",
+    "openFirst": "Always open {{name}} after installing",
+    "uninstall": "Uninstall {{name}}",
+    "uninstalled": "{{name}} is uninstalled",
     "page": "Open {{url}}"
   },
   "follow": {

@@ -52,6 +52,9 @@ type Client interface {
 	// returns false or ctx ends.
 	WatchWindows(ctx context.Context, each func([]Window) bool) error
 	Processes(ctx context.Context) ([]Process, error)
+	// Apps lists what is installed: what the start menu has and what can be
+	// removed again.
+	Apps(ctx context.Context) ([]App, error)
 	// Watch waits until a process and its children have ended, and tells about
 	// each one when it ends.
 	Watch(ctx context.Context, process int, each func(Ended)) error
@@ -75,6 +78,10 @@ type Client interface {
 
 // ErrCantTell means the system has no way to answer. It is shown as unknown.
 var ErrCantTell = protocol.Errorf(protocol.CodeNotSupported, "This system can't tell")
+
+// ErrNeedsAdmin means Windows only starts this program with the rights of an
+// administrator.
+var ErrNeedsAdmin = protocol.Errorf("needs_admin", "This program needs the rights of an administrator")
 
 // Identity makes a copy different from all other copies.
 type Identity struct {
@@ -107,6 +114,9 @@ type Facts struct {
 type Command struct {
 	// Line goes to sh or cmd.exe. Empty means a shell, with a Terminal.
 	Line string
+	// Direct starts the program at the beginning of Line without cmd.exe, so
+	// nothing in a file name means anything. Linux has quotes for that.
+	Direct bool
 	// As is protocol.AsUser or protocol.AsAdmin.
 	As             string
 	Stdin          io.Reader
@@ -134,6 +144,12 @@ type Window struct {
 	Width   int  `json:"width"`
 	Height  int  `json:"height"`
 	Visible bool `json:"visible"`
+	// Class is what the program calls this kind of window. On Linux it is often
+	// the id of the app.
+	Class string `json:"class,omitzero"`
+	// Message is the text when it is only a box with a message and buttons, and
+	// the system can tell. A box without text it can read has a space.
+	Message string `json:"message,omitzero"`
 }
 
 // Process is a running program.
@@ -141,6 +157,43 @@ type Process struct {
 	ID     int    `json:"id"`
 	Parent int    `json:"parent"`
 	Name   string `json:"name"`
+	// Path is the program file, empty when the system does not say.
+	Path string `json:"path,omitzero"`
+	// Work grows while the process does something: milliseconds of processor
+	// time and KB that it read and wrote.
+	Work int64 `json:"work,omitzero"`
+}
+
+// Kinds of App.
+const (
+	// AppMenu is something the start menu opens.
+	AppMenu = "menu"
+	// AppPackage is something the system can remove.
+	AppPackage = "package"
+	AppService = "service"
+)
+
+// App is something that is installed.
+type App struct {
+	Kind string `json:"kind"`
+	// ID opens an AppMenu with Open. The others have their name in the system.
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Path is the program it starts, Folder where the rest of it is. Either is
+	// empty when the system does not say.
+	Path   string `json:"path,omitzero"`
+	Folder string `json:"folder,omitzero"`
+	// File is the entry itself on Linux. The package it belongs to is the app.
+	File string `json:"file,omitzero"`
+	// Hidden is for what is not meant to be opened by people, like an entry that
+	// removes the app.
+	Hidden bool `json:"hidden,omitzero"`
+	// Remove is the command that removes an AppPackage on Windows, and Quietly
+	// says that it asks nothing.
+	Remove  string `json:"remove,omitzero"`
+	Quietly bool   `json:"quietly,omitzero"`
+	// Version is only there to notice an update.
+	Version string `json:"version,omitzero"`
 }
 
 // Ended says how a process ended.

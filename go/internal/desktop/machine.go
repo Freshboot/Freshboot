@@ -6,11 +6,11 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"fmt"
 	"io"
 	"sync"
 	"time"
 
+	"github.com/Freshboot/Freshboot/go/internal/apps"
 	"github.com/Freshboot/Freshboot/go/internal/helper"
 	"github.com/Freshboot/Freshboot/go/internal/host"
 	"github.com/Freshboot/Freshboot/go/internal/netwall"
@@ -28,6 +28,8 @@ type machine struct {
 	wall   netwall.Link
 	helper *helper.Link
 	screen *display
+	system protocol.System
+	apps   *apps.Machine
 	// ctx ends with the machine, and work is what runs until then.
 	ctx  context.Context
 	stop context.CancelFunc
@@ -71,7 +73,21 @@ func (m *machine) Ready(ctx context.Context, setup host.Setup) error {
 		return m.explain(err)
 	}
 	m.work.Go(func() { m.screen.run(m.ctx) })
+	m.apps = apps.New(m.ctx, m.helper, m.system, setup.Note)
+	m.work.Go(m.remember)
 	return nil
+}
+
+// remember notes what a new machine has, for a person who installs something by
+// hand. It waits until the machine has nothing better to do.
+func (m *machine) remember() {
+	select {
+	case <-m.ctx.Done():
+	case <-time.After(2 * helper.IdentityRest):
+		ctx, cancel := context.WithTimeout(m.ctx, helperTime)
+		defer cancel()
+		_ = m.apps.Remember(ctx)
+	}
 }
 
 // explain adds why the machine ended, when that is why something failed.
@@ -114,48 +130,27 @@ func (m *machine) ListFiles(ctx context.Context, path string) (protocol.ListFile
 	return m.helper.ListFiles(ctx, path)
 }
 
-// Install implements host.Machine.
-func (m *machine) Install(context.Context, string, protocol.InstallParams, func(string)) (none protocol.InstallResult, err error) {
-	return none, protocol.Errorf(protocol.CodeNotSupported, "This version can't install apps by itself")
+// Accepts implements host.Machine.
+func (m *machine) Accepts(options protocol.InstallParams) error {
+	return apps.Accepts(m.system, options)
 }
 
-// Launch implements host.Machine. Only a window that was not there before
-// counts as opened.
-func (m *machine) Launch(ctx context.Context, options protocol.LaunchParams) (seen host.Seen, err error) {
-	before, err := m.helper.Windows(ctx)
-	cantTell := errors.Is(err, helper.ErrCantTell)
-	if err != nil && !cantTell {
-		return seen, err
-	}
-	if _, err := m.helper.Open(ctx, options.Target, options.Arguments); err != nil {
-		return seen, err
-	}
-	if cantTell {
-		return host.Seen{Outcome: protocol.Unverified, Message: "The app was started, but this system can't tell if it has a window"}, nil
-	}
-	old := map[string]bool{}
-	for _, window := range before {
-		old[window.ID] = window.Visible
-	}
-	seen = host.Seen{
-		Outcome: protocol.NoWindow,
-		Message: fmt.Sprintf("The app was started but showed no window for %d seconds", options.TimeoutSeconds),
-	}
-	look, cancel := context.WithTimeout(ctx, time.Duration(options.TimeoutSeconds)*time.Second)
-	defer cancel()
-	err = m.helper.WatchWindows(look, func(windows []helper.Window) bool {
-		for _, window := range windows {
-			if window.Visible && !old[window.ID] {
-				seen = host.Seen{Outcome: protocol.Opened, Window: &protocol.Window{Title: window.Title, Program: window.Program}}
-				return false
-			}
-		}
-		return true
-	})
-	if err != nil && look.Err() == nil {
-		return host.Seen{}, err
-	}
-	return seen, ctx.Err()
+// Install implements host.Machine.
+func (m *machine) Install(ctx context.Context, path string, options protocol.InstallParams, progress func(string)) (protocol.InstallResult, error) {
+	return m.apps.Install(ctx, path, options, progress)
+}
+
+// Launch implements host.Machine.
+func (m *machine) Launch(ctx context.Context, options protocol.LaunchParams) (host.Seen, error) {
+	return m.apps.Launch(ctx, options)
+}
+
+// Apps implements host.Machine.
+func (m *machine) Apps(ctx context.Context) ([]protocol.App, error) { return m.apps.Added(ctx) }
+
+// Uninstall implements host.Machine.
+func (m *machine) Uninstall(ctx context.Context, options protocol.UninstallParams) (protocol.UninstallResult, error) {
+	return m.apps.Uninstall(ctx, options)
 }
 
 // Run implements host.Machine.

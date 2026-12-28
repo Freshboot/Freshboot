@@ -1,0 +1,33 @@
+{
+  "from": "server",
+  "method": "machine.uninstall",
+  "request": {
+    "type": "request",
+    "id": "s_56",
+    "method": "machine.uninstall",
+    "params": {
+      "machine": "m_7K2QX4",
+      "app": "demo.desktop",
+      "timeoutSeconds": 600
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_56",
+      "result": {
+        "exitCode": 3010,
+        "message": "It is uninstalled, and Windows wants a restart before everything is gone"
+      }
+    },
+    {
+      "type": "response",
+      "id": "s_56",
+      "error": {
+        "code": "uninstall_failed",
+        "message": "The uninstaller ended with exit code 1",
+        "details": ["Error 1921. Service 'Demo' could not be stopped."]
+      }
+    }
+  ]
+}

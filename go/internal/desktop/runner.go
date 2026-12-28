@@ -190,7 +190,7 @@ func (r *Runner) open(ctx context.Context, image vm.Image, spec host.Spec) (*mac
 }
 
 func (r *Runner) connect(v *vm.VM, spec host.Spec) (_ *machine, err error) {
-	m := &machine{vm: v, helper: helper.New(v.Helper())}
+	m := &machine{vm: v, helper: helper.New(v.Helper()), system: spec.System}
 	m.ctx, m.stop = context.WithCancel(context.Background())
 	// Nothing left the machine so far, its frames wait in the socket.
 	if m.wall, err = r.wall.Attach(v.Network(), spec.Network, spec.Log); err != nil {

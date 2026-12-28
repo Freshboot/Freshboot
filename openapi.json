@@ -6778,6 +6778,14 @@
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{1,64}$"
                   },
+                  "install": {
+                    "type": "string",
+                    "enum": [
+                      "quiet",
+                      "manual",
+                      "copy"
+                    ]
+                  },
                   "systems": {
                     "minItems": 1,
                     "maxItems": 100,
@@ -7773,7 +7781,8 @@
                     "type": "string",
                     "enum": [
                       "quiet",
-                      "manual"
+                      "manual",
+                      "copy"
                     ]
                   },
                   "arguments": {
@@ -7792,6 +7801,159 @@
                     "maximum": 3600
                   }
                 }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{id}/apps": {
+      "get": {
+        "operationId": "getMachinesIdApps",
+        "tags": [
+          "Machines"
+        ],
+        "summary": "The apps that were installed on a machine",
+        "description": "Everything that can be opened and was not there when the machine was new, also when a person installed it.\n\nNeeds the role member or admin.\n\nYour own tests. An admin can also use those of others.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "apps": {
+                      "maxItems": 100,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "maxLength": 1024
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 500
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "apps"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{id}/uninstall": {
+      "post": {
+        "operationId": "postMachinesIdUninstall",
+        "tags": [
+          "Machines"
+        ],
+        "summary": "Uninstalls an app",
+        "description": "It only ends well when the app is gone. It answers with 200 when it is over, and `state` says how it went. After `wait` seconds it answers with 202, then follow it with GET /api/v1/operations/{id}.\n\nNeeds the role member or admin.\n\nYour own tests. An admin can also use those of others.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 120
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "app": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1024
+                  },
+                  "timeoutSeconds": {
+                    "default": 600,
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3600
+                  }
+                },
+                "required": [
+                  "app"
+                ]
               }
             }
           }
@@ -9398,7 +9560,8 @@
                                   "type": "string",
                                   "enum": [
                                     "quiet",
-                                    "manual"
+                                    "manual",
+                                    "copy"
                                   ]
                                 },
                                 "arguments": {
@@ -9709,7 +9872,8 @@
                             "type": "string",
                             "enum": [
                               "quiet",
-                              "manual"
+                              "manual",
+                              "copy"
                             ]
                           },
                           "arguments": {
@@ -10037,7 +10201,8 @@
                             "type": "string",
                             "enum": [
                               "quiet",
-                              "manual"
+                              "manual",
+                              "copy"
                             ]
                           },
                           "arguments": {
@@ -10257,7 +10422,8 @@
                     "type": "string",
                     "enum": [
                       "quiet",
-                      "manual"
+                      "manual",
+                      "copy"
                     ]
                   },
                   "arguments": {
@@ -10472,7 +10638,8 @@
                             "type": "string",
                             "enum": [
                               "quiet",
-                              "manual"
+                              "manual",
+                              "copy"
                             ]
                           },
                           "arguments": {
@@ -10776,7 +10943,8 @@
                             "type": "string",
                             "enum": [
                               "quiet",
-                              "manual"
+                              "manual",
+                              "copy"
                             ]
                           },
                           "arguments": {
@@ -10985,6 +11153,14 @@
                                   "message": {
                                     "type": "string",
                                     "maxLength": 2000
+                                  },
+                                  "details": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 1000
+                                    }
                                   }
                                 },
                                 "required": [
@@ -11131,6 +11307,14 @@
                                         "message": {
                                           "type": "string",
                                           "maxLength": 2000
+                                        },
+                                        "details": {
+                                          "maxItems": 20,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string",
+                                            "maxLength": 1000
+                                          }
                                         }
                                       },
                                       "required": [
@@ -11526,6 +11710,14 @@
                             "message": {
                               "type": "string",
                               "maxLength": 2000
+                            },
+                            "details": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 1000
+                              }
                             }
                           },
                           "required": [
@@ -11672,6 +11864,14 @@
                                   "message": {
                                     "type": "string",
                                     "maxLength": 2000
+                                  },
+                                  "details": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 1000
+                                    }
                                   }
                                 },
                                 "required": [
@@ -12024,6 +12224,14 @@
                             "message": {
                               "type": "string",
                               "maxLength": 2000
+                            },
+                            "details": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 1000
+                              }
                             }
                           },
                           "required": [
@@ -12170,6 +12378,14 @@
                                   "message": {
                                     "type": "string",
                                     "maxLength": 2000
+                                  },
+                                  "details": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 1000
+                                    }
                                   }
                                 },
                                 "required": [
@@ -12593,6 +12809,14 @@
                             "message": {
                               "type": "string",
                               "maxLength": 2000
+                            },
+                            "details": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 1000
+                              }
                             }
                           },
                           "required": [
@@ -12739,6 +12963,14 @@
                                   "message": {
                                     "type": "string",
                                     "maxLength": 2000
+                                  },
+                                  "details": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "maxLength": 1000
+                                    }
                                   }
                                 },
                                 "required": [
@@ -18037,6 +18269,14 @@
               "message": {
                 "type": "string",
                 "maxLength": 2000
+              },
+              "details": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
               }
             },
             "required": [
@@ -18298,6 +18538,14 @@
                     "message": {
                       "type": "string",
                       "maxLength": 2000
+                    },
+                    "details": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
                     }
                   },
                   "required": [
@@ -18567,6 +18815,14 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,64}$"
           },
+          "install": {
+            "type": "string",
+            "enum": [
+              "quiet",
+              "manual",
+              "copy"
+            ]
+          },
           "systems": {
             "minItems": 1,
             "maxItems": 100,
@@ -18810,6 +19066,14 @@
                   "message": {
                     "type": "string",
                     "maxLength": 2000
+                  },
+                  "details": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 1000
+                    }
                   }
                 },
                 "required": [
@@ -19292,6 +19556,10 @@
                   "parts"
                 ],
                 "additionalProperties": false
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 2000
               }
             },
             "required": [
@@ -19464,6 +19732,14 @@
               "message": {
                 "type": "string",
                 "maxLength": 2000
+              },
+              "details": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
               }
             },
             "required": [
@@ -19499,6 +19775,14 @@
               "message": {
                 "type": "string",
                 "maxLength": 2000
+              },
+              "details": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
               }
             },
             "required": [
@@ -19548,6 +19832,14 @@
               "message": {
                 "type": "string",
                 "maxLength": 2000
+              },
+              "details": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
               },
               "usable": {
                 "type": "boolean"
@@ -19823,6 +20115,14 @@
                           "message": {
                             "type": "string",
                             "maxLength": 2000
+                          },
+                          "details": {
+                            "maxItems": 20,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 1000
+                            }
                           }
                         },
                         "required": [
@@ -19841,6 +20141,7 @@
                     "enum": [
                       "install",
                       "launch",
+                      "uninstall",
                       "command",
                       "put_file",
                       "screenshot",
@@ -20092,6 +20393,14 @@
                       "message": {
                         "type": "string",
                         "maxLength": 2000
+                      },
+                      "details": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
                       }
                     },
                     "required": [
@@ -20140,6 +20449,10 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "message": {
+                        "type": "string",
+                        "maxLength": 2000
                       }
                     },
                     "required": [
@@ -20252,6 +20565,14 @@
                       "message": {
                         "type": "string",
                         "maxLength": 2000
+                      },
+                      "details": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
                       }
                     },
                     "required": [
@@ -20393,6 +20714,161 @@
                       "message": {
                         "type": "string",
                         "maxLength": 2000
+                      },
+                      "details": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "uninstall"
+              },
+              "result": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "exitCode": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "message": {
+                        "type": "string",
+                        "maxLength": 2000
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "machine",
+              "run",
+              "subject",
+              "state",
+              "startedAt",
+              "endedAt",
+              "by",
+              "error",
+              "kind",
+              "result"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "machine": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "run": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "subject": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "done",
+                  "failed",
+                  "timed_out",
+                  "not_supported",
+                  "cancelled",
+                  "unknown"
+                ]
+              },
+              "startedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "endedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "by": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                      },
+                      "message": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      "details": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
                       }
                     },
                     "required": [
@@ -20545,6 +21021,14 @@
                       "message": {
                         "type": "string",
                         "maxLength": 2000
+                      },
+                      "details": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
                       }
                     },
                     "required": [
@@ -20683,6 +21167,14 @@
                       "message": {
                         "type": "string",
                         "maxLength": 2000
+                      },
+                      "details": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
                       }
                     },
                     "required": [
@@ -20810,6 +21302,14 @@
                       "message": {
                         "type": "string",
                         "maxLength": 2000
+                      },
+                      "details": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
                       }
                     },
                     "required": [
@@ -21210,6 +21710,14 @@
                   "message": {
                     "type": "string",
                     "maxLength": 2000
+                  },
+                  "details": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 1000
+                    }
                   }
                 },
                 "required": [
@@ -21508,6 +22016,14 @@
                     "message": {
                       "type": "string",
                       "maxLength": 2000
+                    },
+                    "details": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
                     }
                   },
                   "required": [

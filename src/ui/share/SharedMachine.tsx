@@ -16,6 +16,7 @@ import { MachineScreen } from "@/machine-screen/MachineScreen";
 import { MachineThumbnail } from "@/machine-screen/MachineThumbnail";
 import { KeptPicture } from "@/machines/KeptPicture";
 import { ClosingSoon, MachineStateLine } from "@/machines/MachineState";
+import { WhatHappened } from "@/machines/WhatHappened";
 import { download } from "@/machines/use-machine-actions";
 import { useFileUrl } from "@/results/file-url";
 import { filesOf } from "@/results/files";
@@ -120,7 +121,8 @@ function Kept({ shared, machine }: { shared: Shared; machine: SharedMachine }) {
         )}
         {shown === "logs" &&
           (log ? (
-            <div className="flex h-full min-h-0 flex-col p-3">
+            <div className="flex h-full min-h-0 flex-col gap-2 p-3">
+              <WhatHappened machine={machine} />
               <LogView
                 key={log.id}
                 id={log.id}

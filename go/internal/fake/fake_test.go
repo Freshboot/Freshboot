@@ -101,6 +101,9 @@ func TestInstallAndLaunch(t *testing.T) {
 		"slow.deb":         {[]protocol.StateName{starting, ready, copying, installing, ready, opening, protocol.Opened}, "", ""},
 		"no-window.deb":    {[]protocol.StateName{starting, ready, copying, installing, ready, opening, protocol.NoWindow}, "", ""},
 		"fail-install.exe": {[]protocol.StateName{starting, ready, copying, installing, protocol.Failed}, "installer_failed", ""},
+		"wait-install.exe": {[]protocol.StateName{starting, ready, copying, installing, protocol.Failed}, "installer_waiting", ""},
+		"store.aab":        {[]protocol.StateName{starting, ready, protocol.Failed}, protocol.CodeNotSupported, ""},
+		"crash-later.exe":  {[]protocol.StateName{starting, ready, copying, installing, ready, opening, protocol.Opened, protocol.Failed}, "", ""},
 		"fail-launch.exe":  {[]protocol.StateName{starting, ready, copying, installing, ready, opening, protocol.Failed}, "", "app_ended"},
 	} {
 		t.Run(file, func(t *testing.T) {
@@ -119,11 +122,47 @@ func TestInstallAndLaunch(t *testing.T) {
 					if code(err) != want.launch {
 						t.Fatalf("launch: %v", err)
 					}
+					time.Sleep(crashTime + time.Second)
 				}
 				r.expect(want.states...)
 			})
 		})
 	}
+}
+
+func TestInstallByHandAndUninstall(t *testing.T) {
+	data := t.TempDir()
+	synctest.Test(t, func(t *testing.T) {
+		h, r := start(t, data)
+		open(t, h, "debian-13")
+		time.Sleep(openTime + time.Millisecond)
+		install := func(mode string) protocol.InstallResult {
+			t.Helper()
+			result, err := h.Install(t.Context(), protocol.InstallParams{Machine: "m", Mode: mode, File: protocol.FileRef{Name: "demo.deb"}, TimeoutSeconds: 60})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return result
+		}
+		for _, mode := range []string{protocol.InstallManual, protocol.InstallCopy} {
+			if result := install(mode); result.Message == "" || len(result.Apps) > 0 {
+				t.Errorf("%s gives %+v", mode, result)
+			}
+		}
+		app := install(protocol.InstallQuiet).Apps[0]
+		if added, err := h.Apps(t.Context(), protocol.MachineParams{Machine: "m"}); err != nil || len(added.Apps) != 1 || added.Apps[0] != app {
+			t.Errorf("added %+v %v", added, err)
+		}
+		remove := protocol.UninstallParams{Machine: "m", App: app.ID, TimeoutSeconds: 60}
+		if _, err := h.Uninstall(t.Context(), remove); err != nil {
+			t.Error(err)
+		}
+		if _, err := h.Uninstall(t.Context(), remove); code(err) != protocol.CodeNotFound {
+			t.Errorf("a second time: %v", err)
+		}
+		const ready, copying, installing = protocol.Ready, protocol.Copying, protocol.Installing
+		r.expect(protocol.Starting, ready, copying, installing, ready, copying, ready, copying, installing, ready)
+	})
 }
 
 func TestStartTimes(t *testing.T) {

@@ -60,6 +60,7 @@ func listWindows() ([]helper.Window, error) {
 		window := &windows[i]
 		// The program behind the process is the same everywhere, window classes
 		// are not.
+		window.Class = helper.Clean(window.Program, 256)
 		if window.Process > 0 {
 			if name := programName(window.Process); name != "" {
 				window.Program = name

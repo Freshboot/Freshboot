@@ -1,4 +1,5 @@
 import type { Limits } from "@/types/accounts";
+import type { InstallMode } from "@/types/host-protocol";
 import { networkPresets } from "@/types/network";
 import type { NewTest, SystemOffer } from "@/types/tests";
 import type { z } from "zod";
@@ -15,6 +16,8 @@ export interface Options {
   network: NetworkChoice;
   /** Off asks the server not to record, on leaves it to the server. */
   record: boolean;
+  /** Null is as set in the app. */
+  install: InstallMode | null;
   /** Zero is the longest the server allows. */
   minutes: number;
   private: boolean;
@@ -27,6 +30,7 @@ export const noOptions: Options = {
   sizes: {},
   network: "default",
   record: true,
+  install: null,
   minutes: 0,
   private: false,
   host: "",
@@ -60,7 +64,7 @@ export function newTestOf(
   systems: SystemOffer[],
   options: Options,
 ): z.input<typeof NewTest> {
-  const { network, minutes, sizes, record } = options;
+  const { network, minutes, sizes, record, install } = options;
   const { language } = navigator;
   return {
     name: (options.name.trim() || name).slice(0, 100).trim(),
@@ -76,6 +80,7 @@ export function newTestOf(
           ? { mode: "off" }
           : { conditions: networkPresets[network] },
     record: record ? undefined : false,
+    install: install && build ? install : undefined,
     lifetimeSeconds: minutes ? minutes * 60 : undefined,
     private: options.private,
     // A system chosen later may not be built there.

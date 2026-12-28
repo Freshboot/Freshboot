@@ -28,7 +28,8 @@
       "id": "s_54",
       "error": {
         "code": "app_ended",
-        "message": "The app ended after 0.4 seconds with code 1"
+        "message": "It ended right away with exit code 1",
+        "details": ["Error: Cannot find module 'demo'"]
       }
     }
   ],

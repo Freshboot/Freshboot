@@ -2,6 +2,7 @@
 import { and, asc, count, desc, eq, isNull, like, lt, or } from "drizzle-orm";
 import type { z } from "zod";
 import type { PageQuery } from "../../types/api.ts";
+import type { InstallMode } from "../../types/host-protocol.ts";
 import {
   defaultOpenSettings,
   type App,
@@ -330,11 +331,28 @@ export class Apps {
   }
 
   setOpen(app: AppRow, system: string, open: OpenSettings | null): void {
-    const install = { ...app.install };
-    const plain =
-      open && JSON.stringify(open) === JSON.stringify(defaultOpenSettings);
-    if (open === null || plain) delete install[system];
-    else install[system] = open;
+    this.setInstall(app, { [system]: open });
+  }
+
+  /** Changes only how the app gets on some systems. */
+  setMode(app: AppRow, systems: string[], mode: InstallMode): void {
+    const settings = systems.map((system) => {
+      const now = app.install[system] ?? defaultOpenSettings;
+      return [system, { ...now, mode }] as const;
+    });
+    if (settings.some(([system]) => app.install[system]?.mode !== mode)) {
+      this.setInstall(app, Object.fromEntries(settings));
+    }
+  }
+
+  private setInstall(app: AppRow, change: Record<string, OpenSettings | null>) {
+    const plain = JSON.stringify(defaultOpenSettings);
+    const all = Object.entries({ ...app.install, ...change });
+    const install = Object.fromEntries(
+      all.filter((one): one is [string, OpenSettings] => {
+        return one[1] !== null && JSON.stringify(one[1]) !== plain;
+      }),
+    );
     this.write(app, { install });
     this.publish(app.id);
   }

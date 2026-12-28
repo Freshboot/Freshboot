@@ -1,7 +1,7 @@
 /** Shapes of tests, their machines and what is done with them. */
 import { z } from "zod";
-import { Count, ErrorBody, Id, Message, Time } from "./common.ts";
-import { hostEvents, hostMethods } from "./host-protocol.ts";
+import { Count, Details, ErrorBody, Id, Message, Time } from "./common.ts";
+import { hostEvents, hostMethods, InstallMode } from "./host-protocol.ts";
 import { MachineState } from "./machines.ts";
 import { NetworkConditions } from "./network.ts";
 import { MachineSize, System, SystemId } from "./systems.ts";
@@ -35,6 +35,8 @@ const Lifetime = z.int().min(60).max(31_536_000);
 
 export const TestSetup = z.object({
   build: Id.optional(),
+  /** Missing means as the app is set for each system. */
+  install: InstallMode.optional(),
   systems: z.array(TestSystem).min(1).max(MAX_MACHINES),
   network: Network,
   /**
@@ -56,6 +58,11 @@ export type TestSetup = z.infer<typeof TestSetup>;
 export const NewTest = z.object({
   name: Name,
   build: TestSetup.shape.build,
+  /**
+   * What to do with the file of the build. The app remembers it for these
+   * systems. Missing means as it is set there.
+   */
+  install: TestSetup.shape.install,
   systems: TestSetup.shape.systems,
   /** What is missing comes from the settings of the server. */
   network: Network.partial().optional(),
@@ -134,6 +141,8 @@ const Failure = z.object({
   step: z.string(),
   code: z.string(),
   message: Message,
+  /** The lines of the log that say the most about it. */
+  details: Details.optional(),
 });
 
 /** One machine of a test, also after it was closed. */
@@ -284,6 +293,7 @@ export type KeptFile = z.infer<typeof KeptFile>;
 export const operationResults = {
   install: hostMethods["machine.install"].result,
   launch: hostMethods["machine.launch"].result,
+  uninstall: hostMethods["machine.uninstall"].result,
   command: hostMethods["machine.exec"].result,
   put_file: hostMethods["machine.put_file"].result,
   screenshot: KeptFile,
@@ -319,6 +329,7 @@ const operationOf = <K extends OperationKind>(kind: K) =>
 export const Operation = z.discriminatedUnion("kind", [
   operationOf("install"),
   operationOf("launch"),
+  operationOf("uninstall"),
   operationOf("command"),
   operationOf("put_file"),
   operationOf("screenshot"),

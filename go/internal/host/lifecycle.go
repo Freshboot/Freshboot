@@ -25,6 +25,8 @@ const (
 	maxGone  = 500
 	// maxStates is how many states of a run are kept.
 	maxStates = 500
+	// maxNotes is how many of our own lines are kept, with those of installers.
+	maxNotes = 10_000
 )
 
 // defaultDisplay is the screen every saved system has.
@@ -67,6 +69,7 @@ type run struct {
 	// The rest is behind the lock of the host. Copy and session never change
 	// once they are set.
 	states    []protocol.State
+	count     int // Of all states, also the ones that are not kept.
 	notes     []protocol.LogEntry
 	claim     *claim
 	name      string
@@ -79,6 +82,10 @@ type run struct {
 	usedAt   time.Time
 	limitsAt time.Time
 	warned   string
+	// early is the file that came with the machine.
+	early *early
+	// unwatch ends the watch over the app that was opened last.
+	unwatch context.CancelFunc
 }
 
 type goneMachine struct {
@@ -177,15 +184,15 @@ func (r *run) to(state protocol.State) error {
 		r.states = slices.Delete(r.states, 1, 2)
 	}
 	r.states = append(r.states, state)
+	r.count++
 	level := "info"
 	if state.State == protocol.Failed {
 		level = "error"
 	}
-	r.notes = append(r.notes, protocol.LogEntry{
+	r.noted(protocol.LogEntry{
 		At: state.At, Level: level, Source: "freshboot",
 		Text: strings.TrimSpace(string(state.State) + " " + state.Message),
 	})
-	r.notes = r.notes[max(0, len(r.notes)-maxStates):]
 	if !h.send(state) && state.State == protocol.Closed {
 		h.gone = append(h.gone, goneMachine{protocol.ListedMachine{System: r.machine.params.System, States: r.states}, time.Now()})
 		h.gone = h.gone[max(0, len(h.gone)-maxGone):]
@@ -193,15 +200,33 @@ func (r *run) to(state protocol.State) error {
 	return nil
 }
 
+// noted adds a line to the log of the run. The caller holds the lock.
+func (r *run) noted(entry protocol.LogEntry) {
+	r.notes = append(r.notes, entry)
+	r.notes = r.notes[max(0, len(r.notes)-maxNotes):]
+}
+
+// note is noted for a machine.
+func (r *run) note(entry protocol.LogEntry) {
+	h := r.machine.host
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	r.noted(entry)
+}
+
 // failed reports a failure. The caller holds the lock.
 func (r *run) failed(step protocol.StateName, problem *protocol.Error, usable bool) {
-	err := r.to(protocol.State{State: protocol.Failed, Step: step, Code: problem.Code, Message: problem.Message, Usable: &usable})
+	h := r.machine.host
+	err := r.to(protocol.State{State: protocol.Failed, Step: step, Code: problem.Code, Message: problem.Message, Details: problem.Details, Usable: &usable})
 	if err != nil {
-		r.machine.host.log.Debug("a failure came too late", "error", err)
+		h.log.Debug("a failure came too late", "error", err)
 		return
 	}
 	if session := r.session; session != nil {
-		r.machine.host.work.Go(func() { r.shoot(session, protocol.MomentFailed) })
+		h.work.Go(func() { r.shoot(session, protocol.MomentFailed) })
+	}
+	if usable {
+		h.work.Go(r.failureLogs)
 	}
 }
 
@@ -276,7 +301,7 @@ func (r *run) open(began time.Time, unused *spare) error {
 	ready := make(chan error, 1)
 	var identity int64
 	go func() {
-		err := copy.Ready(ctx, Setup{Name: r.name, TimeZone: m.params.TimeZone, Locale: m.params.Locale, Display: m.params.Display})
+		err := copy.Ready(ctx, Setup{Name: r.name, TimeZone: m.params.TimeZone, Locale: m.params.Locale, Display: m.params.Display, Note: r.note})
 		identity = took()
 		ready <- err
 	}()
@@ -308,6 +333,10 @@ func (r *run) open(began time.Time, unused *spare) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	r.usedAt, r.limitsAt = time.Now(), time.Now()
+	if m.params.File != nil {
+		r.early = &early{file: *m.params.File, done: make(chan struct{})}
+		h.work.Go(r.copyEarly)
+	}
 	return r.to(protocol.State{State: protocol.Ready, Timing: &protocol.Timing{TotalMs: took(), Parts: parts}})
 }
 

@@ -227,6 +227,7 @@ export function createServices(config: Config): Services {
     apps,
     store: appStore,
     hostFiles,
+    machines,
   });
   const uploads = new Uploads(dirs.uploads);
   const notify = new Notifier({

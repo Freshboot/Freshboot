@@ -44,22 +44,37 @@ func installFailed(format string, args ...any) error {
 	return protocol.Errorf("installer_failed", format, args...)
 }
 
-// Install implements host.Machine.
-func (m *machine) Install(ctx context.Context, name string, options protocol.InstallParams, progress func(string)) (none protocol.InstallResult, err error) {
-	kind := strings.ToLower(path.Ext(name))
-	manual := options.Mode == protocol.InstallManual
+// Accepts implements host.Machine.
+func (m *machine) Accepts(options protocol.InstallParams) error {
+	kind := strings.ToLower(path.Ext(options.File.Name))
+	if options.Mode == protocol.InstallCopy {
+		return nil
+	}
 	switch kind {
 	case ".apk":
 	case ".apks", ".xapk", ".apkm":
-		if manual {
-			return none, protocol.Errorf(protocol.CodeNotSupported, "Android can't open %s files by itself. Install it the quiet way", kind)
+		if options.Mode == protocol.InstallManual {
+			return protocol.Errorf(protocol.CodeNotSupported, "Android can't open %s files by itself. Install it the quiet way", kind)
 		}
 	case ".aab":
-		return none, protocol.Errorf(protocol.CodeNotSupported,
+		return protocol.Errorf(protocol.CodeNotSupported,
 			"An .aab file is only for app stores, no phone can install it. Build an .apk, or make an .apks file from it with \"bundletool build-apks\"")
 	default:
-		return none, protocol.Errorf(protocol.CodeNotSupported, "Android installs .apk, .apks, .xapk and .apkm files, not %s", cmp.Or(kind, "files without an ending"))
+		return protocol.Errorf(protocol.CodeNotSupported, "Android installs .apk, .apks, .xapk and .apkm files, not %s", cmp.Or(kind, "files without an ending"))
 	}
+	return nil
+}
+
+// Install implements host.Machine.
+func (m *machine) Install(ctx context.Context, name string, options protocol.InstallParams, progress func(string)) (none protocol.InstallResult, err error) {
+	if options.Mode == protocol.InstallCopy {
+		return protocol.InstallResult{Apps: []protocol.App{}, Message: "The file is in the downloads"}, nil
+	}
+	if err := m.Accepts(options); err != nil {
+		return none, err
+	}
+	kind := strings.ToLower(path.Ext(name))
+	manual := options.Mode == protocol.InstallManual
 	before, err := m.apps(ctx)
 	if err != nil {
 		return none, err
@@ -94,6 +109,48 @@ func (m *machine) Install(ctx context.Context, name string, options protocol.Ins
 		return none, installFailed("The phone said that it worked, but there is no new app")
 	}
 	return result, nil
+}
+
+// Apps implements host.Machine. A new phone has none that somebody installed.
+func (m *machine) Apps(ctx context.Context) ([]protocol.App, error) {
+	all, err := m.apps(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list := []protocol.App{}
+	for _, id := range slices.Sorted(maps.Keys(all)) {
+		m.mu.Lock()
+		name := m.labels[id]
+		m.mu.Unlock()
+		if name == "" {
+			name = m.label(ctx, id, all[id])
+		}
+		list = append(list, protocol.App{ID: id, Name: name})
+	}
+	return list, nil
+}
+
+// Uninstall implements host.Machine.
+func (m *machine) Uninstall(ctx context.Context, options protocol.UninstallParams) (none protocol.UninstallResult, err error) {
+	all, err := m.apps(ctx)
+	if err != nil {
+		return none, err
+	}
+	if all[options.App] == "" {
+		return none, protocol.Errorf(protocol.CodeNotFound, "This app is not installed")
+	}
+	out, err := m.ask(ctx, "pm uninstall "+quote(options.App))
+	if err != nil {
+		return none, err
+	}
+	if all, err = m.apps(ctx); err != nil {
+		return none, err
+	}
+	if all[options.App] != "" {
+		return none, protocol.Errorf("uninstall_failed", "The phone did not uninstall it: %s", cmp.Or(helper.Clean(strings.TrimSpace(out), 300), "it gave no reason"))
+	}
+	code := 0
+	return protocol.UninstallResult{ExitCode: &code}, nil
 }
 
 // words are arguments for a command.
@@ -535,6 +592,7 @@ func (m *machine) Launch(ctx context.Context, options protocol.LaunchParams) (no
 	}
 	look, cancel := context.WithTimeout(ctx, time.Duration(max(1, options.TimeoutSeconds))*time.Second)
 	defer cancel()
+	crashes := m.crashes(ctx, id)
 	out, err := m.ask(look, line)
 	if err != nil && look.Err() == nil {
 		return none, err
@@ -550,9 +608,13 @@ func (m *machine) Launch(ctx context.Context, options protocol.LaunchParams) (no
 	}
 	for look.Err() == nil {
 		if seen, done, err := m.look(look, id); err == nil && done {
+			seen.After = m.after(id, crashes, true)
 			return seen, nil
 		} else if _, plain := errors.AsType[*protocol.Error](err); plain {
 			return none, err
+		}
+		if m.crashes(look, id) > crashes {
+			return none, protocol.Errorf("app_crashed", "The app crashed: %s", m.crash(ctx))
 		}
 		if m.phone.pause(look, lookEvery) != nil {
 			break
@@ -564,7 +626,46 @@ func (m *machine) Launch(ctx context.Context, options protocol.LaunchParams) (no
 	return host.Seen{
 		Outcome: protocol.NoWindow,
 		Message: fmt.Sprintf("The app was started but showed nothing for %d seconds", options.TimeoutSeconds),
+		After:   m.after(id, crashes, false),
 	}, nil
+}
+
+// crashes counts how often an app crashed. Android keeps a list of that.
+func (m *machine) crashes(ctx context.Context, id string) int {
+	if id == "" {
+		return 0
+	}
+	out, _ := m.ask(ctx, "logcat -d -b crash -v raw | grep -c -F -e "+quote("Process: "+id+",")+" -e "+quote(">>> "+id+" <<<"))
+	count, _ := strconv.Atoi(strings.TrimSpace(out))
+	return count
+}
+
+// watchEvery is how often an open app is looked at.
+const watchEvery = 3 * time.Second
+
+// after watches an app that was opened until it crashes or ctx ends.
+func (m *machine) after(id string, crashes int, there bool) func(context.Context, func(protocol.Window)) error {
+	return func(ctx context.Context, opened func(protocol.Window)) error {
+		if id == "" {
+			return nil
+		}
+		for {
+			if err := m.phone.pause(ctx, watchEvery); err != nil {
+				return err
+			}
+			seen, done, err := m.look(ctx, id)
+			if _, plain := errors.AsType[*protocol.Error](err); plain {
+				return err
+			}
+			if m.crashes(ctx, id) > crashes {
+				return protocol.Errorf("app_crashed", "The app crashed: %s", m.crash(ctx))
+			}
+			if err == nil && done && !there {
+				there = true
+				opened(*seen.Window)
+			}
+		}
+	}
 }
 
 // look says if the app is on the screen.
@@ -585,7 +686,7 @@ func (m *machine) look(ctx context.Context, id string) (seen host.Seen, done boo
 	if name, frozen := broken(window); name != "" && frozen {
 		return seen, false, protocol.Errorf("app_ended", "Android says that %s does not respond", helper.Clean(name, 256))
 	} else if name != "" {
-		return seen, false, protocol.Errorf("app_ended", "The app crashed: %s", m.crash(ctx))
+		return seen, false, protocol.Errorf("app_crashed", "The app crashed: %s", m.crash(ctx))
 	}
 	if !opened {
 		return seen, false, nil

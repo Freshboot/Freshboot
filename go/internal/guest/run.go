@@ -31,6 +31,9 @@ func run(c *call) (any, error) {
 	}
 
 	command := shell(params.Line)
+	if params.Direct {
+		command = direct(params.Line)
+	}
 	command.Dir, _ = os.UserHomeDir()
 	input := c.listen()
 	if params.Stdin {

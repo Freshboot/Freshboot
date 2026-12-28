@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { readFile, type ReadResult } from "../apps/read/index.ts";
 import { sha256Of } from "../apps/store.ts";
 import type { Upload } from "../../types/tests.ts";
 import { newId } from "../crypto/tokens.ts";
@@ -137,6 +138,12 @@ export class Uploads {
       throw new Problem("not_found", "There is no such file");
     }
     return kept;
+  }
+
+  /** What is in an upload. Null when that can't be read. */
+  async read(id: string, ownerId: string): Promise<ReadResult> {
+    const { path: file, name } = this.get(id, ownerId);
+    return readFile(file, name);
   }
 
   close(): void {

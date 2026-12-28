@@ -14,6 +14,7 @@ import type { MachineSize } from "../../types/systems.ts";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { z } from "zod";
 import type { PageQuery } from "../../types/api.ts";
+import type { InstallMode } from "../../types/host-protocol.ts";
 import type {
   NewTest,
   Test,
@@ -289,7 +290,7 @@ export class Tests {
     { auto = false }: { auto?: boolean } = {},
   ): Test {
     const { settings } = this.parts;
-    const { build, systems, record, timeZone, locale, host } = input;
+    const { build, install, systems, record, timeZone, locale, host } = input;
     const longest = limitsFor(owner.role, settings).maxMinutes * 60;
     const lifetimeSeconds = input.lifetimeSeconds ?? longest;
     if (lifetimeSeconds > longest) {
@@ -303,8 +304,12 @@ export class Tests {
     } catch {
       throw new Problem("bad_request", `There is no time zone ${timeZone}`);
     }
+    if (install !== undefined && build !== undefined) {
+      this.remember(build, install, systems, owner);
+    }
     return this.start({ ...input, auto }, owner, {
       ...(build !== undefined && { build }),
+      ...(install !== undefined && { install }),
       systems,
       network: {
         mode: input.network?.mode ?? settings.get("network.mode"),
@@ -316,6 +321,24 @@ export class Tests {
       locale,
       ...(host !== undefined && { host }),
     });
+  }
+
+  /** The next test of this app starts with what was chosen for this one. */
+  private remember(
+    buildId: string,
+    mode: InstallMode,
+    systems: TestSystem[],
+    owner: UserCaller,
+  ) {
+    const { apps } = this.parts;
+    const { app } = apps.getBuild(buildId, owner, "see");
+    if (can(owner, "change", app)) {
+      apps.setMode(
+        app,
+        systems.map(({ system }) => system),
+        mode,
+      );
+    }
   }
 
   /** Opens the same machines once more as a new test. */

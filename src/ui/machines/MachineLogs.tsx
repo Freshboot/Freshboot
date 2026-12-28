@@ -12,6 +12,7 @@ import { filesOf, useFiles } from "@/results/files";
 import { LogView } from "@/results/LogView";
 import type { Machine } from "@/types/tests";
 import { act, operationProblem } from "./send-files";
+import { WhatHappened } from "./WhatHappened";
 
 /** The logs of a machine, and a way to get new ones while it runs. */
 export function MachineLogs({
@@ -73,6 +74,7 @@ export function MachineLogs({
           )}
         </div>
       )}
+      <WhatHappened machine={machine} />
       {problem && <ErrorLine>{problem}</ErrorLine>}
       {log ? (
         <LogView

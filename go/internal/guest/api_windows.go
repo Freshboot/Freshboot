@@ -14,12 +14,14 @@ var (
 	advapi32 = windows.NewLazySystemDLL("advapi32.dll")
 	wevtapi  = windows.NewLazySystemDLL("wevtapi.dll")
 	ntdll    = windows.NewLazySystemDLL("ntdll.dll")
+	msi      = windows.NewLazySystemDLL("msi.dll")
 	icu      = windows.NewLazySystemDLL("icu.dll")
 	netapi32 = windows.NewLazySystemDLL("netapi32.dll")
 
 	procGetWindowText        = user32.NewProc("GetWindowTextW")
 	procGetWindowRect        = user32.NewProc("GetWindowRect")
 	procIsIconic             = user32.NewProc("IsIconic")
+	procGetDlgCtrlID         = user32.NewProc("GetDlgCtrlID")
 	procOpenClipboard        = user32.NewProc("OpenClipboard")
 	procCloseClipboard       = user32.NewProc("CloseClipboard")
 	procEmptyClipboard       = user32.NewProc("EmptyClipboard")
@@ -30,13 +32,14 @@ var (
 	procEnumDisplaySettings  = user32.NewProc("EnumDisplaySettingsW")
 	procChangeDisplaySetting = user32.NewProc("ChangeDisplaySettingsExW")
 
-	procGlobalAlloc    = kernel32.NewProc("GlobalAlloc")
-	procGlobalFree     = kernel32.NewProc("GlobalFree")
-	procGlobalLock     = kernel32.NewProc("GlobalLock")
-	procGlobalUnlock   = kernel32.NewProc("GlobalUnlock")
-	procGlobalSize     = kernel32.NewProc("GlobalSize")
-	procSetSystemTime  = kernel32.NewProc("SetSystemTime")
-	procSetDynamicZone = kernel32.NewProc("SetDynamicTimeZoneInformation")
+	procGlobalAlloc          = kernel32.NewProc("GlobalAlloc")
+	procGlobalFree           = kernel32.NewProc("GlobalFree")
+	procGlobalLock           = kernel32.NewProc("GlobalLock")
+	procGlobalUnlock         = kernel32.NewProc("GlobalUnlock")
+	procGlobalSize           = kernel32.NewProc("GlobalSize")
+	procSetSystemTime        = kernel32.NewProc("SetSystemTime")
+	procGetProcessIoCounters = kernel32.NewProc("GetProcessIoCounters")
+	procSetDynamicZone       = kernel32.NewProc("SetDynamicTimeZoneInformation")
 
 	procEnumDynamicZone = advapi32.NewProc("EnumDynamicTimeZoneInformation")
 
@@ -48,6 +51,9 @@ var (
 	procEvtClose                 = wevtapi.NewProc("EvtClose")
 	procEvtOpenPublisherMetadata = wevtapi.NewProc("EvtOpenPublisherMetadata")
 	procEvtFormatMessage         = wevtapi.NewProc("EvtFormatMessage")
+
+	procMsiShortcutTarget = msi.NewProc("MsiGetShortcutTargetW")
+	procMsiComponentPath  = msi.NewProc("MsiGetComponentPathW")
 
 	procResumeProcess = ntdll.NewProc("NtResumeProcess")
 

@@ -40,6 +40,8 @@ const (
 	MaxLogText = 64 << 10
 	// MaxFiles is how many files of a folder are listed.
 	MaxFiles = 5000
+	// MaxApps is how many installed things are listed.
+	MaxApps = 5000
 )
 
 // WriteMessage sends one message with a single write.
@@ -124,6 +126,7 @@ const (
 	MethodLogs         = "logs"
 	MethodUpdate       = "update"
 	MethodInventory    = "inventory"
+	MethodApps         = "apps"
 )
 
 // FileParams describes a file that follows as data.
@@ -143,6 +146,7 @@ type PathParams struct {
 type RunParams struct {
 	Line     string        `json:"line"`
 	As       string        `json:"as"`
+	Direct   bool          `json:"direct,omitzero"`
 	Stdin    bool          `json:"stdin"`
 	Terminal *TerminalSize `json:"terminal,omitzero"`
 }
@@ -171,6 +175,11 @@ type WindowsResult struct {
 // ProcessesResult lists processes.
 type ProcessesResult struct {
 	Processes []Process `json:"processes"`
+}
+
+// AppsResult lists what is installed.
+type AppsResult struct {
+	Apps []App `json:"apps"`
 }
 
 // TextParams is text for or from the clipboard.

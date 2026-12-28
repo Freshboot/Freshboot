@@ -66,6 +66,7 @@ function Install({ app }: { app: App }) {
               options={[
                 { value: "quiet", label: t("apps.install.quiet") },
                 { value: "manual", label: t("apps.install.manual") },
+                { value: "copy", label: t("apps.install.copy") },
               ]}
             />
           </FormRow>

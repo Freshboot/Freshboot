@@ -259,6 +259,14 @@
       "access": "member",
       "note": "Your own tests. An admin can also use those of others."
     },
+    "GET /api/v1/machines/:id/apps": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/uninstall": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
     "POST /api/v1/machines/:id/launch": {
       "access": "member",
       "note": "Your own tests. An admin can also use those of others."

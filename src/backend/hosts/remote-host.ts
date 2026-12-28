@@ -305,7 +305,8 @@ export class RemoteHost {
     const waiting = this.waiting.get(message.id);
     if (!waiting) return;
     if (message.error) {
-      waiting.reject(new Problem(message.error.code, message.error.message));
+      const { code, message: text, details } = message.error;
+      waiting.reject(new Problem(code, text, { details }));
       return;
     }
     const type: z.ZodType = hostMethods[waiting.method].result;

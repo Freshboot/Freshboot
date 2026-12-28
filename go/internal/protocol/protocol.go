@@ -108,7 +108,17 @@ const (
 type Error struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Details are the lines of a log that say the most about it, at most
+	// MaxDetails.
+	Details []string `json:"details,omitzero"`
 }
+
+// MaxDetails is how many lines an Error or a State has at most, and
+// MaxDetail how long one of them is.
+const (
+	MaxDetails = 20
+	MaxDetail  = 1000
+)
 
 func (e *Error) Error() string { return e.Message }
 

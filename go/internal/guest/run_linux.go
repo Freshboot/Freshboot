@@ -23,6 +23,9 @@ func shell(line string) *exec.Cmd {
 	return command
 }
 
+// direct is the same here, sh has quotes that nothing gets out of.
+func direct(line string) *exec.Cmd { return shell(line) }
+
 // environment is what a command gets. A system service starts with almost
 // nothing, programs expect a bit more.
 func environment() []string {

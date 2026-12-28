@@ -1,7 +1,7 @@
 /** Shapes of apps, their builds and the files of a build. */
 import { z } from "zod";
 import { Count, ErrorBody, Id, Time } from "./common.ts";
-import { FileName } from "./host-protocol.ts";
+import { FileName, InstallMode } from "./host-protocol.ts";
 import { SystemId } from "./systems.ts";
 import { Person, TestState } from "./tests.ts";
 
@@ -149,11 +149,13 @@ export const Build = z.object({
 export type Build = z.infer<typeof Build>;
 
 export const OpenSettings = z.object({
-  /** "quiet" installs by itself, "manual" shows the installer to a person. */
-  mode: z.enum(["quiet", "manual"]),
+  mode: InstallMode,
   /** Given to the installer. */
   arguments: z.array(z.string().max(4096)).max(100),
-  /** What to open after the install. Null opens what the installer added. */
+  /**
+   * What to open after the install: the name of an app it added, or a path.
+   * Null takes the best match.
+   */
   open: z.string().min(1).max(1024).nullable(),
   /** How long to look for a window of the app. */
   waitSeconds: z.int().min(1).max(600),

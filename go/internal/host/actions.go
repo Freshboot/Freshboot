@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/Freshboot/Freshboot/go/internal/helper"
@@ -53,9 +54,12 @@ func (r *run) progress(step protocol.StateName) func(percent *float64, message s
 
 // copyIn gets a file from the server and puts it into the machine.
 func (r *run) copyIn(file protocol.FileRef, folder string) (string, error) {
+	return r.copyWith(file, folder, r.progress(protocol.Copying))
+}
+
+func (r *run) copyWith(file protocol.FileRef, folder string, report func(percent *float64, message string)) (string, error) {
 	ctx, cancel := context.WithTimeout(r.ctx, copyTime)
 	defer cancel()
-	report := r.progress(protocol.Copying)
 	// Downloading is the first half, when it is needed.
 	var before float64
 	say := func(done int64, share float64) {
@@ -85,6 +89,62 @@ func (r *run) copyIn(file protocol.FileRef, folder string) (string, error) {
 	all := 100.0
 	report(&all, "")
 	return path, nil
+}
+
+// early is a file that is copied before anybody asks for its install.
+type early struct {
+	file protocol.PutFirst
+	// done is closed when it is there, or when err says why not.
+	done chan struct{}
+	path string
+	err  error
+
+	mu sync.Mutex
+	// percent and report are for an install that waits for the rest.
+	percent float64
+	report  func(percent *float64, message string)
+}
+
+func (r *run) copyEarly() {
+	e := r.early
+	defer close(e.done)
+	e.path, e.err = r.copyWith(e.file.File, e.file.Folder, func(percent *float64, _ string) {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if percent != nil {
+			e.percent = *percent
+		}
+		if e.report != nil {
+			e.report(percent, "")
+		}
+	})
+}
+
+// takeEarly gives the file when it was copied already, or waits for its end. It
+// is only used once: an installer may have changed or deleted it.
+func (r *run) takeEarly(file protocol.FileRef, folder string) (string, bool) {
+	h := r.machine.host
+	h.mu.Lock()
+	e := r.early
+	// The path on the server is another one for each request.
+	if e == nil || e.file.File.SHA256 != file.SHA256 || e.file.File.Name != file.Name || e.file.Folder != folder {
+		h.mu.Unlock()
+		return "", false
+	}
+	r.early = nil
+	h.mu.Unlock()
+	report := r.progress(protocol.Copying)
+	e.mu.Lock()
+	e.report = report
+	percent := e.percent
+	e.mu.Unlock()
+	report(&percent, "")
+	select {
+	case <-e.done:
+		return e.path, e.err == nil
+	case <-r.ctx.Done():
+		return "", false
+	}
 }
 
 type counted struct {
@@ -165,6 +225,15 @@ func (r *run) stepFailed(step protocol.StateName, err error) error {
 
 func seconds(n int) time.Duration { return time.Duration(max(1, n)) * time.Second }
 
+// folderFor is where people look for a file. An installer that runs by itself
+// starts where a browser would have put it.
+func folderFor(mode string) string {
+	if mode == protocol.InstallQuiet {
+		return protocol.FolderDownloads
+	}
+	return protocol.FolderDesktop
+}
+
 // Install implements Backend.
 func (h *Host) Install(_ context.Context, params protocol.InstallParams) (none protocol.InstallResult, err error) {
 	r, done, err := h.use(params.Machine)
@@ -172,16 +241,27 @@ func (h *Host) Install(_ context.Context, params protocol.InstallParams) (none p
 		return none, err
 	}
 	defer done()
+	// Nobody should wait for a large file to hear that it is the wrong one.
+	if err := r.copy.Accepts(params); err != nil {
+		return none, r.stepFailed(protocol.Installing, err)
+	}
 	if err := r.step(protocol.State{State: protocol.Copying}); err != nil {
 		return none, err
 	}
-	path, err := r.copyIn(params.File, protocol.FolderDownloads)
-	if err != nil {
-		return none, r.stepFailed(protocol.Copying, err)
+	folder := folderFor(params.Mode)
+	path, there := r.takeEarly(params.File, folder)
+	if !there {
+		if path, err = r.copyIn(params.File, folder); err != nil {
+			return none, r.stepFailed(protocol.Copying, err)
+		}
 	}
-	if err := r.step(protocol.State{State: protocol.Installing}); err != nil {
-		return none, err
+	if params.Mode != protocol.InstallCopy {
+		if err := r.step(protocol.State{State: protocol.Installing}); err != nil {
+			return none, err
+		}
 	}
+	// An update may end the app that is open.
+	r.watchApp(nil, 0)
 	ctx, cancel := context.WithTimeout(r.ctx, seconds(params.TimeoutSeconds))
 	defer cancel()
 	report := r.progress(protocol.Installing)
@@ -189,7 +269,7 @@ func (h *Host) Install(_ context.Context, params protocol.InstallParams) (none p
 	if err != nil {
 		return none, r.stepFailed(protocol.Installing, err)
 	}
-	return result, r.step(protocol.State{State: protocol.Ready})
+	return result, r.step(protocol.State{State: protocol.Ready, Message: result.Message})
 }
 
 // Launch implements Backend.
@@ -199,6 +279,7 @@ func (h *Host) Launch(_ context.Context, params protocol.LaunchParams) (none pro
 		return none, err
 	}
 	defer done()
+	r.watchApp(nil, 0)
 	if err := r.step(protocol.State{State: protocol.Opening}); err != nil {
 		return none, err
 	}
@@ -209,11 +290,91 @@ func (h *Host) Launch(_ context.Context, params protocol.LaunchParams) (none pro
 	if err != nil {
 		return none, r.stepFailed(protocol.Opening, err)
 	}
-	if err := r.step(protocol.State{State: seen.Outcome, Window: seen.Window, Message: seen.Message}); err != nil {
+	if err := r.step(protocol.State{State: seen.Outcome, Window: seen.Window, Message: seen.Message, Details: seen.Details}); err != nil {
 		return none, err
 	}
 	r.shootOnceThere(seen.Outcome)
+	r.watchApp(seen.After, stateCount(r))
 	return protocol.LaunchResult{Outcome: seen.Outcome}, nil
+}
+
+// stateCount says how many states a run had, to notice a new one.
+func stateCount(r *run) int {
+	h := r.machine.host
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return r.count
+}
+
+// watchApp keeps an eye on the app that was opened, so a crash ten minutes
+// later is not missed. It ends the watch over the one before. Count is the
+// number of the state that says how the app opened.
+func (r *run) watchApp(after func(context.Context, func(protocol.Window)) error, count int) {
+	h := r.machine.host
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if r.unwatch != nil {
+		r.unwatch()
+		r.unwatch = nil
+	}
+	if after == nil || r.ending {
+		return
+	}
+	ctx, cancel := context.WithCancel(r.ctx)
+	r.unwatch = cancel
+	// Whatever happened since is newer than what is seen here.
+	report := func(do func()) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if ctx.Err() == nil && !r.ending && r.count == count {
+			do()
+			count = r.count
+		}
+	}
+	h.work.Go(func() {
+		defer cancel()
+		err := after(ctx, func(window protocol.Window) {
+			report(func() {
+				if err := r.to(protocol.State{State: protocol.Opened, Window: &window}); err == nil {
+					r.shootOnceThere(protocol.Opened)
+				}
+			})
+		})
+		if err != nil && ctx.Err() == nil {
+			problem := protocol.AsError(r.problem(err))
+			report(func() { r.failed(protocol.StepRunning, problem, true) })
+		}
+	})
+}
+
+// Apps implements Backend.
+func (h *Host) Apps(_ context.Context, params protocol.MachineParams) (protocol.AppsResult, error) {
+	return ask(h, params.Machine, shortTime, func(ctx context.Context, r *run) (protocol.AppsResult, error) {
+		apps, err := r.copy.Apps(ctx)
+		if apps == nil {
+			apps = []protocol.App{}
+		}
+		return protocol.AppsResult{Apps: apps}, err
+	})
+}
+
+// Uninstall implements Backend. It has no state of its own: afterwards the
+// machine is ready for the next app.
+func (h *Host) Uninstall(_ context.Context, params protocol.UninstallParams) (protocol.UninstallResult, error) {
+	return ask(h, params.Machine, seconds(params.TimeoutSeconds), func(ctx context.Context, r *run) (protocol.UninstallResult, error) {
+		r.watchApp(nil, 0)
+		result, err := r.copy.Uninstall(ctx, params)
+		if err != nil {
+			return result, err
+		}
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		switch r.last().State {
+		case protocol.Opened, protocol.NoWindow, protocol.Unverified:
+			err = r.to(protocol.State{State: protocol.Ready})
+		}
+		return result, err
+	})
 }
 
 // Exec implements Backend.
@@ -383,6 +544,13 @@ func (h *Host) Logs(_ context.Context, params protocol.LogsParams) (protocol.Art
 	})
 }
 
+// failureLogs keeps the logs around a failure, while the machine goes on.
+func (r *run) failureLogs() {
+	if _, err := r.machine.host.Logs(r.ctx, protocol.LogsParams{Machine: r.machine.params.Machine}); err != nil {
+		r.machine.host.log.Debug("no logs of a failure", "machine", r.machine.params.Machine, "error", err)
+	}
+}
+
 // closingLogs keeps the logs of a run that is about to end. From is nil when the
 // machine never was ready, then there are only our own notes.
 func (r *run) closingLogs(from Machine) {
@@ -540,7 +708,7 @@ func (r *run) recordFromTheStart() {
 		h.log.Error("could not record a machine", "machine", r.machine.params.Machine, "error", err)
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		r.notes = append(r.notes, protocol.LogEntry{
+		r.noted(protocol.LogEntry{
 			At: protocol.Now(), Level: "error", Source: "freshboot", Text: "The recording did not start: " + err.Error(),
 		})
 	}

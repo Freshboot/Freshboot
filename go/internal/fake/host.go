@@ -3,11 +3,14 @@
 //
 // Files and apps with these words in their name go wrong on purpose:
 //
-//	fail-install   the installer ends with an error
-//	fail-launch    the app ends right after it was opened
-//	no-window      the app runs without a window
-//	video          the app plays a film with sound
-//	slow           everything about it takes ten times as long
+//	fail-install    the installer ends with an error
+//	wait-install    the installer waits for a click
+//	fail-uninstall  the uninstaller ends with an error
+//	fail-launch     the app ends right after it was opened
+//	crash-later     the app crashes two seconds after it was opened
+//	no-window       the app runs without a window
+//	video           the app plays a film with sound
+//	slow            everything about it takes ten times as long
 //
 // An empty host has nothing built. There a build takes 20 seconds, and the
 // first one of Fedora fails.

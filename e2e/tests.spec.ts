@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
+import type { Test } from "../src/types/tests.ts";
 import { client } from "./lib/client.ts";
 import { expect, test, type Stack } from "./lib/stack.ts";
 
@@ -82,7 +83,9 @@ test("three systems with an app, one fails, then wipe, close and add", async ({
   await isIn(debian, "opened");
   await isIn(phone, "opened");
   await expect(windows).toContainText("Install failed");
-  await expect(windows).toContainText("The installer ended with code 1603");
+  await expect(windows).toContainText(
+    "The installer ended with exit code 1603",
+  );
 
   // The button of the failed one goes to its log.
   await windows.getByRole("button", { name: "See what happened" }).click();
@@ -131,6 +134,54 @@ test("three systems with an app, one fails, then wipe, close and add", async ({
   await expect(page.getByRole("button", { name: "Open again" })).toBeVisible();
   await page.getByRole("button", { name: "Open again" }).click();
   await isIn(card(page, "Debian 13"), "opened");
+});
+
+test("people install it themselves, and the choice stays", async ({
+  stack,
+  page,
+}) => {
+  await page.goto("/tests/new");
+  await give(page, "Choose files", file("hello.deb"));
+  await choose(page, "Debian 13", "Ubuntu 26.04");
+  const options = page.getByText("Options", { exact: true });
+  const install = page.getByRole("combobox", { name: "Install", exact: true });
+  await options.click();
+  await expect(install).toHaveText("Install for me");
+  await install.click();
+  await page.getByRole("option", { name: "Let me do it" }).click();
+  await page.getByRole("button", { name: "Open 2 machines" }).click();
+  // Nobody saw the app itself, so it is not said to be open.
+  const debian = card(page, "Debian 13");
+  await expect(debian).toContainText("The installer is open");
+  await isIn(debian, "ready");
+
+  const api = client(stack.url);
+  const { items } = await api.call<{ items: Test[] }>("GET", "/tests");
+  await page.goto(`/tests/new?build=${items[0]!.setup.build}`);
+  await options.click();
+  await expect(install).toHaveText("Let me do it");
+});
+
+test("an app that crashes later says why, and can be uninstalled", async ({
+  page,
+}) => {
+  await page.goto("/tests/new");
+  await give(page, "Choose files", file("hello.deb", "hello-crash-later.deb"));
+  await choose(page, "Debian 13", "Ubuntu 26.04");
+  await page.getByRole("button", { name: "Open 2 machines" }).click();
+  const debian = card(page, "Debian 13");
+  await isIn(debian, "opened");
+  await isIn(debian, "failed");
+  await expect(debian).toContainText("It crashed after 2 seconds");
+
+  await page.getByRole("button", { name: "Open Debian 13" }).click();
+  await isLive(page);
+  await page.getByRole("button", { name: "Machine details" }).click();
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  const name = "hello-crash-later";
+  await page.getByRole("button", { name: `Uninstall ${name}` }).click();
+  await expect(page.getByText(`${name} is uninstalled`)).toBeVisible();
+  await expect(page.getByText("Nothing new is installed")).toBeVisible();
 });
 
 test("whoever comes back opens clean machines with two clicks", async ({

@@ -48,6 +48,24 @@ export const FileRef = z.object({
   path: z.string().max(500).startsWith("/host/v1/files/"),
 });
 
+const Folder = z.enum(["desktop", "downloads"]);
+
+/**
+ * What to do with a file:
+ *
+ * - quiet: install it without asking anything
+ * - manual: put it on the desktop and open it there, a person goes on
+ * - copy: only put it on the desktop
+ */
+export const InstallMode = z.enum(["quiet", "manual", "copy"]);
+export type InstallMode = z.infer<typeof InstallMode>;
+
+export const InstalledApp = z.object({
+  id: z.string().max(1024),
+  name: z.string().max(500),
+});
+export type InstalledApp = z.infer<typeof InstalledApp>;
+
 /** What apps on a phone have to get along with. Nobody knows what is missing. */
 export const PhoneSettings = z.object({
   dark: z.boolean().optional(),
@@ -239,6 +257,8 @@ export const hostMethods = {
       record: z.boolean(),
       timeZone: z.string().max(64),
       locale: z.string().max(35),
+      /** Copied while the machine starts, for the install right after it. */
+      file: z.object({ file: FileRef, folder: Folder }).optional(),
     }),
     result: Nothing,
   },
@@ -277,7 +297,7 @@ export const hostMethods = {
     params: z.object({
       machine: Id,
       file: FileRef,
-      folder: z.enum(["desktop", "downloads"]),
+      folder: Folder,
     }),
     result: z.object({ path: Path }),
   },
@@ -306,22 +326,44 @@ export const hostMethods = {
     params: z.object({
       machine: Id,
       file: FileRef,
-      /** "quiet" clicks nothing, "manual" opens the installer for a person. */
-      mode: z.enum(["quiet", "manual"]),
+      /** A PackageKind and an InstallerKind, when the server found them out. */
+      kind: z.string().max(32).optional(),
+      installer: z.string().max(32).optional(),
+      /** The name of the app, to find it among what was installed. */
+      app: z.string().max(200).optional(),
+      mode: InstallMode,
       arguments: z.array(z.string().max(4096)).max(100),
       timeoutSeconds: Seconds,
     }),
     result: z.object({
       exitCode: z.int().optional(),
       /** What can be opened now, best match first. */
-      apps: z
-        .array(
-          z.object({ id: z.string().max(1024), name: z.string().max(500) }),
-        )
-        .max(100),
+      apps: z.array(InstalledApp).max(100),
+      /** Something to know, like that a restart is needed. */
+      message: Message.optional(),
     }),
   },
-  /** Opens an app or a web address. Answers with what was seen after it. */
+  /** What can be opened and was not there when the machine was new. */
+  "machine.apps": {
+    params: z.object({ machine: Id }),
+    result: z.object({ apps: z.array(InstalledApp).max(100) }),
+  },
+  /** Removes an app. Only answers without an error when it is gone. */
+  "machine.uninstall": {
+    params: z.object({
+      machine: Id,
+      app: z.string().min(1).max(1024),
+      timeoutSeconds: Seconds,
+    }),
+    result: z.object({
+      exitCode: z.int().optional(),
+      message: Message.optional(),
+    }),
+  },
+  /**
+   * Opens an app or a web address. Answers with what was seen after it. The
+   * host keeps watching after that: a crash later on is another state.
+   */
   "machine.launch": {
     params: z.object({
       machine: Id,

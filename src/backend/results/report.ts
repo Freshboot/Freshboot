@@ -174,6 +174,7 @@ ${facts([
   ["Last state", escape(state.state.replaceAll("_", " "))],
   ["Failure", failure && escape(failure.message)],
 ])}
+${failure?.details?.length ? `<pre class="wrap">${failure.details.map(escape).join("\n")}</pre>` : ""}
 ${notes.length ? `<h3>Notes</h3><table>${notes.map(happened).join("")}</table>` : ""}
 ${videos.length ? `<h3>Recording</h3>${videos.join("")}` : ""}
 ${pictures.length ? `<h3>Screenshots</h3>${pictures.join("")}` : ""}

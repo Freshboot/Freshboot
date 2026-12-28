@@ -13,6 +13,9 @@
         "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         "path": "/host/v1/files/q3Zr8c"
       },
+      "kind": "exe",
+      "installer": "nsis",
+      "app": "Demo",
       "mode": "quiet",
       "arguments": ["/S"],
       "timeoutSeconds": 600
@@ -29,7 +32,8 @@
             "id": "C:\\Program Files\\Demo\\demo.exe",
             "name": "Demo"
           }
-        ]
+        ],
+        "message": "It is installed, and Windows wants a restart before everything works"
       }
     },
     {
@@ -37,7 +41,8 @@
       "id": "s_53",
       "error": {
         "code": "installer_failed",
-        "message": "The installer ended with code 1603"
+        "message": "The installer ended with exit code 1603: a step of the installation failed",
+        "details": ["Error 1921. Service 'Demo' could not be stopped."]
       }
     }
   ]

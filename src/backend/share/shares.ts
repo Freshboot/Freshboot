@@ -567,6 +567,16 @@ export class Shares {
   private machineView(guest: GuestCaller, row: MachineRow): SharedMachine {
     const machine = this.parts.records.view(row);
     const { control } = this.rightsOf(guest, row.id);
+    const { terms } = this.get(guest);
+    // They are lines of the log, which this link may not show.
+    const readable =
+      this.partsOf(terms).includes("logs") &&
+      (terms.kind === "result" || row.endedAt !== null);
+    if (!readable) {
+      const { state, failure } = machine;
+      if ("details" in state) machine.state = { ...state, details: undefined };
+      if (failure) machine.failure = { ...failure, details: undefined };
+    }
     return { ...machine, mayControl: control };
   }
 

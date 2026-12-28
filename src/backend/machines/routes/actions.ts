@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Id } from "../../../types/common.ts";
 import { hostMethods, PhoneSettings } from "../../../types/host-protocol.ts";
 import { Operation } from "../../../types/tests.ts";
+import { aboutFile } from "../../apps/opening.ts";
 import { userOf } from "../../auth/caller.ts";
 import { can, type Caller } from "../../auth/permissions.ts";
 import { readFile } from "../../hosts/streams.ts";
@@ -104,21 +105,68 @@ export function actionRoutes(services: Services): Route[] {
         timeoutSeconds: Seconds.default(900),
       }),
       response: Operation,
-      handle: ({ params, query, body, caller, res }) => {
+      handle: async ({ params, query, body, caller, res }) => {
         const { file, ...rest } = body;
         if (file === undefined) {
           const { row } = use(params.id, caller);
           const again = opening.installAgain(row, userOf(caller).id);
           return answer(again, query.wait, res);
         }
+        use(params.id, caller);
+        const { found } = await uploads.read(file, userOf(caller).id);
         const { row, local, ref, withdraw } = offer(params.id, caller, file);
         const operation = operations.start(row, {
           kind: "install",
           subject: local.name,
           byId: userOf(caller).id,
-          params: { ...rest, file: ref },
+          params: {
+            ...rest,
+            file: ref,
+            ...(found && aboutFile(found)),
+            ...(found?.name && { app: found.name.slice(0, 200) }),
+          },
           timeoutMs: rest.timeoutSeconds * 1000 + COPY_MS,
           after: withdraw,
+        });
+        return answer(operation, query.wait, res);
+      },
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/machines/:id/apps",
+      tag,
+      summary: "The apps that were installed on a machine",
+      description:
+        "Everything that can be opened and was not there when the machine was new, also when a person installed it.",
+      params,
+      response: hostMethods["machine.apps"].result,
+      handle: ({ params, caller }) => {
+        const { host } = use(params.id, caller);
+        return host.request("machine.apps", { machine: params.id });
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/machines/:id/uninstall",
+      tag,
+      summary: "Uninstalls an app",
+      description: `It only ends well when the app is gone. ${ABOUT_WAITING}`,
+      params,
+      query: waiting,
+      body: z.object({
+        /** The id of an app, like GET /api/v1/machines/{id}/apps gives it. */
+        app: hostMethods["machine.uninstall"].params.shape.app,
+        timeoutSeconds: Seconds.default(600),
+      }),
+      response: Operation,
+      handle: ({ params, query, body, caller, res }) => {
+        const row = records.get(params.id, caller, "change");
+        const operation = operations.start(row, {
+          kind: "uninstall",
+          subject: body.app,
+          byId: userOf(caller).id,
+          params: body,
+          timeoutMs: body.timeoutSeconds * 1000 + MARGIN_MS,
         });
         return answer(operation, query.wait, res);
       },

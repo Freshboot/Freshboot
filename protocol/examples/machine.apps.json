@@ -1,0 +1,34 @@
+{
+  "from": "server",
+  "method": "machine.apps",
+  "request": {
+    "type": "request",
+    "id": "s_55",
+    "method": "machine.apps",
+    "params": {
+      "machine": "m_7K2QX4"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_55",
+      "result": {
+        "apps": [
+          {
+            "id": "demo.desktop",
+            "name": "Demo"
+          }
+        ]
+      }
+    },
+    {
+      "type": "response",
+      "id": "s_55",
+      "error": {
+        "code": "not_ready",
+        "message": "The machine is not ready"
+      }
+    }
+  ]
+}

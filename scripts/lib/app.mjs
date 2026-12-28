@@ -247,12 +247,14 @@ async function seed(context, url) {
   });
   const test = await api("GET", `/tests/${open.id}`);
   let failed;
-  for (let tries = 0; !failed; tries++) {
+  let opened;
+  for (let tries = 0; !failed || !opened; tries++) {
     if (tries > 100) throw new Error("no machine failed");
     await new Promise((done) => setTimeout(done, 100));
     const { machines } = await api("GET", `/tests/${problems}`);
     if (machines[2].state.state !== "no_window") continue;
     failed = machines.find(({ state }) => state.state === "failed")?.id;
+    opened = machines.find(({ state }) => state.state === "opened")?.id;
   }
   return {
     test: test.id,
@@ -265,6 +267,7 @@ async function seed(context, url) {
     problems,
     partly,
     failed,
+    opened,
     first,
     second,
   };
@@ -555,6 +558,14 @@ export async function openApp(browser) {
           },
         }),
       ),
+      signedIn("machine-installed", "", {
+        async prepare(page) {
+          await page.goto(`${own.url}/tests/${ids.problems}/${ids.opened}`);
+          await page.getByRole("button", { name: "Machine details" }).click();
+          await page.getByRole("tab", { name: "App", exact: true }).click();
+          await page.getByRole("button", { name: /^Uninstall/ }).waitFor();
+        },
+      }),
       signedIn("apps", "/apps"),
       signedIn("app-add", "/apps", {
         async prepare(page) {

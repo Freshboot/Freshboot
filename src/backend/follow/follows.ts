@@ -771,7 +771,9 @@ export class Follows {
       const launch = done.find(({ kind }) => kind === "launch");
       const install = done.find(({ kind }) => kind === "install");
       const settings = app.install[machine.systemId] ?? defaultOpenSettings;
-      const last = launch ?? (settings.mode === "manual" ? install : undefined);
+      // Then a person goes on after the install.
+      const byHand = settings.mode !== "quiet";
+      const last = launch ?? (byHand ? install : undefined);
       for (const step of [install, launch]) {
         if (step && !["running", "done"].includes(step.state)) {
           return {
@@ -783,9 +785,12 @@ export class Follows {
       if (seen?.outcome === "no_window") {
         return { failed: `${name}: no window of the app showed up` };
       }
-      const added = install?.result as { apps: unknown[] } | null | undefined;
-      if (!launch && settings.open === null && added?.apps.length === 0) {
-        return { failed: `${name}: the install added nothing to open` };
+      const added = install?.result as
+        { apps: unknown[]; message?: string } | null | undefined;
+      const nothing = settings.open === null && added?.apps.length === 0;
+      if (!launch && !byHand && nothing) {
+        const why = added?.message ?? "the install added nothing to open";
+        return { failed: `${name}: ${why}` };
       }
       if (last?.state === "done") continue;
       if (machine.state.state === "failed") {

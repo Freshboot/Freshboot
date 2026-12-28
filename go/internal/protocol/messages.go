@@ -141,6 +141,9 @@ type OpenParams struct {
 	Record   bool          `json:"record"`
 	TimeZone string        `json:"timeZone"`
 	Locale   string        `json:"locale"`
+	// File is copied while the machine starts, so the install after it does not
+	// have to wait for that.
+	File *PutFirst `json:"file,omitzero"`
 }
 
 // ListedMachine is a machine with every state of its current run.
@@ -222,12 +225,20 @@ type ListFilesResult struct {
 const (
 	InstallQuiet  = "quiet"
 	InstallManual = "manual"
+	// InstallCopy only puts the file on the desktop.
+	InstallCopy = "copy"
 )
 
 // InstallParams copies and installs a file.
 type InstallParams struct {
-	Machine        ID       `json:"machine"`
-	File           FileRef  `json:"file"`
+	Machine ID      `json:"machine"`
+	File    FileRef `json:"file"`
+	// Kind is a PackageKind of the server, and Installer an InstallerKind. Both
+	// may be missing, then the name of the file has to do.
+	Kind      string `json:"kind,omitzero"`
+	Installer string `json:"installer,omitzero"`
+	// App is the name of the app, to find it among what was installed.
+	App            string   `json:"app,omitzero"`
 	Mode           string   `json:"mode"`
 	Arguments      []string `json:"arguments"`
 	TimeoutSeconds int      `json:"timeoutSeconds"`
@@ -244,6 +255,33 @@ type InstallResult struct {
 	ExitCode *int `json:"exitCode,omitzero"`
 	// Apps has the best match first.
 	Apps []App `json:"apps"`
+	// Message is something a person should know, like that a restart is needed.
+	Message string `json:"message,omitzero"`
+}
+
+// AppsResult answers machine.apps: what can be opened now and was not there
+// when the machine was new.
+type AppsResult struct {
+	Apps []App `json:"apps"`
+}
+
+// UninstallParams removes an app that was installed.
+type UninstallParams struct {
+	Machine        ID     `json:"machine"`
+	App            string `json:"app"`
+	TimeoutSeconds int    `json:"timeoutSeconds"`
+}
+
+// UninstallResult is only sent when the app is really gone.
+type UninstallResult struct {
+	ExitCode *int   `json:"exitCode,omitzero"`
+	Message  string `json:"message,omitzero"`
+}
+
+// PutFirst is a file that goes into a machine as soon as it opens.
+type PutFirst struct {
+	File   FileRef `json:"file"`
+	Folder string  `json:"folder"`
 }
 
 // Kinds of launch targets.

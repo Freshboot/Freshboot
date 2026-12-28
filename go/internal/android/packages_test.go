@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"google.golang.org/protobuf/encoding/protowire"
+
+	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
 func TestChoose(t *testing.T) {
@@ -128,5 +130,26 @@ func TestBroken(t *testing.T) {
 		if name, frozen := broken(found[1]); name != wanted.name || frozen != wanted.frozen {
 			t.Errorf("%q gives %q %v", line, name, frozen)
 		}
+	}
+}
+
+func TestAcceptsOnAPhone(t *testing.T) {
+	m := &machine{}
+	for _, test := range []struct{ file, mode, want string }{
+		{"a.APK", protocol.InstallQuiet, ""},
+		{"a.apks", protocol.InstallQuiet, ""},
+		{"a.apk", protocol.InstallManual, ""},
+		{"a.apks", protocol.InstallManual, "Android can't open .apks files by itself. Install it the quiet way"},
+		{"a.aab", protocol.InstallCopy, ""},
+		{"a.exe", protocol.InstallQuiet, "Android installs .apk, .apks, .xapk and .apkm files, not .exe"},
+		{"a", protocol.InstallQuiet, "Android installs .apk, .apks, .xapk and .apkm files, not files without an ending"},
+	} {
+		err := m.Accepts(protocol.InstallParams{File: protocol.FileRef{Name: test.file}, Mode: test.mode})
+		if (err == nil) != (test.want == "") || err != nil && err.Error() != test.want {
+			t.Errorf("%s %s: %v", test.file, test.mode, err)
+		}
+	}
+	if m.Accepts(protocol.InstallParams{File: protocol.FileRef{Name: "a.aab"}}) == nil {
+		t.Error("an .aab file is accepted")
 	}
 }

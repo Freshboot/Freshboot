@@ -246,6 +246,10 @@ func TestNamesFromAMachineAreCleaned(t *testing.T) {
 					{"name":"good\u001b.txt","folder":false,"size":-5}]}`))
 			case MethodWindows:
 				_ = WriteJSON(stream, KindResult, WindowsResult{Windows: []Window{{Title: strings.Repeat("x", 5000)}}})
+			case MethodApps:
+				long := strings.Repeat("x", 10_000)
+				one := App{Kind: long, ID: long, Name: "a\x1bb", Path: long, Folder: long, File: long, Remove: long, Version: long}
+				_ = WriteJSON(stream, KindResult, AppsResult{Apps: []App{one}})
 			default:
 				_ = WriteMessage(stream, KindResult, []byte("{}"))
 			}
@@ -262,5 +266,13 @@ func TestNamesFromAMachineAreCleaned(t *testing.T) {
 	windows, err := link.Windows(t.Context())
 	if err != nil || len(windows) != 1 || len(windows[0].Title) != 1000 {
 		t.Errorf("windows: %v", err)
+	}
+	apps, err := link.Apps(t.Context())
+	if err != nil || len(apps) != 1 {
+		t.Fatalf("apps: %v", err)
+	}
+	app := apps[0]
+	if app.Name != "ab" || max(len(app.Kind), len(app.ID), len(app.Path), len(app.Folder), len(app.File), len(app.Remove), len(app.Version)) > 8192 {
+		t.Errorf("an app is not cleaned: %.200v", app)
 	}
 }

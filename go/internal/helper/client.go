@@ -257,8 +257,12 @@ func (r *request) next() (byte, []byte, error) {
 			return 0, nil, broken(err)
 		}
 		problem.Code, problem.Message = Clean(problem.Code, 64), Clean(problem.Message, 2000)
-		if *problem == *ErrCantTell {
+		problem.Details = nil
+		if problem.Code == ErrCantTell.Code && problem.Message == ErrCantTell.Message {
 			return 0, nil, ErrCantTell
+		}
+		if problem.Code == ErrNeedsAdmin.Code {
+			return 0, nil, ErrNeedsAdmin
 		}
 		return 0, nil, problem
 	}
@@ -480,7 +484,7 @@ func (l *Link) ListFiles(ctx context.Context, path string) (protocol.ListFilesRe
 // Run is described at Client.
 func (l *Link) Run(ctx context.Context, command Command) (int, error) {
 	r, err := l.start(ctx, MethodRun, RunParams{
-		Line: command.Line, As: command.As, Stdin: command.Stdin != nil, Terminal: command.Terminal,
+		Line: command.Line, As: command.As, Direct: command.Direct, Stdin: command.Stdin != nil, Terminal: command.Terminal,
 	})
 	if err != nil {
 		return 0, err
@@ -563,6 +567,8 @@ func cleanWindows(windows []Window) []Window {
 		window.ID = Clean(window.ID, 64)
 		window.Title = Clean(window.Title, 1000)
 		window.Program = Clean(window.Program, 256)
+		window.Class = Clean(window.Class, 256)
+		window.Message = Clean(window.Message, 2000)
 	}
 	return windows
 }
@@ -573,8 +579,23 @@ func (l *Link) Processes(ctx context.Context) ([]Process, error) {
 	processes := list.Processes[:min(len(list.Processes), 20000)]
 	for i := range processes {
 		processes[i].Name = Clean(processes[i].Name, 256)
+		processes[i].Path = Clean(processes[i].Path, 4096)
 	}
 	return processes, err
+}
+
+// Apps is described at Client.
+func (l *Link) Apps(ctx context.Context) ([]App, error) {
+	list, err := ask[AppsResult](ctx, l, MethodApps, protocol.None{})
+	apps := list.Apps[:min(len(list.Apps), MaxApps)]
+	for i := range apps {
+		app := &apps[i]
+		app.Kind = Clean(app.Kind, 16)
+		app.ID, app.Name = Clean(app.ID, 1024), Clean(app.Name, 500)
+		app.Path, app.Folder, app.File = Clean(app.Path, 4096), Clean(app.Folder, 4096), Clean(app.File, 4096)
+		app.Remove, app.Version = Clean(app.Remove, 8192), Clean(app.Version, 256)
+	}
+	return apps, err
 }
 
 // Watch is described at Client.

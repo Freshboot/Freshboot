@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Code, Count, Id, Message, Time } from "./common.ts";
+import { Code, Count, Details, Id, Message, Time } from "./common.ts";
 
 /**
  * The states of a machine and which one may follow which. ARCHITECTURE.md has
@@ -109,6 +109,8 @@ export const MachineState = z.discriminatedUnion("state", [
     state: z.literal("ready"),
     /** Only on the first ready of a run: how long opening took. */
     timing: Timing.optional(),
+    /** After an install, when there is something to know about it. */
+    message: Message.optional(),
   }),
   z.object({ ...base, state: z.literal("copying") }),
   z.object({ ...base, state: z.literal("installing") }),
@@ -121,14 +123,25 @@ export const MachineState = z.discriminatedUnion("state", [
       program: z.string().max(500).optional(),
     }),
   }),
-  z.object({ ...base, state: z.literal("no_window"), message: Message }),
-  z.object({ ...base, state: z.literal("unverified"), message: Message }),
+  z.object({
+    ...base,
+    state: z.literal("no_window"),
+    message: Message,
+    details: Details.optional(),
+  }),
+  z.object({
+    ...base,
+    state: z.literal("unverified"),
+    message: Message,
+    details: Details.optional(),
+  }),
   z.object({
     ...base,
     state: z.literal("failed"),
     step: FailureStep,
     code: Code,
     message: Message,
+    details: Details.optional(),
     /** False when the machine itself is gone, true when it still runs. */
     usable: z.boolean(),
   }),

@@ -6,7 +6,9 @@ import { Select } from "@/components/select";
 import { Switch } from "@/components/switch";
 import { useLoad } from "@/data/use-load";
 import { formatSize } from "@/lib/format";
+import type { Build } from "@/types/apps";
 import type { SystemOffer } from "@/types/tests";
+import { InstallChoice } from "./InstallChoice";
 import { hostsFor, type NetworkChoice, type Options } from "./options";
 import { ResultOptions } from "@/types/results";
 
@@ -20,12 +22,14 @@ export function OptionsBlock({
   options,
   onChange,
   systems,
+  build,
   name,
 }: {
   options: Options;
   onChange: (options: Options) => void;
   /** The chosen ones. */
   systems: SystemOffer[];
+  build: Build | null;
   /** What the test is called when nobody types a name. */
   name: string;
 }) {
@@ -66,6 +70,14 @@ export function OptionsBlock({
             />
           </FormRow>
         ))}
+      {build && build.url === null && (
+        <InstallChoice
+          build={build}
+          systems={systems}
+          value={options.install}
+          onChange={(install) => set({ install })}
+        />
+      )}
       <FormRow label={t("newTest.network")}>
         <Select
           value={options.network}

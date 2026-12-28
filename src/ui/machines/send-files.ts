@@ -6,8 +6,8 @@ import { ApiError } from "@/types/api";
 import { Operation, Upload, type Machine } from "@/types/tests";
 
 const INSTALLABLE: Record<Machine["system"]["family"], RegExp> = {
-  windows: /\.(exe|msi|msix|msixbundle|appx|appxbundle)$/i,
-  linux: /\.(deb|rpm|appimage|flatpak|snap)$/i,
+  windows: /\.(exe|msi|msix|msixbundle|appx|appxbundle|zip)$/i,
+  linux: /\.(deb|rpm|appimage|flatpak|snap|zip|tar|tgz|txz|tar\.\w+)$/i,
   android: /\.(apk|apks|xapk|apkm)$/i,
 };
 
@@ -95,6 +95,13 @@ export async function sendFiles(
         toast.error(t("files.failed", { name }), { id, description: problem });
         continue;
       }
+      // Nobody knows yet if it is installed when a person has to go on.
+      const { message, exitCode, apps } =
+        operation.kind === "install" ? (operation.result ?? {}) : {};
+      if (message && exitCode === undefined && !apps?.length) {
+        toast.info(message, { id });
+        continue;
+      }
       toast.success(
         install
           ? t("files.installed", { name, system })
@@ -102,7 +109,7 @@ export async function sendFiles(
         {
           id,
           description:
-            operation.kind === "put_file" ? operation.result?.path : undefined,
+            operation.kind === "put_file" ? operation.result?.path : message,
         },
       );
       if (install) await openInstalled(machine.id, operation);

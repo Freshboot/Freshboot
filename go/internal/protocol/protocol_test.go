@@ -30,6 +30,8 @@ var methods = map[string]shape{
 	"machine.list_files": {ListFilesParams{}, ListFilesResult{}},
 	"machine.install":    {InstallParams{}, InstallResult{}},
 	"machine.launch":     {LaunchParams{}, LaunchResult{}},
+	"machine.apps":       {MachineParams{}, AppsResult{}},
+	"machine.uninstall":  {UninstallParams{}, UninstallResult{}},
 	"machine.exec":       {ExecParams{}, ExecResult{}},
 	"machine.input":      {InputParams{}, None{}},
 	"machine.clipboard":  {ClipboardParams{}, ClipboardResult{}},

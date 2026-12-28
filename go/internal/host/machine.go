@@ -45,6 +45,8 @@ type Setup struct {
 	TimeZone string
 	Locale   string
 	Display  protocol.Display
+	// Note adds a line to the log of the machine, like one of an installer.
+	Note func(protocol.LogEntry)
 }
 
 // Machine is one running copy of a system. QEMU with the helper and the Android
@@ -67,12 +69,18 @@ type Machine interface {
 	PutFile(ctx context.Context, file protocol.FileRef, folder string, content io.Reader) (path string, err error)
 	GetFile(ctx context.Context, path string, into io.Writer) error
 	ListFiles(ctx context.Context, path string) (protocol.ListFilesResult, error)
+	// Accepts says why a file can't be installed here, before it is copied.
+	Accepts(options protocol.InstallParams) error
 	// Install installs a file that PutFile copied. Progress may be called with
 	// what the installer does.
 	Install(ctx context.Context, path string, options protocol.InstallParams, progress func(message string)) (protocol.InstallResult, error)
 	// Launch opens something and says what was seen after it. The window is
 	// only set when one was really seen.
 	Launch(ctx context.Context, options protocol.LaunchParams) (Seen, error)
+	// Apps lists what can be opened and was not there when the machine was new.
+	Apps(ctx context.Context) ([]protocol.App, error)
+	// Uninstall removes an app and only gives no error when it is gone.
+	Uninstall(ctx context.Context, options protocol.UninstallParams) (protocol.UninstallResult, error)
 	Run(ctx context.Context, command protocol.ExecParams) (protocol.ExecResult, error)
 	// Terminal runs a shell until it ends or ctx does.
 	Terminal(ctx context.Context, terminal Terminal) (exitCode int, err error)
@@ -115,8 +123,13 @@ type Seen struct {
 	Outcome protocol.StateName
 	// Window is set with Opened, and only then.
 	Window *protocol.Window
-	// Message explains the other two.
+	// Message explains the other two, with the Details of a log.
 	Message string
+	Details []string
+	// After keeps watching the app until it ends or ctx does. It calls opened
+	// when a window comes later, and its error says how the app broke. Nil when
+	// nothing can be watched.
+	After func(ctx context.Context, opened func(protocol.Window)) error
 }
 
 // Room is memory and disk space, in MB.

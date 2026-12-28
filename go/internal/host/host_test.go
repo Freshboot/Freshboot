@@ -221,6 +221,13 @@ type testMachine struct {
 	done   chan struct{}
 	err    error
 	once   sync.Once
+
+	// puts are the files that were copied in, in order.
+	puts []string
+	// refuse is what Accepts says, seen what Launch does.
+	refuse error
+	seen   Seen
+	uninst error
 }
 
 func (m *testMachine) Warm(context.Context) error { return nil }
@@ -249,12 +256,20 @@ func (m *testMachine) Close() error {
 	return nil
 }
 
-func (m *testMachine) PutFile(_ context.Context, file protocol.FileRef, _ string, content io.Reader) (string, error) {
+func (m *testMachine) PutFile(_ context.Context, file protocol.FileRef, folder string, content io.Reader) (string, error) {
 	_, err := io.Copy(io.Discard, content)
+	m.lab.mu.Lock()
+	defer m.lab.mu.Unlock()
+	m.puts = append(m.puts, folder+"/"+file.Name)
 	return "/home/user/" + file.Name, err
 }
 
-func (m *testMachine) Install(ctx context.Context, _ string, _ protocol.InstallParams, _ func(string)) (result protocol.InstallResult, err error) {
+func (m *testMachine) Accepts(protocol.InstallParams) error { return m.refuse }
+
+func (m *testMachine) Install(ctx context.Context, _ string, params protocol.InstallParams, _ func(string)) (result protocol.InstallResult, err error) {
+	if params.Mode == protocol.InstallCopy {
+		return protocol.InstallResult{Message: "The file is on the desktop"}, nil
+	}
 	select {
 	case <-time.After(10 * time.Second):
 		return result, nil
@@ -262,6 +277,16 @@ func (m *testMachine) Install(ctx context.Context, _ string, _ protocol.InstallP
 		return result, ctx.Err()
 	}
 }
+
+func (m *testMachine) Launch(context.Context, protocol.LaunchParams) (Seen, error) {
+	return m.seen, nil
+}
+
+func (m *testMachine) Uninstall(context.Context, protocol.UninstallParams) (protocol.UninstallResult, error) {
+	return protocol.UninstallResult{}, m.uninst
+}
+
+func (m *testMachine) Apps(context.Context) ([]protocol.App, error) { return nil, nil }
 
 func (m *testMachine) Logs(_ context.Context, since time.Time, each func(protocol.LogEntry) bool) error {
 	for _, entry := range []protocol.LogEntry{

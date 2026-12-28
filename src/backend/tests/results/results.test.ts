@@ -248,6 +248,15 @@ it("gives everything of a test as a zip that reads without a server", async () =
   );
   await expect.poll(async () => (await kept(test.id)).length).toBe(2);
   await me.must(`POST /machines/${id}/notes`, { text: hostile });
+  host.say(id, {
+    state: "failed",
+    step: "installing",
+    code: "installer_failed",
+    message: "The installer failed",
+    details: ["Error 1921 <i>here</i>"],
+    usable: true,
+  });
+  await expect.poll(() => me.state(id)).toBe("failed");
   await close(test);
 
   const got = await download(`/tests/${test.id}/download`);
@@ -269,6 +278,7 @@ it("gives everything of a test as a zip that reads without a server", async () =
   expect(page).not.toContain("\u001b");
   expect(page).not.toContain("<script");
   expect(page).toContain("&lt;img src=x");
+  expect(page).toContain("Error 1921 &lt;i&gt;here&lt;/i&gt;");
   expect(page).toContain('src="1-Debian-13/screenshots/1-by-hand.png"');
   const text = files.get("1-Debian-13/log-1.txt")?.toString() ?? "";
   expect(text).toContain('<img src=x onerror="alert(1)">\u241b[2J[U+202E]');

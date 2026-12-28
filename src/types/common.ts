@@ -36,8 +36,12 @@ export const errorCodes = [
 ] as const;
 export type ErrorCode = (typeof errorCodes)[number];
 
+/** The lines of a log that say the most about a problem. */
+export const Details = z.array(z.string().max(1000)).max(20);
+
 export const ErrorBody = z.object({
   code: Code,
   message: Message,
+  details: Details.optional(),
 });
 export type ErrorBody = z.infer<typeof ErrorBody>;

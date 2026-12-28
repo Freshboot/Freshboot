@@ -126,10 +126,39 @@
         "machine": "m_7K2QX4",
         "run": 1,
         "at": "2026-12-26T18:00:00Z",
+        "state": "ready",
+        "message": "It is installed, and Windows wants a restart before everything works"
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
         "state": "failed",
         "step": "installing",
         "code": "installer_failed",
         "message": "The installer ended with code 1603",
+        "usable": true
+      }
+    },
+    {
+      "type": "event",
+      "event": "machine.state",
+      "data": {
+        "machine": "m_7K2QX4",
+        "run": 1,
+        "at": "2026-12-26T18:00:00Z",
+        "state": "failed",
+        "step": "running",
+        "code": "app_crashed",
+        "message": "It crashed after 10 minutes: it used memory that does not belong to it (0xC0000005)",
+        "details": [
+          "Faulting application name: demo.exe, version: 1.0.0.0",
+          "Exception code: 0xc0000005"
+        ],
         "usable": true
       }
     },

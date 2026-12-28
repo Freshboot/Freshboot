@@ -265,6 +265,7 @@ function NewTestForm() {
             options={options}
             onChange={setOptions}
             systems={picked}
+            build={build}
             name={suggested}
           />
         </div>

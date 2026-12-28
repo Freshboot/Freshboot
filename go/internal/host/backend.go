@@ -48,6 +48,8 @@ type Backend interface {
 	ListFiles(context.Context, protocol.ListFilesParams) (protocol.ListFilesResult, error)
 	Install(context.Context, protocol.InstallParams) (protocol.InstallResult, error)
 	Launch(context.Context, protocol.LaunchParams) (protocol.LaunchResult, error)
+	Apps(context.Context, protocol.MachineParams) (protocol.AppsResult, error)
+	Uninstall(context.Context, protocol.UninstallParams) (protocol.UninstallResult, error)
 	Exec(context.Context, protocol.ExecParams) (protocol.ExecResult, error)
 	Input(context.Context, protocol.InputParams) (protocol.None, error)
 	Clipboard(context.Context, protocol.ClipboardParams) (protocol.ClipboardResult, error)
@@ -96,6 +98,8 @@ func handlers(b Backend) map[string]handler {
 		"machine.list_files": handle(b.ListFiles),
 		"machine.install":    handle(b.Install),
 		"machine.launch":     handle(b.Launch),
+		"machine.apps":       handle(b.Apps),
+		"machine.uninstall":  handle(b.Uninstall),
 		"machine.exec":       handle(b.Exec),
 		"machine.input":      handle(b.Input),
 		"machine.clipboard":  handle(b.Clipboard),

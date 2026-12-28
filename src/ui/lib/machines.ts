@@ -69,6 +69,7 @@ export function machineReason(
       const known = QUEUE_REASONS.find((reason) => reason === state.reason);
       return known ? t(`machine.waits.${known}`) : state.message || null;
     }
+    case "ready":
     case "failed":
     case "unverified":
       return state.message || null;

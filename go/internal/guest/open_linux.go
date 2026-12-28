@@ -3,7 +3,6 @@ package guest
 import (
 	"bufio"
 	"bytes"
-	"cmp"
 	"crypto/rand"
 	"os"
 	"os/exec"
@@ -182,10 +181,7 @@ func findApp(id string) (string, error) {
 	if name != filepath.Base(name) || helper.Clean(name, 255) != name {
 		return "", protocol.Errorf(protocol.CodeBadRequest, "This is not the id of an app")
 	}
-	home, _ := os.UserHomeDir()
-	folders := []string{cmp.Or(os.Getenv("XDG_DATA_HOME"), filepath.Join(home, ".local/share"))}
-	folders = append(folders, filepath.SplitList(cmp.Or(os.Getenv("XDG_DATA_DIRS"), "/usr/local/share:/usr/share"))...)
-	for _, folder := range folders {
+	for _, folder := range menuFolders() {
 		// An app in a folder below has the folder in its id: kde-app.desktop.
 		for rest := name + ".desktop"; ; {
 			path := filepath.Join(folder, "applications", rest)

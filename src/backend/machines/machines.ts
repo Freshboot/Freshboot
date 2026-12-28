@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import type { HostEventData } from "../../types/host-protocol.ts";
+import type { HostEventData, HostParams } from "../../types/host-protocol.ts";
 import type { MachineState } from "../../types/machines.ts";
 import type { Machine } from "../../types/tests.ts";
 import { atomic } from "../db/database.ts";
@@ -20,6 +20,8 @@ const now = () => new Date().toISOString();
 const later = (a: string, b: string) => (a > b ? a : b);
 const secondsAfter = (time: string, seconds: number) =>
   new Date(Date.parse(time) + seconds * 1000).toISOString();
+
+type EarlyFile = NonNullable<HostParams<"machine.open">["file"]>;
 
 interface Parts {
   records: Records;
@@ -48,6 +50,8 @@ export class Machines {
   private readonly opening = new Set<string>();
   /** Machines that close only to start over. */
   private readonly wiping = new Set<string>();
+  /** Finds the file that should be copied while a machine starts. */
+  private fileFor: ((row: MachineRow) => EarlyFile | undefined) | undefined;
   /** The network policy each machine has, as JSON. */
   private readonly policies = new Map<string, string>();
 
@@ -82,6 +86,11 @@ export class Machines {
     rules.onChange(() => {
       for (const row of records.open()) void this.pushPolicy(row);
     });
+  }
+
+  /** Says which file a machine will need first. */
+  bringFiles(find: (row: MachineRow) => EarlyFile | undefined): void {
+    this.fileFor = find;
   }
 
   private hostOf({ hostId }: MachineRow): RemoteHost | undefined {
@@ -155,8 +164,8 @@ export class Machines {
     if (newRun) Object.assign(change, { closesAt: null, failure: null });
     switch (state.state) {
       case "failed": {
-        const { step, code, message } = state;
-        change.failure = { step, code, message };
+        const { step, code, message, details } = state;
+        change.failure = { step, code, message, ...(details && { details }) };
         break;
       }
       case "ready":
@@ -312,6 +321,7 @@ export class Machines {
         systemBuiltAt: built ? host.ourTime(built) : null,
       },
     });
+    const file = this.fileFor?.({ ...row, hostId: host.id });
     let problem: Problem | undefined;
     try {
       await host.request("machine.open", {
@@ -327,6 +337,7 @@ export class Machines {
         record: test.setup.record && this.settings.get("results.record"),
         timeZone: test.setup.timeZone,
         locale: test.setup.locale,
+        ...(file && { file }),
       });
     } catch (error) {
       if (!(error instanceof Problem)) throw error;

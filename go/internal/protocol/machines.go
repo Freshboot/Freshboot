@@ -95,8 +95,11 @@ type State struct {
 	Step   StateName `json:"step,omitzero"`
 	Code   string    `json:"code,omitzero"`
 	Usable *bool     `json:"usable,omitzero"`
-	// Message is with Queued, NoWindow, Unverified and Failed.
+	// Message is with Queued, NoWindow, Unverified and Failed. Ready may have one
+	// after an install, about something a person should know.
 	Message string `json:"message,omitzero"`
+	// Details are lines of a log, only with NoWindow, Unverified and Failed.
+	Details []string `json:"details,omitzero"`
 }
 
 // StepRunning is the step of a failure after the app was open, like a crash.

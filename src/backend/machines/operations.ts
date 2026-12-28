@@ -28,6 +28,7 @@ const MAX_RUNNING = 20;
 const methods = {
   install: "machine.install",
   launch: "machine.launch",
+  uninstall: "machine.uninstall",
   command: "machine.exec",
   put_file: "machine.put_file",
   screenshot: "machine.screenshot",

@@ -18,6 +18,7 @@ func listProcesses(*call) (any, error) {
 	}
 	result := helper.ProcessesResult{Processes: make([]helper.Process, len(all))}
 	for i, one := range all {
+		detail(&one.Process)
 		result.Processes[i] = one.Process
 	}
 	return result, nil
