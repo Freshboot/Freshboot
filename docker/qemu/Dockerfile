@@ -17,9 +17,11 @@ ARG QEMU_VERSION=11.1.4
 ARG QEMU_SHA256=2ec793f6eb71425797906837e05f7539df2ba580810d5bcfcbb06f2dc9b07458
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bison bzip2 flex gcc libc6-dev libglib2.0-dev libpixman-1-dev libseccomp-dev \
-    libzstd-dev make ninja-build pkg-config python3 python3-venv xz-utils zlib1g-dev
+    libzstd-dev make ninja-build patch pkg-config python3 python3-venv xz-utils zlib1g-dev
 ADD --checksum=sha256:${QEMU_SHA256} https://download.qemu.org/qemu-${QEMU_VERSION}.tar.xz /src/qemu.tar.xz
 RUN tar -xf /src/qemu.tar.xz -C /src --strip-components=1
+COPY busy.patch /src/
+RUN patch -d /src -p1 </src/busy.patch
 COPY freshboot.mak /src/configs/devices/x86_64-softmmu/freshboot.mak
 WORKDIR /src/build
 RUN ../configure \

@@ -37,6 +37,7 @@ const (
 	devicesFile = "devices"
 	emptyFile   = "empty.qcow2"
 	touchedFile = "touched"
+	busyFile    = "busy"
 )
 
 // maxDisk is the largest disk of a machine in GB, and maxFile the largest file

@@ -91,6 +91,8 @@ type hardware struct {
 	Disks []string
 	// Memory is the file with the memory. Without one it is plain memory.
 	Memory string
+	// Busy is a file with the parts of the memory that are copied at the start.
+	Busy string
 	// Keep writes memory to the file instead of only reading it.
 	Keep bool
 	// Durable is for a disk that is kept: what the system flushes really gets
@@ -131,6 +133,9 @@ func (h hardware) args() []string {
 			// The file is open for reading only, and pages that are written to
 			// are private.
 			ram += ",share=off,readonly=on,rom=off"
+			if h.Busy != "" {
+				ram += ",busy=" + h.Busy
+			}
 		}
 	}
 	args := append(control,

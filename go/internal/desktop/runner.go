@@ -375,19 +375,53 @@ func (r *Runner) rehearse(ctx context.Context, _ vm.Image, v *vm.VM) (end func()
 	if err != nil {
 		return nil, err
 	}
-	end = func() { _ = m.Close() }
+	// It also shows its screen like a real one.
+	session, err := screen.New(m.screen, screen.Options{Log: r.config.Log})
+	if err != nil {
+		_ = m.Close()
+		return nil, err
+	}
+	end = func() {
+		_ = session.Close()
+		_ = m.Close()
+	}
 	err = m.Warm(ctx)
 	if err == nil {
 		err = m.Ready(ctx, host.Setup{Name: "FB-0001", Display: savedDisplay})
 	}
 	if err == nil {
-		err = pause(ctx, 15*time.Second)
+		err = tryOut(ctx, m.screen)
+	}
+	if err == nil {
+		err = m.Logs(ctx, time.Now().Add(-time.Minute), func(protocol.LogEntry) bool { return true })
 	}
 	if err != nil {
 		end()
 		return nil, err
 	}
 	return end, nil
+}
+
+// tryOut does what people do first: they click on the desktop, and open a menu.
+func tryOut(ctx context.Context, display screen.Source) error {
+	at := func(x, y uint16, buttons uint8) any { return protocol.PointerInput{X: x, Y: y, Buttons: buttons} }
+	const left, right = 1, 2
+	for _, step := range []struct {
+		wait  time.Duration
+		event any
+	}{
+		{time.Second, at(640, 400, 0)},
+		{0, at(640, 400, left)}, {0, at(700, 460, left)}, {time.Second, at(760, 520, left)}, {time.Second, at(760, 520, 0)},
+		{0, at(640, 400, right)}, {4 * time.Second, at(640, 400, 0)},
+		{0, protocol.KeyInput{Code: protocol.KeyCodes["Escape"], Down: true}},
+		{time.Second, protocol.KeyInput{Code: protocol.KeyCodes["Escape"]}},
+		{4 * time.Second, at(640, 700, 0)},
+	} {
+		if err := errors.Join(display.Input(step.event), pause(ctx, step.wait)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // identify gives a system an identity that each copy replaces with its own.

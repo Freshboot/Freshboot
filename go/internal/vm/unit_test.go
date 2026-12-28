@@ -252,3 +252,17 @@ func TestLoadImage(t *testing.T) {
 		t.Error("an unknown profile was taken")
 	}
 }
+
+func TestBusiest(t *testing.T) {
+	used := make([]int, 12)
+	used[1], used[4], used[5], used[9], used[11] = busyPages, 500, busyPages-1, 512, 40
+	if got := busiest(used); !slices.Equal(got, []uint32{9, 4, 11, 1}) {
+		t.Errorf("got %v", got)
+	}
+	for i := range used {
+		used[i] = 512
+	}
+	if got := busiest(used); len(got) != len(used)/busyShare {
+		t.Errorf("copies %d of %d parts", len(got), len(used))
+	}
+}

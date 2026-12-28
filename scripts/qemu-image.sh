@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^ARG QEMU_VERSION=//p' docker/qemu/Dockerfile)
-hash=$(cat docker/qemu/Dockerfile docker/qemu/freshboot.mak | sha256sum | cut -c1-12)
+hash=$(cat docker/qemu/Dockerfile docker/qemu/busy.patch docker/qemu/freshboot.mak | sha256sum | cut -c1-12)
 image=ghcr.io/freshboot/qemu:$version-$hash
 if [ "${1:-}" != get ]; then
   echo "$image"

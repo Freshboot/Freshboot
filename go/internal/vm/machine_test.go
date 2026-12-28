@@ -289,7 +289,7 @@ func (l lab) save(ctx context.Context, t *testing.T) {
 func (l lab) testTouched(t *testing.T) {
 	v := l.open(t, "touched")
 	err := v.asUser(func() error {
-		pages, err := v.written(int64(testSize.MemoryMb) << 20)
+		pages, _, err := v.touched(int64(testSize.MemoryMb) << 20)
 		t.Logf("a new copy has %d pages of its own", len(pages))
 		if len(pages) < 16<<20/pageSize {
 			t.Error("the pages of the first copy are not there")

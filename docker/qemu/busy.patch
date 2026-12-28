@@ -1,0 +1,234 @@
+--- a/backends/hostmem-file.c
++++ b/backends/hostmem-file.c
+@@ -20,6 +20,9 @@
+ #include "qom/object.h"
+ #include "qapi/visitor.h"
+ #include "qapi/qapi-visit-common.h"
++#include "qemu/units.h"
++#include "qemu/bswap.h"
++#include "qemu/thread.h"
+ 
+ OBJECT_DECLARE_SIMPLE_TYPE(HostMemoryBackendFile, MEMORY_BACKEND_FILE)
+ 
+@@ -34,8 +37,114 @@
+     bool is_pmem;
+     bool readonly;
+     OnOffAuto rom;
++    char *busy;
+ };
+ 
++#ifdef CONFIG_POSIX
++/*
++ * Freshboot: a new copy of a saved machine maps its memory from a file, and
++ * then every first touch of a small page stops it for a moment. The file "busy"
++ * lists the parts of 2 MB that a copy uses at first, as numbers of 32 bits. It
++ * gets these as memory of its own in huge pages. They are copied while QEMU
++ * makes the devices, and host_memory_busy_copied() waits for the rest.
++ */
++#define BUSY_PART (2 * MiB)
++#define BUSY_THREADS 8
++
++typedef struct Busy {
++    uint8_t *ram;
++    uint32_t *parts;
++    int fd;
++    size_t count;
++    size_t next;
++    int error;
++    int threads;
++    QemuThread thread[BUSY_THREADS];
++} Busy;
++
++/* A machine has only one memory. */
++static Busy busy;
++
++static void *busy_copy(void *opaque)
++{
++    size_t i;
++
++    while ((i = qatomic_fetch_inc(&busy.next)) < busy.count) {
++        off_t from = le32_to_cpu(busy.parts[i]) * (off_t)BUSY_PART;
++        size_t done = 0;
++
++        while (done < BUSY_PART) {
++            ssize_t got = pread(busy.fd, busy.ram + from + done,
++                                BUSY_PART - done, from + done);
++            if (got < 0 && errno == EINTR) {
++                continue;
++            }
++            if (got <= 0) {
++                qatomic_set(&busy.error, got ? errno : EIO);
++                return NULL;
++            }
++            done += got;
++        }
++    }
++    return NULL;
++}
++
++static bool copy_busy(HostMemoryBackend *backend, const char *path,
++                      Error **errp)
++{
++    g_autoptr(GError) gerr = NULL;
++    gsize length;
++    size_t i;
++
++    if (busy.parts) {
++        error_setg(errp, "only one memory can have busy parts");
++        return false;
++    }
++    if (!g_file_get_contents(path, (char **)&busy.parts, &length, &gerr)) {
++        error_setg(errp, "can't read the busy parts: %s", gerr->message);
++        return false;
++    }
++    busy.fd = memory_region_get_fd(&backend->mr);
++    busy.ram = memory_region_get_ram_ptr(&backend->mr);
++    busy.count = length / sizeof(uint32_t);
++    for (i = 0; i < busy.count; i++) {
++        uint64_t part = le32_to_cpu(busy.parts[i]);
++        void *ram = busy.ram + part * BUSY_PART;
++
++        if ((part + 1) * BUSY_PART > backend->size) {
++            error_setg(errp, "the busy parts are not of this memory");
++            return false;
++        }
++        if (mmap(ram, BUSY_PART, PROT_READ | PROT_WRITE,
++                 MAP_FIXED | MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE,
++                 -1, 0) == MAP_FAILED) {
++            error_setg_errno(errp, errno, "can't make the busy parts");
++            return false;
++        }
++        /* Small pages work too, so it does not matter when this fails. */
++        qemu_madvise(ram, BUSY_PART, QEMU_MADV_HUGEPAGE);
++    }
++    busy.threads = MIN(g_get_num_processors(), BUSY_THREADS);
++    for (i = 0; i < busy.threads; i++) {
++        qemu_thread_create(&busy.thread[i], "busy", busy_copy, NULL,
++                           QEMU_THREAD_JOINABLE);
++    }
++    return true;
++}
++
++bool host_memory_busy_copied(Error **errp)
++{
++    while (busy.threads > 0) {
++        qemu_thread_join(&busy.thread[--busy.threads]);
++    }
++    if (busy.error) {
++        error_setg_errno(errp, busy.error, "can't copy the busy parts");
++        return false;
++    }
++    return true;
++}
++#endif
++
+ static bool
+ file_backend_memory_alloc(HostMemoryBackend *backend, Error **errp)
+ {
+@@ -89,9 +198,12 @@
+     ram_flags |= backend->guest_memfd ? RAM_GUEST_MEMFD : 0;
+     ram_flags |= fb->is_pmem ? RAM_PMEM : 0;
+     ram_flags |= RAM_NAMED_FILE;
+-    return memory_region_init_ram_from_file(&backend->mr, OBJECT(backend), name,
+-                                            backend->size, fb->align, ram_flags,
+-                                            fb->mem_path, fb->offset, errp);
++    if (!memory_region_init_ram_from_file(&backend->mr, OBJECT(backend), name,
++                                          backend->size, fb->align, ram_flags,
++                                          fb->mem_path, fb->offset, errp)) {
++        return false;
++    }
++    return !fb->busy || copy_busy(backend, fb->busy, errp);
+ #endif
+ }
+ 
+@@ -116,6 +228,17 @@
+     fb->mem_path = g_strdup(str);
+ }
+ 
++static char *get_busy(Object *o, Error **errp)
++{
++    return g_strdup(MEMORY_BACKEND_FILE(o)->busy);
++}
++
++static void set_busy(Object *o, const char *str, Error **errp)
++{
++    g_free(MEMORY_BACKEND_FILE(o)->busy);
++    MEMORY_BACKEND_FILE(o)->busy = g_strdup(str);
++}
++
+ static bool file_memory_backend_get_discard_data(Object *o, Error **errp)
+ {
+     return MEMORY_BACKEND_FILE(o)->discard_data;
+@@ -281,6 +404,7 @@
+         file_memory_backend_get_discard_data, file_memory_backend_set_discard_data);
+     object_class_property_add_str(oc, "mem-path",
+         get_mem_path, set_mem_path);
++    object_class_property_add_str(oc, "busy", get_busy, set_busy);
+     object_class_property_add(oc, "align", "int",
+         file_memory_backend_get_align,
+         file_memory_backend_set_align,
+@@ -309,6 +433,7 @@
+     HostMemoryBackendFile *fb = MEMORY_BACKEND_FILE(o);
+ 
+     g_free(fb->mem_path);
++    g_free(fb->busy);
+ }
+ 
+ static const TypeInfo file_backend_info = {
+--- a/include/system/hostmem.h
++++ b/include/system/hostmem.h
+@@ -93,6 +93,9 @@
+ size_t host_memory_backend_pagesize(HostMemoryBackend *memdev);
+ char *host_memory_backend_get_name(HostMemoryBackend *backend);
+ 
++/* Freshboot: waits until the busy parts of all memory are copied. */
++bool host_memory_busy_copied(Error **errp);
++
+ long qemu_minrampagesize(void);
+ long qemu_maxrampagesize(void);
+ 
+--- a/migration/migration.c
++++ b/migration/migration.c
+@@ -20,6 +20,7 @@
+ #include "migration/blocker.h"
+ #include "exec.h"
+ #include "file.h"
++#include "system/hostmem.h"
+ #include "system/runstate.h"
+ #include "system/system.h"
+ #include "system/cpu-throttle.h"
+@@ -1835,6 +1836,11 @@
+         return;
+     }
+ 
++    /* Freshboot: from here on devices write to the memory. */
++    if (!host_memory_busy_copied(errp)) {
++        return;
++    }
++
+     if (!yank_register_instance(MIGRATION_YANK_INSTANCE, errp)) {
+         return;
+     }
+--- a/qapi/qom.json
++++ b/qapi/qom.json
+@@ -743,6 +743,10 @@
+ #     ROM, and want to set this property to 'off'.  (default: auto,
+ #     since 8.2)
+ #
++# @busy: a file with the numbers of the 2 MiB parts of the memory that
++#     are copied before the machine runs, 32 bits little endian each.
++#     (since 11.1)
++#
+ # Since: 2.1
+ ##
+ { 'struct': 'MemoryBackendFileProperties',
+@@ -753,7 +757,8 @@
+             'mem-path': 'str',
+             '*pmem': { 'type': 'bool', 'if': 'CONFIG_LIBPMEM' },
+             '*readonly': 'bool',
+-            '*rom': 'OnOffAuto' } }
++            '*rom': 'OnOffAuto',
++            '*busy': 'str' } }
+ 
+ ##
+ # @MemoryBackendMemfdProperties:

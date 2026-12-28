@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -20,14 +21,26 @@ import (
 // A new copy shares all of its memory with the saved system. The first write to
 // a page gives the copy its own, and stops all of its processors for that. The
 // first second has thousands of those, on nearly the same pages in every copy.
-// So one copy is opened after the save, we remember what it wrote to, and later
-// copies get their own of these pages before they run.
+// The first read of a page stops only one processor, but there are many more.
+//
+// So one copy is opened after the save and used for a moment, and we remember
+// what it needed. Later copies get the busiest parts as their own memory in huge
+// pages before they run, see docker/qemu/busy.patch. In the other parts they get
+// their own of the pages that are written to.
 
-const pageSize = 4096
+const (
+	pageSize = 4096
+	partSize = 2 << 20
+	// busyPages is how many pages of a part a copy needs to touch, so that the
+	// whole part is copied.
+	busyPages = 32
+	// busyShare is how much of the memory is copied at most: one part of it.
+	busyShare = 3
+)
 
-// learn finds the pages that a copy of the state in dir writes to at first. The
-// list has the number of each and the four bytes it starts with. Writing those
-// again changes nothing, but makes the page the copy's own.
+// learn finds what a copy of the state in dir touches at first. The list of pages
+// has the number of each and the four bytes it starts with. Writing those again
+// changes nothing, but makes the page the copy's own.
 func (e *Engine) learn(ctx context.Context, image Image, size protocol.MachineSize, dir string) error {
 	if e.config.Rehearse == nil {
 		return nil
@@ -48,10 +61,17 @@ func (e *Engine) learn(ctx context.Context, image Image, size protocol.MachineSi
 		return err
 	}
 	defer func() { _ = memory.Close() }()
-	var list []byte
+	var list, parts []byte
 	err = v.asUser(func() error {
-		pages, err := v.written(int64(size.MemoryMb) << 20)
+		pages, used, err := v.touched(int64(size.MemoryMb) << 20)
+		busy := busiest(used)
+		for _, part := range busy {
+			parts = binary.LittleEndian.AppendUint32(parts, part)
+		}
 		for _, page := range pages {
+			if slices.Contains(busy, page/(partSize/pageSize)) {
+				continue
+			}
 			start := make([]byte, 4)
 			if _, err := memory.ReadAt(start, int64(page)*pageSize); err != nil {
 				return err
@@ -63,7 +83,23 @@ func (e *Engine) learn(ctx context.Context, image Image, size protocol.MachineSi
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, touchedFile), list, 0o600)
+	return errors.Join(
+		os.WriteFile(filepath.Join(dir, touchedFile), list, 0o600),
+		//nolint:gosec // QEMU opens this one as its own user. Others don't get into the folder.
+		os.WriteFile(filepath.Join(dir, busyFile), parts, 0o644))
+}
+
+// busiest gives the parts that are worth a copy, the busiest first. Used has how
+// many pages of each were touched.
+func busiest(used []int) []uint32 {
+	var parts []uint32
+	for part, pages := range used {
+		if pages >= busyPages {
+			parts = append(parts, uint32(part))
+		}
+	}
+	slices.SortStableFunc(parts, func(a, b uint32) int { return used[b] - used[a] })
+	return parts[:min(len(parts), len(used)/busyShare)]
 }
 
 // touch gives the machine its own of the pages in the list. It must not run yet.
@@ -72,7 +108,7 @@ func (v *VM) touch(list []byte, size int64) error {
 		return nil
 	}
 	return v.asUser(func() error {
-		start, err := v.memoryAt(size)
+		start, err := v.memoryAt()
 		if err != nil {
 			return err
 		}
@@ -116,44 +152,51 @@ func (v *VM) asUser(do func() error) error {
 	return <-done
 }
 
-// memoryAt finds the memory of the machine in its process.
-func (v *VM) memoryAt(size int64) (uintptr, error) {
+// memoryAt finds the memory of the machine in its process. The busy parts are cut
+// out of the map of the file.
+func (v *VM) memoryAt() (uintptr, error) {
 	maps, err := os.ReadFile(fmt.Sprintf("/proc/%d/maps", v.cmd.Process.Pid))
 	if err != nil {
 		return 0, err
 	}
 	for line := range strings.Lines(string(maps)) {
-		var start, end uintptr
-		if _, err := fmt.Sscanf(line, "%x-%x", &start, &end); err == nil && int64(end-start) == size &&
+		var start, end, offset uintptr
+		var rights string
+		if _, err := fmt.Sscanf(line, "%x-%x %s %x", &start, &end, &rights, &offset); err == nil &&
 			strings.HasSuffix(strings.TrimSpace(line), "/"+memoryFile) {
-			return start, nil
+			return start - offset, nil
 		}
 	}
 	return 0, errors.New("the memory is not in the process")
 }
 
-// written lists the pages that the machine has for its own.
-func (v *VM) written(size int64) ([]uint32, error) {
-	start, err := v.memoryAt(size)
+// touched lists the pages that the machine has for its own, and counts the pages
+// it used in each part of the memory.
+func (v *VM) touched(size int64) (own []uint32, used []int, err error) {
+	start, err := v.memoryAt()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	file, err := os.Open(fmt.Sprintf("/proc/%d/pagemap", v.cmd.Process.Pid))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer func() { _ = file.Close() }()
 	entries := make([]byte, size/pageSize*8)
 	if _, err := file.ReadAt(entries, int64(start/pageSize*8)); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var pages []uint32
+	used = make([]int, (size+partSize-1)/partSize)
 	for i := range uint32(size / pageSize) {
 		const present, swapped, ofFile = 1 << 63, 1 << 62, 1 << 61
 		entry := binary.LittleEndian.Uint64(entries[i*8:])
-		if entry&swapped != 0 || entry&present != 0 && entry&ofFile == 0 {
-			pages = append(pages, i)
+		if entry&(present|swapped) == 0 {
+			continue
+		}
+		used[i/(partSize/pageSize)]++
+		if entry&swapped != 0 || entry&ofFile == 0 {
+			own = append(own, i)
 		}
 	}
-	return pages, nil
+	return own, used, nil
 }

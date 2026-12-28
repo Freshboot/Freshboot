@@ -331,6 +331,10 @@ func (e *Engine) openFrom(ctx context.Context, dir string, image Image, spec Spe
 		if h.Memory, err = f.open(filepath.Join(dir, memoryFile)); err != nil {
 			return err
 		}
+		// A state that was only just saved has none.
+		if h.Busy, err = f.open(filepath.Join(dir, busyFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 		if devices, err = f.open(filepath.Join(dir, devicesFile)); err != nil {
 			return err
 		}
