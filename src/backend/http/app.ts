@@ -53,6 +53,9 @@ const onError: ErrorRequestHandler = (error, req, res, _next) => {
     problem = error;
   } else if (error?.type === "entity.too.large") {
     problem = new Problem("too_large", "The request is too large");
+  } else if (error?.status === 404) {
+    // A recording that just began has no file yet.
+    problem = new Problem("not_found", "There is no such file");
   } else if (error?.expose && error.status < 500) {
     problem = new Problem("bad_request", "The request could not be read");
   } else {

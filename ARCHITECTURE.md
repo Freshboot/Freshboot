@@ -162,15 +162,15 @@ The first write to such a page is slow, because the kernel stops all processors 
 - `busy` also marks the parts that only have zeros. A copy gets new memory in huge pages there, which costs nothing before it is used. They are a quarter to a half of the memory, and what a machine takes when it starts more programs or installs an app. The first install of VSCodium in Ubuntu 26.04 took 40 seconds without this and 6 with it, on a nested server.
 - `touched` has the other pages it wrote to. The host gives the copy its own of them before it runs, which takes about 5 ms for each 1000 on a real server, and up to 20 on a nested one.
 
-On the nested test server this took the first answer of Windows 11 to the mouse from 1.1 seconds to 0.6. When it does not work, machines only open slower, and the host says so in its log.
+When this does not work, machines only open slower, and the host says so in its log.
 
 A huge page only helps when the memory of the machine and of QEMU both start on one, so QEMU gets `align=2M`. And Linux only gives one at once while it has some free. When it first has to move other memory out of the way, the copy took 1.5 seconds longer. So the host looks every 15 seconds if there are enough for one copy of each system, at most an eighth of the memory, and lets Linux make them while nothing opens (`huge.go`). When there are too few anyway, QEMU goes on with small pages after about 20 ms.
 
-When the server is a virtual machine itself, each new page also costs work in the server around it. On most that is little. On one with a Ryzen 5 3600 and Linux 7.0 around it, about every second copy got new memory 15 times slower for as long as it was open, while opening and computing stayed fast. The runners of GitHub don't do this. The time goes into the page tables of the outer server, so nothing in Freshboot changes it. The test with real machines prints how long 16 MB take.
+When the server is a virtual machine itself, each new page also costs work in the server around it. On most that is little, like on the runners of GitHub. On one with a Ryzen 5 3600 and Linux 7.0 around it, about every second copy got new memory 15 times slower for as long as it was open, while opening and computing stayed fast. The time goes into the page tables of the outer server, so we can't change it. But a huge page needs one step where small ones need 512, so most of it is gone since copies get their empty memory in huge pages. The test with real machines prints how long 16 MB take.
 
 The clock of the server matters for Windows. Only when the kernel of the server uses `tsc`, KVM gives a machine a clock that it can read by itself. A virtual server often uses `kvm-clock`, and then each look at the time stops the machine. Windows does that 40,000 times in a second when it is busy, which was half of everything that stopped it. The host warns about it. `echo tsc > /sys/devices/system/clocksource/clocksource0/current_clocksource` changes it until the next restart of the server.
 
-The first picture and the first app are what need most new pages. On such a server the desktop of Debian 13 is ready in half a second, but a menu needs about 2 seconds when it is opened at once, and the first app in Ubuntu 26.04 can take 30. On another virtual server, with a Debian 13 that opened in 0.2 seconds, the menu took 0.9 seconds at once and 0.3 a few seconds later. Reading the programs into memory before the save was tried and makes no difference.
+Reading the programs of a system into memory before the save was tried and makes no difference.
 
 The copies are equal, also in their network address. `vmgenid` tells the system to make new random numbers, and the helper sets the clock and the name.
 

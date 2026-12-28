@@ -112,9 +112,11 @@ it("fetches it again when what came before does not fit", async () => {
 });
 
 it("forgets a recording that came to nothing", async () => {
-  const { host, id, kept } = await start();
+  const { host, me, id, kept } = await start();
   const film = host.record(id);
   await expect.poll(async () => (await kept()).length).toBe(1);
+  const [file] = await kept();
+  expect((await me.ask(`GET /artifacts/${file?.id}`)).status).toBe(404);
   film.drop();
   await expect.poll(async () => (await kept()).length).toBe(0);
 });
