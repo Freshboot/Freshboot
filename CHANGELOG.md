@@ -4,6 +4,25 @@
 
 ### Added
 
+- Clean machines start from a saved running system in a fraction of a second, and close without leaving anything behind
+- Every machine has its own name, id, random numbers, time and time zone
+- Machines that don't fit wait in line with the reason, and start on their own when there is room
+- Time limits and idle limits for machines, with a warning before they close
+- A warning before a machine closes, with one click to keep it open
+- Machines stay open for 10 minutes when the server is away, for example during an update
+- Machines keep running when the server restarts
+- Debian 13 with Xfce, Ubuntu 26.04 with GNOME and Fedora 45 with KDE Plasma, built from the official images without a question. They are like a fresh install, already signed in and without popups
+- Windows 11 Pro, built from Microsoft's own download without a question or a key. It is not activated, and having a license is up to you
+- Windows 11 from your own ISO and key, or from the 90 day evaluation, which is built again before it ends
+- Android 16 and 17 as a phone and as a tablet, with Google's own emulator and Play services. The host downloads both from Google after an admin accepts the license
+- A first run after the first account: it checks the server, suggests a first system and follows the build to the first machine
+- Watch a system while it is built, with its steps, screen and log, and cancel it. One that works stays until the new one is done
+- Systems page with state, hosts, disk use, build date, support end and open machines, where admins build, update and delete
+- Licenses are asked for once and kept with who accepted them
+- Notices when a system is built or failed to build, and when its maker stopped updating it
+- Update the packages of a system, by hand or every month
+- A system is saved again on its own when the processor or QEMU changed, without installing it again
+- Windows is also saved again when its save is older than 6 days and nobody uses the host, so new machines stay fast
 - Machines show their screen as sharp pictures in every browser, and as smooth H.264 video over HTTPS
 - Sound from machines
 - Use machines in the browser with keyboard, mouse and touch, with an on screen keyboard on phones, full screen, zoom and a menu for keys like Ctrl+Alt+Del
@@ -13,72 +32,8 @@
 - A machine's screen says when the picture is old, and connects again on its own
 - Recordings as MP4 with sound and the pointer, which still play when the server crashes in the middle
 - Screenshots as PNG in full quality
-- Clean machines start from a saved running system in a fraction of a second, and close without leaving anything behind
-- Every machine has its own name, id, random numbers, time and time zone
-- Machines that don't fit wait in line with the reason, and start on their own when there is room
-- Machines stay open for 10 minutes when the server is away, for example during an update
-- Time limits and idle limits for machines, with a warning before they close
-- Debian 13 with Xfce, Ubuntu 26.04 with GNOME and Fedora 45 with KDE Plasma, built from the official images without a question. They are like a fresh install, already signed in and without popups
-- Windows 11 Pro, built from Microsoft's own download without a question or a key. It is not activated, and having a license is up to you
-- Windows 11 from your own ISO and key, or from the 90 day evaluation, which is built again before it ends
-- Android 16 and 17 as a phone and as a tablet, with Google's own emulator and Play services. The host downloads both from Google after an admin accepts the license
 - Touch with several fingers, back, home, recent apps, volume, power and turning a phone on its side
-- Install .apk, .apks, .xapk and .apkm files on phones, also apps that only have code for ARM. An .aab file gets an answer that says what to make instead
 - Dark mode, text size, language and location of a phone, from its screen or the API
-- A first run after the first account: it checks the server, suggests a first system and follows the build to the first machine
-- Watch a system while it is built, with its steps, screen and log, and cancel it. One that works stays until the new one is done
-- Systems page with state, hosts, disk use, build date, support end and open machines, where admins build, update and delete
-- Licenses are asked for once and kept with who accepted them
-- Notices when a system is built or failed to build, and when its maker stopped updating it
-- Update the packages of a system, by hand or every month
-- `freshboot-host systems build` builds a system from the command line
-- `freshboot-host check` says in plain words if a server can run machines
-- A system is saved again on its own when the processor or QEMU changed, without installing it again
-- Windows is also saved again when its save is older than 6 days and nobody uses the host, so new machines stay fast
-- Machines reach the internet, but not the server, the host, private networks or other machines unless an admin allows it
-- Machines can be offline or on a slow 3G, 4G, bad Wi-Fi or satellite connection, or your own numbers, changed while they run for one machine or a whole test
-- Start a test without any network at all. Installing from a file still works
-- See which sites a machine contacted, and every connection it made or tried, with its name, size and why it was blocked. What the system does on its own is kept apart
-- Compare two versions to see which sites the new one contacts
-- Admins can allow private addresses for everyone or for one app, and tests that could reach one say so
-- Accounts with the roles admin, member and viewer. The first account is the admin, others join with an invite link
-- One time links to set a new password, also from the command line when nobody can sign in
-- List of where you are signed in, with a way to end each session
-- API keys with a role, an end date and allowed addresses
-- Audit log of every change, which shows when somebody tampered with it
-- API with an OpenAPI description at `/api/v1/openapi.json`
-- The `freshboot` command line tool for Linux, macOS and Windows: add builds, open tests, wait for them with exit codes and JUnit results for CI, and use machines from a terminal
-- Sign in the command line tool by approving a short code in the browser, without copying a key
-- Your own server offers the matching command line tool at `/downloads`
-- Scripts can wait for a test with one request, and sending it again with the same key never opens it twice
-- Tests: open several systems at once, add more later, run the same again. A test stays with a timeline after its machines are closed
-- Machines wait in line when there is no room and show their place and the reason
-- Machines keep running when the server restarts
-- Install files, open apps, run commands, type, click, copy files and take screenshots through the API
-- Several people can watch one machine, one of them is in control and others can take over
-- Limits for machines per person and in total, how long they run and when unused ones close
-- Private tests that only their owner and admins see
-- Add more servers that run machines with one pasted command. They call the server, so nothing has to be opened on them
-- A join code works once and for an hour, and each host signs in with a key of its own. Removing a host cuts it off at once
-- Hosts check the certificate of the server, and pin it when it is self signed. Plain HTTP only works when you allow it
-- See the version, processor, memory, disk and machines of each host, rename it, limit it, turn it off or remove it
-- A machine opens on the host that has room and the fewest machines, or on one you pick
-- A host with another version still connects and says how to update it
-- Run the server without machines of its own (`FRESHBOOT_MODE=server`), and let other hosts run them
-- Dark and light themes that follow the system
-- New test page: drop a file, paste a link or pick an app, choose systems and open them. The last choice is remembered, so it is two clicks
-- Every machine of a test side by side and live, with its state, how long it takes and why it failed
-- One machine in the whole tab, with its activity, files, logs and app beside it. Ctrl+Shift and an arrow key goes to the next machine
-- Drop a file on a machine to copy it in, and install it if you want
-- A warning before a machine closes, with one click to keep it open
-- Install the app of a test again without sending its file again
-- Web app with a sidebar of open tests and their machines, which can be resized and hidden, and fits a phone
-- Find box (Ctrl or Cmd and K) for pages, tests, systems, settings and actions
-- Every page has its own address, so reload and the back button keep your place
-- Pages for the first account, sign in, invite links and new password links
-- Settings for your profile, password, sessions and API keys, and for admins people, limits, network defaults and the audit log
-- Accent color, density, font and your own theme
-- The web app can be installed from the browser
 - Add apps by dropping files, or from a direct link, a GitHub repo or release, or a web address
 - Uploads go on where they were cut
 - Name, version, icon and processor are read from Windows, Linux and Android packages
@@ -87,6 +42,7 @@
 - Install settings for each app and system: how to install, installer options, what to open and how long to wait
 - Install for me, let me do it, or only copy the file, chosen for each test and remembered for the app
 - Quiet installs of NSIS, Inno, MSI, WiX, Squirrel and MSIX on Windows, and of .deb, .rpm, Flatpak, snap and AppImage files on Linux. Archives are unpacked and their program is opened
+- Install .apk, .apks, .xapk and .apkm files on phones, also apps that only have code for ARM. An .aab file gets an answer that says what to make instead
 - An app is only shown as open when its window was seen. Otherwise it says if the app runs without a window, ended, crashed, or if nobody can tell
 - An app that crashes later is noticed too
 - When something fails there is one plain sentence and the log lines that explain it, like a missing package, a missing .NET version or the exit code in words
@@ -94,18 +50,12 @@
 - List of what was installed on a machine, with a button to open or uninstall each app, and to pick the one that is always opened
 - Keep only the newest builds of an app, limit the room for apps and keep an app private
 - Builds from CI show their pull request, branch, commit and author on the app page. Only the newest build of each pull request is kept, and it is removed 14 days after the last push
-- The `freshboot` tool can say which repository, pull request and commit a build is from, and `share --anyone` makes a link that works without an account when the server allows it
 - GitHub token for private repos and higher limits, stored sealed
 - Links to private addresses are refused unless an admin allows them
-- One Docker image with everything, started with one command and only `/dev/kvm`, never `--privileged`
-- Without KVM the web app still starts and says what is missing and how to turn it on
-- The image for arm64 has the server
-- Works behind Caddy, nginx and Tailscale serve, and with rootless Docker and Podman
-- Machines never reach the address you open Freshboot with, also when it runs in a container
-- A data folder from a newer version is refused with a clear message, and nothing in it is changed
 - An app can follow a repo on GitHub, GitLab, Gitea or Forgejo, also on your own server, and new releases become builds by themselves
 - A follow can open a test of each new release with recording on, behind the tests of people
 - Notices in the app and webhooks as JSON or for Discord, Slack and ntfy, for new builds and their tests
+- Tests: open several systems at once, add more later, run the same again. A test stays with a timeline after its machines are closed
 - Results keep the video, screenshots, logs and timeline of every machine after it is closed, with the app, system and host it was tested on
 - Screenshots are also taken when an app opened, when something failed and right before closing
 - Watch recordings with speed and jumps to the moments of a test, and download a part as its own video
@@ -117,12 +67,55 @@
 - See what an app leaves behind after it is uninstalled, and what a new version does that the last one did not
 - Lists of changes as JSON and CSV, in the zip of a test and in shared results
 - Results are removed after 30 days or when they need too much room, pinned ones stay
+- Private tests that only their owner and admins see
 - Share a running machine or a whole test with a link, to watch or to control, also with people who have no account
 - Share a result with only the parts you pick. Logs are off unless you add them
 - Share a build, so whoever opens the link gets new clean machines with it, with limits you set
 - Links end on their own, can have a password and a QR code, and can be ended at once for everyone who has them open
 - See who is watching a machine, ask for control, give it and take it back
 - Admins choose if people without an account can open links and how long links can last
+- Machines reach the internet, but not the server, the host, private networks or other machines unless an admin allows it
+- Machines can be offline or on a slow 3G, 4G, bad Wi-Fi or satellite connection, or your own numbers, changed while they run for one machine or a whole test
+- Start a test without any network at all. Installing from a file still works
+- See which sites a machine contacted, and every connection it made or tried, with its name, size and why it was blocked. What the system does on its own is kept apart
+- Compare two versions to see which sites the new one contacts
+- Admins can allow private addresses for everyone or for one app, and tests that could reach one say so
+- Machines never reach the address you open Freshboot with, also when it runs in a container
+- New test page: drop a file, paste a link or pick an app, choose systems and open them. The last choice is remembered, so it is two clicks
+- Every machine of a test side by side and live, with its state, how long it takes and why it failed
+- One machine in the whole tab, with its activity, files, logs and app beside it. Ctrl+Shift and an arrow key goes to the next machine
+- Drop a file on a machine to copy it in, and install it if you want
+- Install the app of a test again without sending its file again
+- Web app with a sidebar of open tests and their machines, which can be resized and hidden, and fits a phone
+- Find box (Ctrl or Cmd and K) for pages, tests, systems, settings and actions
+- Every page has its own address, so reload and the back button keep your place
+- Pages for the first account, sign in, invite links and new password links
+- Settings for your profile, password, sessions and API keys, and for admins people, limits, network defaults and the audit log
+- Dark and light themes that follow the system
+- Accent color, density, font and your own theme
+- The web app can be installed from the browser
+- API with an OpenAPI description at `/api/v1/openapi.json`
+- Scripts can wait for a test with one request, and sending it again with the same key never opens it twice
+- Install files, open apps, run commands, type, click, copy files and take screenshots through the API
+- The `freshboot` command line tool for Linux, macOS and Windows: add builds, open tests, wait for them with exit codes and JUnit results for CI, and use machines from a terminal
+- Sign in the command line tool by approving a short code in the browser, without copying a key
+- Your own server offers the matching command line tool at `/downloads`
+- The `freshboot` tool can say which repository, pull request and commit a build is from, and `share --anyone` makes a link that works without an account when the server allows it
+- AI coding agents can open clean machines, try a build, look at it and use it through the Model Context Protocol, at `/mcp` with an API key or with `freshboot mcp`
+- A settings page that makes a key and shows the setup for Claude Code, Codex, Cursor, VS Code and other agents
+- Machines opened with an API key close after 10 minutes without use, which admins can change
+- Add more servers that run machines with one pasted command. They call the server, so nothing has to be opened on them
+- A join code works once and for an hour, and each host signs in with a key of its own. Removing a host cuts it off at once
+- Hosts check the certificate of the server, and pin it when it is self signed. Plain HTTP only works when you allow it
+- See the version, processor, memory, disk and machines of each host, rename it, limit it, turn it off or remove it
+- A machine opens on the host that has room and the fewest machines, or on one you pick
+- A host with another version still connects and says how to update it
+- Run the server without machines of its own (`FRESHBOOT_MODE=server`), and let other hosts run them
+- Accounts with the roles admin, member and viewer. The first account is the admin, others join with an invite link
+- One time links to set a new password, also from the command line when nobody can sign in
+- List of where you are signed in, with a way to end each session
+- API keys with a role, an end date and allowed addresses
+- Audit log of every change, which shows when somebody tampered with it
 - Two step codes from an authenticator app, with 10 backup codes. Admins can require them for a role and reset them for a person
 - Single sign on with OpenID Connect, like Keycloak, Authentik, Entra ID or Google, with roles from groups and allowed email domains
 - Link your account to single sign on. Once an admin signed in that way, passwords can be turned off, and a command on the server brings them back
@@ -130,8 +123,13 @@
 - Choose what happens to the apps and tests of a person you remove: keep them, give them to somebody or delete them
 - Filter the audit log by person, action and day, export it as CSV or JSON lines, and choose how long to keep it
 - Limits for everyone but admins: machines at once, longest time, largest machine, Windows, apps from links and sharing outside
+- One Docker image with everything, started with one command and only `/dev/kvm`, never `--privileged`
+- Without KVM the web app still starts and says what is missing and how to turn it on
+- The image for arm64 has the server
+- Works behind Caddy, nginx and Tailscale serve, and with rootless Docker and Podman
+- A data folder from a newer version is refused with a clear message, and nothing in it is changed
 - Version, uptime and disk use of the server, and a diagnostics file for bug reports without names, addresses and secrets
 - Metrics for Prometheus at `/metrics`, off until you make a token
-- AI coding agents can open clean machines, try a build, look at it and use it through the Model Context Protocol, at `/mcp` with an API key or with `freshboot mcp`
-- A settings page that makes a key and shows the setup for Claude Code, Codex, Cursor, VS Code and other agents
-- Machines opened with an API key close after 10 minutes without use, which admins can change
+- `freshboot-host check` says in plain words if a server can run machines
+- `freshboot-host systems build` builds a system from the command line
+- Releases have checksums, SBOMs, the source of the GPL programs inside, and signatures you can check with `gh attestation verify`

@@ -88,6 +88,22 @@ They open machines from a click to the first answer, install apps, count process
 - Keep comments short and only where they help.
 - Write in English, in short plain sentences.
 
+## Releases
+
+Maintainers only. [release.yml](.github/workflows/release.yml) is started by hand with a version. By default it is a dry run: it builds, tests and signs everything, publishes nothing and keeps the files as artifacts.
+
+1. Give `package.json`, `package-lock.json` and `openapi.json` the same version, and put it as the top heading of `CHANGELOG.md`. Run `npm run openapi:release`, so `openapi.released.json` is the API of this version. The versions in `THIRD_PARTY.md` have to match the Dockerfiles.
+2. Check it here with `node scripts/release/check.mjs <version>`.
+3. Once CI is green for the commit, run `gh workflow run release.yml -f version=<version>` and look at the artifacts.
+4. Run it again with `-f dry_run=false` and approve it in the environment `release`.
+
+To gather the files of a release on your own computer:
+
+```bash
+scripts/build-image.sh --file image.tar
+scripts/release/files.sh image.tar <version> release
+```
+
 ## Getting help
 
 See [SUPPORT.md](https://github.com/Freshboot/.github/blob/main/SUPPORT.md).
