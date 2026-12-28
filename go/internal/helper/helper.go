@@ -133,8 +133,8 @@ type TerminalSize struct {
 	Rows int `json:"rows"`
 }
 
-// SourceApp is the source of a line in the log of Linux that something printed
-// which had ended before the system asked for its name.
+// SourceApp is the source of a line in the log of Linux that something we
+// opened has printed.
 const SourceApp = "app"
 
 // Window is a top level window.

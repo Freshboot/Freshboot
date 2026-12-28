@@ -2,7 +2,6 @@ package guest
 
 import (
 	"bufio"
-	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -87,11 +86,13 @@ func journalEntry(line []byte) (protocol.LogEntry, bool) {
 	case "7":
 		entry.Level = "debug"
 	}
-	// What an app prints comes through our own service or that of the desktop.
-	// The name of the program says more.
-	// A program that ended at once has none, the journal was too late to ask.
-	if entry.Source == "" || journalText(fields.Transport) == "stdout" && strings.HasPrefix(entry.Source, "freshboot-helper") {
-		entry.Source = cmp.Or(helper.Clean(journalText(fields.Command), 256), helper.SourceApp)
+	// What an app prints comes through our own service, which prints nothing
+	// itself. The journal often has a wrong name for a program that ended at once.
+	if journalText(fields.Transport) == "stdout" && strings.HasPrefix(entry.Source, "freshboot-helper") {
+		entry.Source = helper.SourceApp
+	}
+	if entry.Source == "" {
+		entry.Source = helper.Clean(journalText(fields.Command), 256)
 	}
 	return entry, entry.Text != ""
 }

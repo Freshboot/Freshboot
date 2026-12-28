@@ -237,3 +237,17 @@ func TestWatchOfAProgramThatBecomesAnother(t *testing.T) {
 		}
 	}
 }
+
+// The journal asks for the name of a program late, or knows the one before it.
+func TestLogOfWhatAnAppPrints(t *testing.T) {
+	for _, test := range []struct{ line, source string }{
+		{`{"MESSAGE":"text","_TRANSPORT":"stdout","SYSLOG_IDENTIFIER":"freshboot-helper","_COMM":"systemd-run"}`, helper.SourceApp},
+		{`{"MESSAGE":"text","_TRANSPORT":"stdout","SYSLOG_IDENTIFIER":"freshboot-helper"}`, helper.SourceApp},
+		{`{"MESSAGE":"text","_TRANSPORT":"stdout","SYSLOG_IDENTIFIER":"other.desktop","_COMM":"other"}`, "other.desktop"},
+		{`{"MESSAGE":"text","_TRANSPORT":"syslog","_COMM":"daemon"}`, "daemon"},
+	} {
+		if entry, ok := journalEntry([]byte(test.line)); !ok || entry.Source != test.source {
+			t.Errorf("%s: %+v", test.line, entry)
+		}
+	}
+}

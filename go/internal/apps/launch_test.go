@@ -264,7 +264,7 @@ func TestLaunchOnLinux(t *testing.T) {
 			}
 		})
 	})
-	t.Run("a missing library, and it ended before the log knew its name", func(t *testing.T) {
+	t.Run("a missing library, which only the output says", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			f, m := newFake(t, protocol.Linux)
 			f.open = func() (int, error) { return f.run(helper.Process{ID: 10, Path: image}), nil }
