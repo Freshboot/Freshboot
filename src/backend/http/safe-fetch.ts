@@ -132,6 +132,14 @@ export function readLink(text: string): URL {
   return url;
 }
 
+/** Reads the link of an app, where owner/name is a repo on GitHub. */
+export const readAppLink = (text: string) =>
+  readLink(
+    /^[a-z0-9-]{1,39}\/[\w.-]{1,100}$/i.test(text)
+      ? `https://github.com/${text}`
+      : text,
+  );
+
 export interface Fetched {
   /** Where the answer came from, after all redirects. */
   url: URL;

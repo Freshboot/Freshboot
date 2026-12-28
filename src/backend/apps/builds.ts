@@ -12,7 +12,12 @@ import { newId } from "../crypto/tokens.ts";
 import type { Vault } from "../crypto/vault.ts";
 import { atomic, type Db } from "../db/database.ts";
 import { Problem } from "../http/errors.ts";
-import { readLink, safeFetch, type FetchRules } from "../http/safe-fetch.ts";
+import {
+  readAppLink,
+  readLink,
+  safeFetch,
+  type FetchRules,
+} from "../http/safe-fetch.ts";
 import { log } from "../log.ts";
 import type { NetworkRules } from "../machines/network.ts";
 import type { Settings } from "../settings/settings.ts";
@@ -261,8 +266,9 @@ export class Builds {
         "Only admins can add apps from links here",
       );
     }
-    const url = readLink(input.link ?? "");
-    if (input.as === "web") return this.addWeb(url, to);
+    const link = input.link ?? "";
+    if (input.as === "web") return this.addWeb(readLink(link), to);
+    const url = readAppLink(link);
     if (looksLikeRelease(url)) {
       // A server we can't ask is one link like any other.
       const found = await findLink(url, this.where(null)).catch(() => null);

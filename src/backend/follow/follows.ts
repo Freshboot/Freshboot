@@ -26,7 +26,7 @@ import type { Vault } from "../crypto/vault.ts";
 import { atomic, type Db } from "../db/database.ts";
 import type { Systems } from "../hosts/systems.ts";
 import { Problem } from "../http/errors.ts";
-import { readLink } from "../http/safe-fetch.ts";
+import { readAppLink } from "../http/safe-fetch.ts";
 import { log } from "../log.ts";
 import type { Operations } from "../machines/operations.ts";
 import type { Records } from "../machines/records.ts";
@@ -262,7 +262,7 @@ export class Follows {
   private async apply(app: AppRow, input: NewFollow): Promise<void> {
     const { db, vault, builds } = this.parts;
     const old = this.find(app.id);
-    const url = readLink(input.link);
+    const url = readAppLink(input.link);
     const given = input.token ?? null;
     // A token is only asked with on the server it was given for.
     const sameServer = old !== undefined && url.origin === urlOf(old).origin;

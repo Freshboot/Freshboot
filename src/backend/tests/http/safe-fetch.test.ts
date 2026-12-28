@@ -3,6 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, onTestFinished, test } from "vitest";
 import {
+  readAppLink,
   readLink,
   refusalOf,
   safeFetch,
@@ -57,6 +58,17 @@ describe("refusalOf", () => {
       refusalOf("203.0.114.7", { allow: ["203.0.0.0/8"], own }),
     ).not.toBeNull();
     expect(refusalOf("203.0.114.7", { allow: own, own })).toBeNull();
+  });
+});
+
+describe("readAppLink", () => {
+  test.each([
+    ["localsend/localsend", "https://github.com/localsend/localsend"],
+    ["codeberg.org/a", "https://codeberg.org/a"],
+    ["github.com/a/b", "https://github.com/a/b"],
+    ["http://nas/app.exe", "http://nas/app.exe"],
+  ])("reads %s", (text, link) => {
+    expect(readAppLink(text).href).toBe(link);
   });
 });
 
