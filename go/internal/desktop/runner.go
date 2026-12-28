@@ -255,6 +255,9 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 		if err := identify(ctx, link, time.Now()); err != nil {
 			return ended(fmt.Errorf("could not set the clock back: %w", err))
 		}
+		if err := clearLogs(ctx, link); err != nil {
+			return ended(fmt.Errorf("could not clear the logs: %w", err))
+		}
 	}
 	if err := r.quiet(ctx, image, v); err != nil {
 		return ended(err)
@@ -305,6 +308,19 @@ mount -t tmpfs -o size=100% none "$folder"
 head -c "${free}M" /dev/zero > "$folder/zeros" || true
 umount "$folder"
 rmdir "$folder"`
+	return runAsAdmin(ctx, link, line)
+}
+
+// clearLogs empties the logs of Windows. What it wrote while its clock was ahead
+// would look like news in every copy.
+func clearLogs(ctx context.Context, link *helper.Link) error {
+	return runAsAdmin(ctx, link, `wevtutil.exe cl Application && wevtutil.exe cl System && `+
+		`wevtutil.exe cl Microsoft-Windows-AppXDeploymentServer/Operational && `+
+		`wevtutil.exe cl "Microsoft-Windows-Windows Defender/Operational" && `+
+		`wevtutil.exe cl Microsoft-Windows-CodeIntegrity/Operational`)
+}
+
+func runAsAdmin(ctx context.Context, link *helper.Link, line string) error {
 	var out host.Output
 	code, err := link.Run(ctx, helper.Command{Line: line, As: protocol.AsAdmin, Stdout: &out, Stderr: &out})
 	if err == nil && code != 0 {

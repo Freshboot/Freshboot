@@ -194,6 +194,10 @@ func (b *builtSystem) isClean(machine protocol.ID) {
 	for _, check := range b.definition.Checks {
 		b.as(machine, check.As, check.Run)
 	}
+	if b.definition.Family == "windows" {
+		// The clock was ahead before the save.
+		b.as(machine, protocol.AsAdmin, powershell(`if (Get-WinEvent -FilterHashtable @{ LogName = 'Application', 'System'; StartTime = (Get-Date).AddHours(1) } -ErrorAction SilentlyContinue) { exit 1 }; if (Get-ChildItem "$env:ProgramData\Microsoft\Windows\WER\Report*\*\Report.wer" -ErrorAction SilentlyContinue | Where-Object LastWriteTime -gt (Get-Date)) { exit 2 }; exit 0`))
+	}
 	// What only comes after a while.
 	time.Sleep(40 * time.Second)
 	b.picture(machine, "later")
