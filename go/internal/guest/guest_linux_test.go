@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"syscall"
 	"testing"
@@ -192,6 +193,47 @@ func TestOpenOfAShortApp(t *testing.T) {
 			}
 		}); err != nil || code != 3 {
 			t.Errorf("process %d ended with %d, %v: %s", process, code, err, all)
+		}
+	}
+}
+
+// becomeShell is what a snap does: another thread than the first one replaces
+// the whole program. The kernel then tells that the first thread ended.
+func becomeShell() {
+	for {
+		go func() {
+			runtime.LockOSThread()
+			if unix.Gettid() == os.Getpid() {
+				select {}
+			}
+			time.Sleep(300 * time.Millisecond)
+			_ = syscall.Exec("/bin/sh", []string{"sh", "-c", "sleep 1; exit 4"}, nil)
+		}()
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+func TestWatchOfAProgramThatBecomesAnother(t *testing.T) {
+	needsWatch(t)
+	t.Setenv("FRESHBOOT_TEST_PROGRAM", "become")
+	m := connected(t)
+	for range 5 {
+		command := exec.Command(os.Args[0])
+		if err := command.Start(); err != nil {
+			t.Fatal(err)
+		}
+		go func() { _ = command.Wait() }()
+		began := time.Now()
+		var all []helper.Ended
+		if err := m.Watch(within(t, 20*time.Second), command.Process.Pid, func(ended helper.Ended) {
+			if ended.Process == command.Process.Pid {
+				all = append(all, ended)
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if len(all) != 1 || all[0].ExitCode == nil || *all[0].ExitCode != 4 || time.Since(began) < time.Second {
+			t.Errorf("ended after %v: %+v", time.Since(began), all)
 		}
 	}
 }

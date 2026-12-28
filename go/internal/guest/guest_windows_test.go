@@ -74,6 +74,7 @@ func startShell(t *testing.T, line string) int {
 	return id
 }
 
+func becomeShell()            {}
 func needsWatch(*testing.T)   {}
 func needsLogs(*testing.T)    {}
 func needsDesktop(*testing.T) {}

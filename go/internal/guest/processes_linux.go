@@ -2,10 +2,12 @@ package guest
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -121,6 +123,7 @@ type record struct {
 	name         string
 	endedAt      time.Time // Zero while it runs.
 	status       *syscall.WaitStatus
+	leaving      *syscall.WaitStatus // Its first thread has ended, maybe not the others.
 }
 
 const (
@@ -218,18 +221,55 @@ func (r *recorder) event(message []byte) {
 		}
 	case eventExec:
 		if one := r.byID[int(field(1))]; one != nil {
+			one.leaving = nil
 			if name := programName(one.id); name != "" { // It may have ended already.
 				one.name = name
 			}
 		}
 	case eventExit:
-		if field(0) == field(1) {
-			if one := r.byID[int(field(1))]; one != nil {
-				status := syscall.WaitStatus(field(2))
-				r.end(one, &status)
+		if one := r.byID[int(field(1))]; one != nil && (field(0) == field(1) || one.leaving != nil) {
+			status := syscall.WaitStatus(field(2))
+			waiting := one.leaving != nil
+			one.leaving = &status
+			if !waiting {
+				go r.leave(one)
 			}
 		}
 	}
+}
+
+// leave waits for the end of a process whose first thread has ended. The others
+// can go on, and one of them can start another program in its place, like the
+// starter of a snap does. In that moment there seems to be no thread at all, so
+// it is only over when that is seen twice.
+func (r *recorder) leave(one *record) {
+	gone := false
+	for wait := 5 * time.Millisecond; ; wait = min(2*wait, 200*time.Millisecond) {
+		before := gone
+		gone = !hasThreads(one.id)
+		r.mu.Lock()
+		over := one.leaving == nil || !one.endedAt.IsZero()
+		if before && gone && !over {
+			r.end(one, one.leaving)
+			over = true
+		}
+		r.mu.Unlock()
+		if over {
+			return
+		}
+		time.Sleep(wait)
+	}
+}
+
+// hasThreads is true while any thread of a process runs.
+func hasThreads(id int) bool {
+	folder := "/proc/" + strconv.Itoa(id) + "/task/"
+	threads, _ := os.ReadDir(folder)
+	return slices.ContainsFunc(threads, func(thread os.DirEntry) bool {
+		stat, _ := os.ReadFile(folder + thread.Name() + "/stat")
+		fields := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
+		return len(fields) > 0 && fields[0] != "Z" && fields[0] != "X"
+	})
 }
 
 func (r *recorder) add(id, parentID int) *record {
@@ -249,7 +289,7 @@ func (r *recorder) end(one *record, status *syscall.WaitStatus) {
 	if !one.endedAt.IsZero() {
 		return
 	}
-	one.endedAt, one.status = time.Now(), status
+	one.endedAt, one.status = time.Now(), cmp.Or(status, one.leaving)
 	r.wake()
 	// Forget what ended long ago.
 	if len(r.all) > 8192 {
@@ -322,7 +362,7 @@ func (r *recorder) opened(root *record) *record {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	app := root
-	for app.name == "gio" && !app.endedAt.IsZero() {
+	for app.name == "gio" && (app.leaving != nil || !app.endedAt.IsZero()) {
 		last := app
 		for _, one := range r.all {
 			if one.parent == app {
@@ -335,6 +375,15 @@ func (r *recorder) opened(root *record) *record {
 		app = last
 	}
 	return app
+}
+
+// call names a process that may be gone before its name could be read.
+func (r *recorder) call(id int, name string) {
+	if one, _ := r.find(id); one != nil {
+		r.mu.Lock()
+		one.name = name
+		r.mu.Unlock()
+	}
 }
 
 // find waits a moment for a process that has only just started, the news about

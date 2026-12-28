@@ -36,6 +36,8 @@ func testProgram(name string) {
 	switch name {
 	case "crash":
 		crash()
+	case "become":
+		becomeShell()
 	case "copy":
 		_, _ = io.Copy(os.Stdout, os.Stdin)
 	case "sleep":

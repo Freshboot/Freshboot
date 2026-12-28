@@ -136,6 +136,7 @@ func launch(line []string) (int, error) {
 			if app == 0 && line[0] == "gio" {
 				// It starts apps itself, so this one has ended already. The recorder
 				// knows how.
+				records().call(command.Process.Pid, line[0])
 				return command.Process.Pid, nil
 			}
 			return app, nil
