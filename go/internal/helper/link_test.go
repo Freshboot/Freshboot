@@ -359,3 +359,95 @@ func TestNamesFromAMachineAreCleaned(t *testing.T) {
 		t.Errorf("an app is not cleaned: %.200v", app)
 	}
 }
+
+// A helper that never stops sending output must not keep its host forever: the
+// request ends with its own time, and nothing is buffered without bound.
+func TestEndlessOutput(t *testing.T) {
+	link := hostile(t, func(port io.ReadWriteCloser) {
+		mux, err := yamux.Server(port, MuxConfig())
+		if err != nil {
+			return
+		}
+		for {
+			stream, err := mux.AcceptStream()
+			if err != nil {
+				return
+			}
+			go func() {
+				_, payload, _ := ReadMessage(stream)
+				var request Request
+				_ = protocol.Decode(payload, &request)
+				if request.Method != MethodRun {
+					_ = WriteJSON(stream, KindResult, Facts{Version: "fine"})
+					_ = stream.Close()
+					return
+				}
+				piece := make([]byte, MaxData)
+				for {
+					if WriteMessage(stream, KindData, piece) != nil {
+						return
+					}
+				}
+			}()
+		}
+	})
+	if _, err := link.Connect(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	ended := make(chan error, 1)
+	var got int64
+	go func() {
+		_, err := link.Run(ctx, Command{Line: "x", Stdout: countTo(&got)})
+		ended <- err
+	}()
+	select {
+	case err := <-ended:
+		if code(err) != protocol.CodeTimedOut {
+			t.Fatalf("got %v after %d bytes", err, got)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("still waiting on an endless answer")
+	}
+}
+
+type writeCounter struct{ n *int64 }
+
+func countTo(n *int64) io.Writer { return writeCounter{n} }
+
+func (w writeCounter) Write(p []byte) (int, error) { *w.n += int64(len(p)); return len(p), nil }
+
+// The host told the helper it has nothing to ask. A helper that opens its own
+// streams anyway is ignored, and the host keeps working.
+func TestUnsolicitedStreams(t *testing.T) {
+	link := hostile(t, func(port io.ReadWriteCloser) {
+		mux, err := yamux.Server(port, MuxConfig())
+		if err != nil {
+			return
+		}
+		for range 5 {
+			stream, err := mux.OpenStream()
+			if err != nil {
+				break
+			}
+			_ = WriteJSON(stream, KindRequest, Request{Method: "surprise"})
+		}
+		for {
+			stream, err := mux.AcceptStream()
+			if err != nil {
+				return
+			}
+			go func() {
+				_, _, _ = ReadMessage(stream)
+				_ = WriteJSON(stream, KindResult, Facts{Version: "fine"})
+				_ = stream.Close()
+			}()
+		}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if facts, err := link.Connect(ctx); err != nil || facts.Version != "fine" {
+		t.Fatalf("%+v, %v", facts, err)
+	}
+}
