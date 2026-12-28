@@ -56,6 +56,16 @@ func (l *Link) Connect(ctx context.Context) (Facts, error) {
 	if err := l.connect(ctx); err != nil {
 		return Facts{}, err
 	}
+	l.mu.Lock()
+	mux := l.mux
+	l.mu.Unlock()
+	// A helper that stops in the middle of an answer, like the old one of an
+	// update, leaves a read that no time limit of its stream reaches. Only ending
+	// the whole connection does.
+	ctx, cancel := context.WithTimeout(ctx, shortTime)
+	defer cancel()
+	stop := context.AfterFunc(ctx, func() { _ = mux.Close() })
+	defer stop()
 	return l.Facts(ctx)
 }
 

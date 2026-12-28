@@ -172,6 +172,38 @@ func TestSilentMachine(t *testing.T) {
 	}
 }
 
+func TestCutInTheMiddle(t *testing.T) {
+	link := hostile(t, func(port io.ReadWriteCloser) {
+		var heard []byte
+		chunk := make([]byte, 1024)
+		for !bytes.Contains(heard, []byte(MethodFacts)) {
+			n, err := port.Read(chunk)
+			if err != nil {
+				return
+			}
+			heard = append(heard, chunk[:n]...)
+		}
+		// The start of twelve bytes for the first stream, and then nothing.
+		_, _ = port.Write([]byte{0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 12})
+		_, _ = io.Copy(io.Discard, port)
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	ended := make(chan error, 1)
+	go func() {
+		_, err := link.Connect(ctx)
+		ended <- err
+	}()
+	select {
+	case err := <-ended:
+		if code(err) != protocol.CodeTimedOut {
+			t.Fatalf("got %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("still waiting")
+	}
+}
+
 func TestHostileAnswers(t *testing.T) {
 	noise := make([]byte, 1<<20)
 	random := rand.NewChaCha8([32]byte{1})
