@@ -319,7 +319,7 @@ The list of what is installed is taken before and after: the start menu, install
 
 ### Was it opened
 
-`opened` needs a visible window that belongs to the app. It belongs when its process is the app, was started by it or is a program in its folder. On Linux the class of the window counts too, and a console program is known by its path or its name in the title of the terminal. A window behind the desktop of Windows can't be seen and does not count. The host never guesses:
+`opened` needs a visible window that belongs to the app. It belongs when its process is the app, was started by it or is a program in its folder. On Linux the class of the window counts too, and a console program is known by its path or its name in the title of the terminal. A window behind the desktop of Windows can't be seen and does not count, and neither does a bubble or dialog that belongs to another window that is open. We look for 60 seconds, which the settings of a system can change. The host never guesses:
 
 | What is seen                                              | State                    |
 | --------------------------------------------------------- | ------------------------ |
@@ -340,7 +340,7 @@ An error has one sentence as `message` and up to 20 lines as `details`, the ones
 
 ### Uninstalling
 
-`machine.uninstall` does what the settings of the system do, and is done when the app is gone from the list. An app that runs without being installed has nothing to uninstall, and the answer says so. On Windows an app that is open is asked to close first, because many uninstallers wait for that and say nothing.
+`machine.uninstall` does what the settings of the system do, and is done when the app is gone from the list. An app that runs without being installed has nothing to uninstall, and the answer says so. On Windows an app that is open is asked to close first, because many uninstallers wait for that and say nothing. One that stays open is ended, and the log says so.
 
 ### Testing it
 
@@ -782,6 +782,8 @@ On top of that is yamux with one stream for each request, so a big copy never ho
 | Commands that ran out of time | The process group is killed with all children  | The job is ended with everything in it                                          |
 
 A command that ends normally may leave programs running, like an installer that opens the app. They stay.
+
+On Linux a program can start another one in its own place, like the starter of a snap does. The kernel then says that its first thread ended, so a process is only over when none of its threads is left.
 
 Windows on the screen, looked at every 100 ms while somebody waits:
 
