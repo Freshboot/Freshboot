@@ -331,8 +331,15 @@ export const cases: Case[] = [
     uninstall: /./,
   }),
   android({
-    name: "APK for another processor",
+    // The phones translate it.
+    name: "APK only for 64 bit ARM",
     file: "arm-only.apk",
+    wants: "opened",
+    window: /VLC/,
+  }),
+  android({
+    name: "APK for another processor",
+    file: "VLC-Android-3.7.1-armeabi-v7a.apk",
     pick: true,
     wants: "failed",
     says: /processor/,

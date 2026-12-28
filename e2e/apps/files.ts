@@ -72,6 +72,10 @@ const downloads: Record<string, { url?: string; sha256: string }> = {
     ),
     sha256: "3fd0163a42b1beb4821666ae7ceca4cc0bce1afb285f2c5fbb33305c548b2b04",
   },
+  "VLC-Android-3.7.1-armeabi-v7a.apk": {
+    url: "https://get.videolan.org/vlc-android/3.7.1/VLC-Android-3.7.1-armeabi-v7a.apk",
+    sha256: "a6a7f940e4bd190c9a70f3f0dc97c1c402c10200af20edac7a1d452b24abd8a0",
+  },
   "arm-only.apk": {
     url: "https://get.videolan.org/vlc-android/3.7.1/VLC-Android-3.7.1-arm64-v8a.apk",
     sha256: "bea9ea0cdecfd8f461ef305d2afe5d1ac1459cfb9156acce2f615788a486de74",
