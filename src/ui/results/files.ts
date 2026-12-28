@@ -1,21 +1,18 @@
 import type { TFunction } from "i18next";
-import { z } from "zod";
-import { useLoad } from "@/data/use-load";
+import { useList } from "@/data/use-load";
 import type { SharedFile } from "@/types/share";
 import { KeptFile } from "@/types/tests";
 
 /** What the views need to know, also of a file that somebody shared. */
 export type ShownFile = SharedFile & Partial<Pick<KeptFile, "copyOf" | "by">>;
 
-const Kept = z.object({ items: z.array(KeptFile) });
-
 /** Everything kept of a test, the oldest first. */
 export function useFiles(test: string) {
-  const { data, error } = useLoad(`/tests/${test}/artifacts`, Kept, [
+  const { data, error } = useList(`/tests/${test}/artifacts`, KeptFile, [
     "artifact.added",
     "operation.changed",
   ]);
-  return { files: data?.items ?? null, error };
+  return { files: data, error };
 }
 
 export const filesOf = <T extends Pick<KeptFile, "machine" | "kind">>(

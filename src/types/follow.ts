@@ -1,5 +1,6 @@
 /** Following the releases of a repo, webhooks and notices. */
 import { z } from "zod";
+import { pageOf } from "./api.ts";
 import { Count, Id, Time } from "./common.ts";
 import { SystemId } from "./systems.ts";
 
@@ -116,4 +117,4 @@ export const Notice = z.object({
 });
 export type Notice = z.infer<typeof Notice>;
 
-export const NoticeList = z.object({ items: z.array(Notice) });
+export const NoticeList = pageOf(Notice);

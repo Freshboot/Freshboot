@@ -245,6 +245,50 @@ export const Test = z.object({
 export type Test = z.infer<typeof Test>;
 
 /**
+ * How a machine of a test did with what it was opened for:
+ *
+ * - working: not known yet
+ * - opened: the app or the web address was seen open
+ * - ready: there was nothing to open by itself, the machine is ready
+ * - closed: someone closed it before it was done
+ * - timed_out: it took too long, or its time was up before it was done
+ * - problem: the server, the host or the machine itself let it down
+ * - not_opened: it was started, but no window was seen
+ * - install_failed: the file could not be installed
+ * - crashed: the app stopped on its own
+ */
+export const Outcome = z.enum([
+  "working",
+  "opened",
+  "ready",
+  "closed",
+  "timed_out",
+  "problem",
+  "not_opened",
+  "install_failed",
+  "crashed",
+]);
+export type Outcome = z.infer<typeof Outcome>;
+
+/** What waiting for a test gives. */
+export const TestWait = z.object({
+  /** What was waited for is there. False when the time was over first. */
+  done: z.boolean(),
+  /** The worst of the machines, or "working" while nothing went wrong. */
+  outcome: Outcome,
+  machines: z.array(
+    z.object({
+      id: Id,
+      outcome: Outcome,
+      /** Why, when there is something to say. */
+      message: Message.nullable(),
+    }),
+  ),
+  test: Test,
+});
+export type TestWait = z.infer<typeof TestWait>;
+
+/**
  * How something that takes a while went:
  *
  * - done: it worked, or for a launch: we looked, and the result says what was

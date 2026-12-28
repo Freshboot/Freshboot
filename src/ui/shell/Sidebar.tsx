@@ -160,7 +160,7 @@ function Notices() {
   const tests = live.use((state) => state.tests);
   const systems = live.use((state) => state.systems);
   const hosts = live.use((state) => state.hosts);
-  const news = useLoad("/notices", NoticeList, ["notices.changed"]);
+  const news = useLoad("/notices?limit=200", NoticeList, ["notices.changed"]);
   const wrong = noticesOf(t, { tests, systems, hosts });
   const notices: Shown[] = [
     ...(news.data?.items ?? []).map(fromNews),

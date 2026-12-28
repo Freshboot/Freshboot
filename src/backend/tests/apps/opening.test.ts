@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import type { Build } from "../../../types/apps.ts";
 import type { HostParams } from "../../../types/host-protocol.ts";
-import type { Test } from "../../../types/tests.ts";
+import type { Test, TestWait } from "../../../types/tests.ts";
 import { Problem } from "../../http/errors.ts";
 import { debian, person, playHost } from "../lib/machines.ts";
 import { testServer, type TestServer } from "../lib/server.ts";
@@ -323,5 +323,95 @@ describe("a test with a build", () => {
     const test = await open(build);
     const app = await me.must(`GET /apps/${build.app.id}`);
     expect(app.lastTest).toMatchObject({ id: test.id });
+  });
+});
+
+describe("waiting for a test", () => {
+  const wait = (
+    me: ReturnType<typeof person>,
+    test: Test,
+    more = "timeout=10",
+  ): Promise<TestWait> => me.must(`GET /tests/${test.id}/wait?${more}`);
+
+  it("answers once the app is open", async () => {
+    // No answer yet, the installer still runs.
+    const { server, host, me, open } = await start(() => undefined);
+    const test = await open(await addDeb(server));
+    const early = await wait(me, test, "timeout=0");
+    expect(early).toMatchObject({ done: false, outcome: "working" });
+
+    await expect.poll(() => host.sent("machine.install").length).toBe(1);
+    const waiting = wait(me, test);
+    host.reply(host.sent("machine.install")[0]?.id ?? "", {
+      result: { exitCode: 0, apps: [{ id: "hello", name: "Hello" }] },
+    });
+    await expect(waiting).resolves.toMatchObject({
+      done: true,
+      outcome: "opened",
+      machines: [{ id: firstOf(test), outcome: "opened", message: null }],
+      test: { id: test.id },
+    });
+  });
+
+  it("says that the install failed", async () => {
+    const { server, me, open } = await start(
+      () => new Problem("internal", "The installer gave up"),
+    );
+    const test = await open(await addDeb(server));
+    await expect(wait(me, test)).resolves.toMatchObject({
+      done: true,
+      outcome: "install_failed",
+      machines: [{ message: "The installer gave up" }],
+    });
+  });
+
+  it("counts an installer that waits for a person as not opened", async () => {
+    const { server, me, open } = await start(() => ({ apps: [] }));
+    const test = await open(await addDeb(server));
+    await expect(wait(me, test)).resolves.toMatchObject({
+      done: true,
+      outcome: "not_opened",
+    });
+  });
+
+  it("is done with ready machines when a person installs", async () => {
+    const { server, me, open } = await start();
+    const test = await open(await addDeb(server), { install: "manual" });
+    await expect(wait(me, test)).resolves.toMatchObject({
+      done: true,
+      outcome: "ready",
+    });
+  });
+
+  it("sees a crash after the app was open", async () => {
+    const { server, host, me, open } = await start();
+    const test = await open(await addDeb(server));
+    await wait(me, test);
+    host.say(firstOf(test), {
+      state: "failed",
+      step: "running",
+      code: "app_crashed",
+      message: "The app stopped",
+      usable: true,
+    });
+    await expect
+      .poll(() => wait(me, test, "until=settled&timeout=0"))
+      .toMatchObject({ done: true, outcome: "crashed" });
+  });
+
+  it("tells a time that was up from a close that was asked for", async () => {
+    const { server, host, me, open } = await start(() => undefined);
+    const build = await addDeb(server);
+    const late = await open(build);
+    const stopped = await open(build);
+    await expect.poll(() => host.sent("machine.install").length).toBe(2);
+    host.stop(firstOf(late), "idle");
+    await me.must(`POST /machines/${firstOf(stopped)}/close`);
+    await expect(wait(me, late)).resolves.toMatchObject({
+      outcome: "timed_out",
+    });
+    await expect(wait(me, stopped)).resolves.toMatchObject({
+      outcome: "closed",
+    });
   });
 });

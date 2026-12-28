@@ -172,6 +172,10 @@
       "access": "viewer",
       "note": "Your own or public tests."
     },
+    "GET /api/v1/tests/:id/wait": {
+      "access": "viewer",
+      "note": "Your own or public tests"
+    },
     "PATCH /api/v1/tests/:id": {
       "access": "member",
       "note": "Your own tests. An admin can also use those of others."

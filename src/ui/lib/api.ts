@@ -2,6 +2,7 @@ import "./strict-zod";
 import type { z } from "zod";
 import {
   ApiError,
+  pageOf,
   serverEvents,
   type ServerEvent,
   type ServerEventData,
@@ -73,6 +74,28 @@ export async function get<T extends z.ZodType>(
 ): Promise<z.output<T>> {
   const response = await request("GET", path, undefined, signal);
   return type.parse(await response.json());
+}
+
+/** A list this long is cut off, the start of it is enough then. */
+const MOST_PAGES = 20;
+
+/** Gets every page of a list. */
+export async function getAll<T extends z.ZodType>(
+  path: string,
+  item: T,
+  signal?: AbortSignal,
+): Promise<z.output<T>[]> {
+  const page = pageOf(item);
+  const all: z.output<T>[] = [];
+  let cursor: string | null = null;
+  for (let turn = 0; turn < MOST_PAGES; turn++) {
+    const after: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+    const answer = await get(`${path}?limit=200${after}`, page, signal);
+    all.push(...(answer.items as z.output<T>[]));
+    cursor = answer.next;
+    if (!cursor) break;
+  }
+  return all;
 }
 
 /** A change whose answer nobody needs. */

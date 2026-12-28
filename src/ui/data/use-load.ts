@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import type { z } from "zod";
 import { onServerEvent } from "@/data/live";
-import { get } from "@/lib/api";
+import { get, getAll } from "@/lib/api";
 import type { ServerEvent } from "@/types/api";
+
+/** Loads a whole list, every page of it, and keeps it current like `useLoad`. */
+export function useList<T extends z.ZodType>(
+  path: string,
+  item: T,
+  events: ServerEvent[] = [],
+) {
+  return useLoaded(path, (signal) => getAll(path, item, signal), events);
+}
 
 /**
  * Loads what one screen shows. It loads again after missed news and after the
@@ -13,9 +22,21 @@ export function useLoad<T extends z.ZodType>(
   type: T,
   events: ServerEvent[] = [],
 ) {
+  return useLoaded(
+    path,
+    (signal) => get(path ?? "", type, signal) as Promise<z.output<T>>,
+    events,
+  );
+}
+
+function useLoaded<D>(
+  path: string | null,
+  request: (signal: AbortSignal) => Promise<D>,
+  events: ServerEvent[],
+) {
   const [result, setResult] = useState<{
     path: string | null;
-    data: z.output<T> | null;
+    data: D | null;
     error: string | null;
   }>({ path, data: null, error: null });
   const [turn, setTurn] = useState(0);
@@ -24,7 +45,7 @@ export function useLoad<T extends z.ZodType>(
   useEffect(() => {
     if (path === null) return;
     const load = new AbortController();
-    get(path, type, load.signal).then(
+    request(load.signal).then(
       (data) => setResult({ path, data, error: null }),
       (problem: Error) => {
         if (load.signal.aborted) return;
@@ -36,7 +57,7 @@ export function useLoad<T extends z.ZodType>(
       },
     );
     return () => load.abort();
-    // The type is a shape made once, not something that changes.
+    // What is asked for follows from the path.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, turn]);
 

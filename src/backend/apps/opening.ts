@@ -13,7 +13,7 @@ import type {
   HostResult,
   InstallMode,
 } from "../../types/host-protocol.ts";
-import type { Operation } from "../../types/tests.ts";
+import type { Operation, Outcome } from "../../types/tests.ts";
 import type { HostFiles, LocalFile } from "../files/host-files.ts";
 import type { HostRegistry } from "../hosts/registry.ts";
 import { Problem } from "../http/errors.ts";
@@ -21,7 +21,11 @@ import { log } from "../log.ts";
 import type { Operations } from "../machines/operations.ts";
 import type { Machines } from "../machines/machines.ts";
 import type { Records } from "../machines/records.ts";
-import type { MachineRow, TestRow } from "../machines/tables.ts";
+import type {
+  MachineRow,
+  OperationRow,
+  TestRow,
+} from "../machines/tables.ts";
 import type { Apps } from "./apps.ts";
 import type { AppStore } from "./store.ts";
 import type { AppRow, BuildRow } from "./tables.ts";
@@ -59,6 +63,39 @@ interface Subject {
   settings: OpenSettings;
 }
 
+/** What comes next for a ready machine with a build. */
+export type Next =
+  | { do: "install" }
+  | {
+      do: "launch";
+      subject: string;
+      target: HostParams<"machine.launch">["target"];
+    }
+  /** Something runs. */
+  | { do: "wait" }
+  /** Nothing is left to do. This says how it went. */
+  | { do: "nothing"; outcome: End; message: string | null };
+
+type End = Exclude<Outcome, "working">;
+
+const end = (outcome: End, message: string | null = null): Next => ({
+  do: "nothing",
+  outcome,
+  message,
+});
+
+/** How an install or launch ended that did not work. */
+function broken(
+  { state, error }: OperationRow,
+  failed: "install_failed" | "crashed",
+): Next {
+  const message = error?.message ?? null;
+  if (state === "timed_out") return end("timed_out", message);
+  if (state === "cancelled") return end("closed", message);
+  if (state === "unknown") return end("problem", message);
+  return end(failed, message);
+}
+
 export class Opening {
   private readonly parts: Parts;
   private closed = false;
@@ -93,7 +130,7 @@ export class Opening {
   }
 
   /** What the test of a machine is about. Undefined without a build. */
-  private subject(row: MachineRow): Subject | undefined {
+  subject(row: MachineRow): Subject | undefined {
     const { records, apps } = this.parts;
     const test = records.findTest(row.testId);
     if (test?.setup.build === undefined) return undefined;
@@ -132,35 +169,61 @@ export class Opening {
   }
 
   private step(row: MachineRow, subject: Subject) {
-    const { test, app: tested, build, settings } = subject;
-    const { operations } = this.parts;
-    const done = operations.of(row.id, row.run);
-    if (done.some(({ kind }) => kind === "launch")) return;
+    const { test, app, build, settings } = subject;
+    const next = this.next(row, subject);
+    if (next.do === "install") {
+      this.install(row, test, settings, build, app);
+    } else if (next.do === "launch") {
+      this.launch(row, test, settings, next.subject, next.target);
+    }
+  }
+
+  /** Follows from what was done in this run of the machine. */
+  next(row: MachineRow, { build, settings }: Subject): Next {
+    const done = this.parts.operations.of(row.id, row.run);
+    const launched = done.findLast(({ kind }) => kind === "launch");
+    if (launched) {
+      if (launched.state === "running") return { do: "wait" };
+      if (launched.state !== "done") return broken(launched, "crashed");
+      const { outcome } = launched.result as HostResult<"machine.launch">;
+      return end(outcome === "opened" ? "opened" : "not_opened");
+    }
     if (build.url !== null) {
       const target = { kind: "url", url: build.url } as const;
-      return this.launch(row, test, settings, build.url, target);
+      return { do: "launch", subject: build.url, target };
     }
     const install = done.find(({ kind }) => kind === "install");
     if (!install) {
-      this.install(row, test, settings, build, tested);
-      return;
+      return this.fileOf(row, build)
+        ? { do: "install" }
+        : end("install_failed", "The file of this build is not here any more");
     }
+    if (install.state === "running") return { do: "wait" };
+    if (install.state !== "done") return broken(install, "install_failed");
     // Otherwise a person goes on from here and opens the app.
-    if (install.state !== "done" || settings.mode !== "quiet") return;
-    const { apps, exitCode } = install.result as HostResult<"machine.install">;
+    if (settings.mode !== "quiet") return end("ready");
+    const { apps, exitCode, message } =
+      install.result as HostResult<"machine.install">;
     const [added] = apps;
     // An installer nobody knows is open for a person, even here.
-    if (!added && exitCode === undefined) return;
+    if (!added && exitCode === undefined) {
+      return end("not_opened", message ?? "The installer waits for a person");
+    }
     // What to open is the name of an app the installer added, or a path.
     const { open } = settings;
     const app = open === null ? added : apps.find(({ name }) => name === open);
     if (app) {
       const target = { kind: "app", id: app.id } as const;
-      this.launch(row, test, settings, app.name, target);
-    } else if (open !== null) {
-      const target = { kind: "path", path: open } as const;
-      this.launch(row, test, settings, open, target);
+      return { do: "launch", subject: app.name, target };
     }
+    if (open !== null) {
+      const target = { kind: "path", path: open } as const;
+      return { do: "launch", subject: open, target };
+    }
+    return end(
+      "not_opened",
+      message ?? "It installed, but there was no app to open",
+    );
   }
 
   /** Installs the file of the test once more on a machine. */

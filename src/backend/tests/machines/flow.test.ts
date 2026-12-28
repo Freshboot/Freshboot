@@ -165,6 +165,7 @@ it("keeps a screenshot", async () => {
   expect(await response.text()).toBe("a picture");
   expect(await me.must(`GET /tests/${test.id}/artifacts`)).toEqual({
     items: [body.result],
+    next: null,
   });
   await expect.poll(() => host.files.size).toBe(0);
 });

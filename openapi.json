@@ -7084,6 +7084,146 @@
         }
       }
     },
+    "/api/v1/tests/{id}/wait": {
+      "get": {
+        "operationId": "getTestsIdWait",
+        "tags": [
+          "Tests"
+        ],
+        "summary": "Waits for the machines of a test",
+        "description": "It answers once what `until` asks for is there, or after `timeout` seconds with `done` false. With \"settled\" every machine has an outcome. With \"opened\" every machine opened what it was opened for, or one of them never will. Ask again while `done` is false.\n\nNeeds an account.\n\nYour own or public tests",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "until",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "opened",
+              "type": "string",
+              "enum": [
+                "opened",
+                "settled"
+              ]
+            }
+          },
+          {
+            "name": "timeout",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 120
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "done": {
+                      "type": "boolean"
+                    },
+                    "outcome": {
+                      "type": "string",
+                      "enum": [
+                        "working",
+                        "opened",
+                        "ready",
+                        "closed",
+                        "timed_out",
+                        "problem",
+                        "not_opened",
+                        "install_failed",
+                        "crashed"
+                      ]
+                    },
+                    "machines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "working",
+                              "opened",
+                              "ready",
+                              "closed",
+                              "timed_out",
+                              "problem",
+                              "not_opened",
+                              "install_failed",
+                              "crashed"
+                            ]
+                          },
+                          "message": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 2000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "outcome",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "test": {
+                      "$ref": "#/components/schemas/Test"
+                    }
+                  },
+                  "required": [
+                    "done",
+                    "outcome",
+                    "machines",
+                    "test"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/tests/{id}/machines": {
       "post": {
         "operationId": "postTestsIdMachines",
@@ -7609,6 +7749,26 @@
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,64}$"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
           }
         ],
         "responses": {
@@ -7624,10 +7784,17 @@
                       "items": {
                         "$ref": "#/components/schemas/KeptFile"
                       }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "next"
                   ],
                   "additionalProperties": false
                 }
@@ -15857,7 +16024,28 @@
             "session": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "It worked",
@@ -15935,10 +16123,17 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
-                    "items"
+                    "items",
+                    "next"
                   ],
                   "additionalProperties": false
                 }

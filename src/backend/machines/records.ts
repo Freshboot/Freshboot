@@ -227,6 +227,23 @@ export class Records {
     return found.some((entry) => entry.state?.state === state.state);
   }
 
+  /** The states one run of a machine went through, the oldest first. */
+  statesOf(machineId: string, run: number): MachineState[] {
+    return this.db
+      .select({ state: timeline.state })
+      .from(timeline)
+      .where(
+        and(
+          eq(timeline.machineId, machineId),
+          eq(timeline.run, run),
+          eq(timeline.what, "state"),
+        ),
+      )
+      .orderBy(...byTime)
+      .all()
+      .flatMap(({ state }) => state ?? []);
+  }
+
   note(row: MachineRow, note: Note): void {
     const entry = this.db
       .insert(timeline)

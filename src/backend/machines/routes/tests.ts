@@ -9,11 +9,13 @@ import {
   Test,
   TestChange,
   TestSystem,
+  TestWait,
   TimelineEntry,
   Verdict,
 } from "../../../types/tests.ts";
 import { SystemId } from "../../../types/systems.ts";
 import { userOf } from "../../auth/caller.ts";
+import { pageOfList } from "../../http/paging.ts";
 import { defineRoute, type Route } from "../../http/route.ts";
 import type { Services } from "../../services.ts";
 import type { TestRow } from "../tables.ts";
@@ -28,7 +30,8 @@ const target = ({ id, name }: Pick<TestRow, "id" | "name">) => ({
 });
 
 export function testRoutes(services: Services): Route[] {
-  const { artifacts, audit, connections, records, tests } = services;
+  const { artifacts, audit, connections, outcomes, records, tests } =
+    services;
   const systemsOf = ({ setup }: Test) => ({
     systems: setup.systems.map(({ system }) => system),
   });
@@ -86,6 +89,30 @@ export function testRoutes(services: Services): Route[] {
       response: Test,
       handle: ({ params, caller }) =>
         tests.view(tests.get(params.id, caller, "see")),
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/tests/:id/wait",
+      tag,
+      summary: "Waits for the machines of a test",
+      description:
+        'It answers once what `until` asks for is there, or after `timeout` seconds with `done` false. With "settled" every machine has an outcome. With "opened" every machine opened what it was opened for, or one of them never will. Ask again while `done` is false.',
+      params,
+      query: z.object({
+        until: z.enum(["opened", "settled"]).default("opened"),
+        /** Seconds. */
+        timeout: z.coerce.number().int().min(0).max(120).default(30),
+      }),
+      response: TestWait,
+      handle: async ({ params, query, caller }) => {
+        const { id } = tests.get(params.id, caller, "see");
+        const waited = await outcomes.wait(id, query.until, query.timeout);
+        // It may have been deleted or made private in the meantime.
+        return {
+          ...waited,
+          test: tests.view(tests.get(id, caller, "see")),
+        };
+      },
     }),
     defineRoute({
       method: "PATCH",
@@ -239,10 +266,13 @@ export function testRoutes(services: Services): Route[] {
       tag,
       summary: "Screenshots, recordings and logs of a test, oldest first",
       params,
-      response: z.object({ items: z.array(KeptFile) }),
-      handle: ({ params, caller }) => ({
-        items: artifacts.ofTest(tests.get(params.id, caller, "see").id),
-      }),
+      query: PageQuery,
+      response: pageOf(KeptFile),
+      handle: ({ params, query, caller }) =>
+        pageOfList(
+          artifacts.ofTest(tests.get(params.id, caller, "see").id),
+          query,
+        ),
     }),
   ];
 }

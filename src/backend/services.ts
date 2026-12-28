@@ -2,6 +2,7 @@ import path from "node:path";
 import { Apps } from "./apps/apps.ts";
 import { Builds } from "./apps/builds.ts";
 import { Opening } from "./apps/opening.ts";
+import { Outcomes } from "./apps/outcomes.ts";
 import { AppStore } from "./apps/store.ts";
 import { AppUploads } from "./apps/uploads.ts";
 import { AuditLog } from "./audit/audit.ts";
@@ -85,6 +86,7 @@ export interface Services {
   apps: Apps;
   builds: Builds;
   opening: Opening;
+  outcomes: Outcomes;
   appStore: AppStore;
   appUploads: AppUploads;
   follows: Follows;
@@ -232,6 +234,7 @@ export function createServices(config: Config): Services {
     hostFiles,
     machines,
   });
+  const outcomes = new Outcomes({ records, operations, opening });
   const uploads = new Uploads(dirs.uploads);
   const notify = new Notifier({
     db,
@@ -297,6 +300,7 @@ export function createServices(config: Config): Services {
     cleanup,
     operations,
     opening,
+    outcomes,
     screens,
     shares,
     hostFiles,
@@ -313,6 +317,7 @@ export function createServices(config: Config): Services {
       follows.close();
       builds.close();
       opening.close();
+      outcomes.close();
       queue.close();
       screens.close();
       operations.close();

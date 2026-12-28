@@ -6,10 +6,12 @@ import {
   NoticeList,
   WebhookState,
 } from "../../../types/follow.ts";
+import { PageQuery } from "../../../types/api.ts";
 import { Id } from "../../../types/common.ts";
 import { userOf } from "../../auth/caller.ts";
 import type { Caller } from "../../auth/permissions.ts";
 import type { Client } from "../../http/addresses.ts";
+import { pageOfList } from "../../http/paging.ts";
 import { defineRoute, type Route } from "../../http/route.ts";
 import type { Services } from "../../services.ts";
 
@@ -183,8 +185,10 @@ export function followRoutes(services: Services): Route[] {
       path: "/api/v1/notices",
       tag: "Your account",
       summary: "News about your apps, newest first",
+      query: PageQuery,
       response: NoticeList,
-      handle: ({ caller }) => ({ items: notify.list(userOf(caller)) }),
+      handle: ({ caller, query }) =>
+        pageOfList(notify.list(userOf(caller)), query),
     }),
     defineRoute({
       method: "DELETE",

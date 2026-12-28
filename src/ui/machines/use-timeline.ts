@@ -1,29 +1,7 @@
 import { useEffect, useState } from "react";
 import { onServerEvent } from "@/data/live";
-import { get } from "@/lib/api";
-import { pageOf } from "@/types/api";
+import { getAll } from "@/lib/api";
 import { TimelineEntry } from "@/types/tests";
-
-const Page = pageOf(TimelineEntry);
-/** A test that runs for days can have more, the start of it is enough then. */
-const MOST_PAGES = 20;
-
-async function loadAll(test: string, signal: AbortSignal) {
-  const all: TimelineEntry[] = [];
-  let cursor: string | null = null;
-  for (let page = 0; page < MOST_PAGES; page++) {
-    const after: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
-    const { items, next } = await get(
-      `/tests/${test}/timeline?limit=200${after}`,
-      Page,
-      signal,
-    );
-    all.push(...items);
-    cursor = next;
-    if (!cursor) break;
-  }
-  return all;
-}
 
 /** What happened to one machine, oldest first, kept current. */
 export function useTimeline(test: string, machine: string) {
@@ -45,7 +23,7 @@ export function useTimeline(test: string, machine: string) {
       load.abort();
       load = new AbortController();
       const { signal } = load;
-      loadAll(test, signal).then(
+      getAll(`/tests/${test}/timeline`, TimelineEntry, signal).then(
         (all) => {
           setError(null);
           add([...all, ...early]);
