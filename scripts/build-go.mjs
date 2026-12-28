@@ -1,5 +1,5 @@
 // Builds the Go programs into go/bin. Without arguments it builds for this
-// computer, with --all for everything a release needs.
+// computer, with names only those, with --all for everything a release needs.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { isMain, repoRoot } from "./lib/repo.mjs";
@@ -57,7 +57,9 @@ if (isMain(import.meta.url)) {
       });
     }
   } else {
-    for (const program of new Set(targets.map(([name]) => name))) {
+    const named = process.argv.slice(2);
+    const every = new Set(targets.map(([name]) => name));
+    for (const program of named.length > 0 ? named : every) {
       buildHere(program);
     }
   }
