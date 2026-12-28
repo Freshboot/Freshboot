@@ -4,7 +4,8 @@
 //
 //   node scripts/bench/cost.mjs --account <file> --container <name> --systems "Debian 13"
 //
-// Options: --url, --at-once <n> machines, --seconds <n> to look each time.
+// "Debian 13+Windows 11" opens both together. Options: --url, --at-once <n>
+// machines, --seconds <n> to look each time.
 // CHROMIUM is the browser, if not the one of Playwright.
 import fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -80,8 +81,10 @@ try {
   await sleep(10_000);
   await show("nothing is open");
   for (const name of values.systems.split(",")) {
-    const test = await open(name, atOnce);
-    await page.evaluate((n) => bench.pictures(n, 120), atOnce);
+    const names = name.split("+");
+    const test = await open(names, atOnce);
+    const count = names.length * atOnce;
+    await page.evaluate((n) => bench.pictures(n, 120), count);
     // What a system does after it opened is over by then.
     await sleep(20_000);
     await show(`${atOnce} of ${name}, on the page`);

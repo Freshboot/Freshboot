@@ -145,8 +145,8 @@ export async function openBrowser(url, account, window = savedSize) {
     await route.continue({ postData: body });
   });
 
-  /** Picks a system on the New test page and clicks Open. Gives the test. */
-  const open = async (system, count = 1) => {
+  /** Picks systems on the New test page and clicks Open. Gives the test. */
+  const open = async (names, count = 1) => {
     copies = count;
     await page.goto(`${url}/tests/new`);
     const group = page.getByRole("group", { name: "Systems" });
@@ -154,7 +154,9 @@ export async function openBrowser(url, account, window = savedSize) {
     for (const box of await group.getByRole("checkbox").all()) {
       if (await box.isChecked()) await box.click();
     }
-    await group.getByRole("checkbox", { name: system }).click();
+    for (const name of names) {
+      await group.getByRole("checkbox", { name }).click();
+    }
     await page.getByRole("button", { name: /^Open \d/ }).click();
     await page.waitForURL(/\/tests\/(?!new)/);
     return page.url().split("/tests/")[1].split("/")[0];
