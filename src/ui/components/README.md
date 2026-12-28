@@ -1,13 +1,11 @@
 # UI Parts
 
-Copied from Termix commit f616b9cacf17906c8dbc37fcbe1e2f84f096d2c8. They're kept close to the originals so fixes from there are easy to bring over.
-
-Every Freshboot screen is built from these. Run `npm run dev` and open `http://localhost:5190/?gallery` to see all of them in every state, in dark, light, every preset and a stress theme. There's a theme editor there too for trying values. The gallery is only in the build for the browser tests.
+Copied from Termix commit f616b9cacf17906c8dbc37fcbe1e2f84f096d2c8, kept close to the originals so fixes port over. Run `npm run dev` and open `http://localhost:5190/?gallery` to see all of them in every state, in dark, light, every preset and a stress theme. There's a theme editor there too for trying values. The gallery is only in the build for the browser tests.
 
 ## Values
 
 - All colors, lines, corners, spacing, sizes, fonts and shadows come from `src/ui/theme/tokens.ts`, don't write raw values anywhere else. `node scripts/generate-theme-css.mjs` turns the tokens into `src/ui/theme/tokens.css`.
-- Tailwind's own scales are turned off, so `p-3`, `h-row`, `rounded-control` and `bg-content` mean our token values.
+- Tailwind's own scales are turned off, so `p-3`, `h-row`, `rounded-control` and `bg-content` are token values.
 - Spacing steps are 4, 8, 12, 16 and 24 (`1`, `2`, `3`, `4`, `6`).
 - Default sizes: tool row 38, action row 40, table head and rows 30, controls 28, status bar 24, sidebar 250, side list 320, list 220, icons 16, touch targets 44 on a phone.
 - Type: system font, plus one monospace for code, logs, paths and ids. Sentence case, no all caps.
