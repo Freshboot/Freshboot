@@ -64,7 +64,7 @@ func readADB(from io.Reader) (m adbMessage, err error) {
 }
 
 func (m adbMessage) encode() []byte {
-	out := make([]byte, 0, 24+len(m.data))
+	var out []byte
 	for _, word := range []uint32{m.command, m.first, m.second, uint32(len(m.data)), 0, ^m.command} {
 		out = binary.LittleEndian.AppendUint32(out, word)
 	}

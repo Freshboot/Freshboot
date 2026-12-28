@@ -227,22 +227,16 @@ func parse(line string) (Item, error) {
 	var problems [5]error
 	item.Name, problems[0] = unescape(fields[1])
 	item.Value, problems[1] = unescape(fields[6])
-	number := func(text string, base int) (int64, error) {
-		if text == "" {
-			return 0, nil
-		}
-		return strconv.ParseInt(text, base, 64)
-	}
-	var mode int64
-	mode, problems[2] = number(fields[2], 8)
-	item.Size, problems[3] = number(fields[3], 10)
-	item.Time, problems[4] = number(fields[4], 10)
+	var mode uint64
+	mode, problems[2] = strconv.ParseUint(cmp.Or(fields[2], "0"), 8, 32)
+	item.Size, problems[3] = strconv.ParseInt(cmp.Or(fields[3], "0"), 10, 64)
+	item.Time, problems[4] = strconv.ParseInt(cmp.Or(fields[4], "0"), 10, 64)
 	item.Mode = uint32(mode)
 	hash, badHash := hex.DecodeString(item.Hash)
 	if badHash != nil || len(hash) != 0 && len(hash) != HashSize {
 		return Item{}, errList
 	}
-	if errors.Join(problems[:]...) != nil || mode < 0 || mode > 0o7777 || item.Size < 0 {
+	if errors.Join(problems[:]...) != nil || mode > 0o7777 || item.Size < 0 {
 		return Item{}, errList
 	}
 	return item, nil
