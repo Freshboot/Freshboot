@@ -166,7 +166,7 @@ export const defaultOpenSettings: OpenSettings = {
   mode: "quiet",
   arguments: [],
   open: null,
-  waitSeconds: 30,
+  waitSeconds: 60,
 };
 
 export const App = z.object({
