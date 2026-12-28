@@ -19,6 +19,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -51,6 +52,7 @@ jobs:
   types:
     name: Types
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -64,6 +66,7 @@ jobs:
   unit:
     name: Unit tests
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -77,6 +80,7 @@ jobs:
   go:
     name: Go
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -293,6 +297,7 @@ jobs:
   helper-linux:
     name: Helper on Linux
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -330,6 +335,7 @@ jobs:
   e2e:
     name: Browser tests
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -364,6 +370,7 @@ jobs:
   workflow-lint:
     name: Workflow lint
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -383,6 +390,7 @@ jobs:
   supply-chain:
     name: Supply chain
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
