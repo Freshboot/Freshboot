@@ -891,6 +891,7 @@ On Linux the service also does two things for copies. It keeps the USB keyboard 
 Everything is under `/api/v1`. The UI has no other way in, so whatever the UI can do, a script can do.
 
 - A route is made with `defineRoute` in `src/backend/http/route.ts`: method, path, summary, zod shapes for what goes in and comes out, and a handler. The answer is parsed with its shape, so a field that is not in it never leaves the server.
+- Answers and the files of the UI go out compressed. Event streams and files don't, which are the routes marked `raw`.
 - `GET /api/v1/openapi.json` is made from the same shapes. Nobody writes it by hand. `openapi.json` in the repo is a copy for the docs. `npm run openapi` writes it, and a test fails when it is old.
 - Every route there has a description and examples. The examples are made from the shapes in `src/backend/http/examples.ts`, a route gives its own with `example` when that would read wrong, and a test checks that the server would take each one.
 - `openapi.released.json` is the API of the last release. `npm run check:api` runs a linter and fails when `openapi.json` breaks something the released one had. `npm run openapi:release` takes the current one as released, which is done for a release.

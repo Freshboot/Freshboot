@@ -1,5 +1,6 @@
 import { version } from "../config.ts";
 import path from "node:path";
+import compression from "compression";
 import express, {
   type ErrorRequestHandler,
   type Express,
@@ -109,15 +110,29 @@ export function createApp({ routes, rules, gate, ui }: AppParts): Express {
   });
   app.use(express.json({ limit: "1mb" }));
   const heavy = heavyLimit(gate);
+  const small = compression();
   for (const route of routes) {
     const method = route.method.toLowerCase() as Lowercase<Route["method"]>;
-    const before = route.heavy ? [heavy] : [];
+    // Events and files go out as they are.
+    const before = [
+      ...(route.heavy ? [heavy] : []),
+      ...(route.raw ? [] : [small]),
+    ];
     app[method](route.path, ...before, handler(route, rules, gate));
   }
   app.use("/api", () => {
     throw new Problem("not_found", "There is no such route");
   });
   if (ui) {
+    app.use(small);
+    // Their names have a hash, so they never change.
+    app.use(
+      "/assets",
+      express.static(path.join(ui, "assets"), {
+        immutable: true,
+        maxAge: "1y",
+      }),
+    );
     app.use(express.static(ui, { index: false }));
     app.use((req, res, next) => {
       // A missing file must stay a 404 and not become the page. The page of a

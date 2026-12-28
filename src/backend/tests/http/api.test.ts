@@ -102,6 +102,8 @@ it("serves the page for every path but not for missing files", async () => {
   const ui = path.join(parent, ".hidden/ui");
   fs.mkdirSync(ui, { recursive: true });
   fs.writeFileSync(path.join(ui, "index.html"), "the page");
+  fs.mkdirSync(path.join(ui, "assets"));
+  fs.writeFileSync(path.join(ui, "assets/new-Ab1.js"), "// Code\n".repeat(500));
   onTestFinished(() => fs.rmSync(parent, { recursive: true }));
   const app = createApp({
     routes: [],
@@ -121,6 +123,10 @@ it("serves the page for every path but not for missing files", async () => {
   expect(await get("/machines/m_1")).toEqual([200, "the page"]);
   expect(await get("/systems/ubuntu-26.04")).toEqual([200, "the page"]);
   expect((await get("/assets/old.js"))[0]).toBe(404);
+  const code = await fetch(`http://127.0.0.1:${port}/assets/new-Ab1.js`);
+  expect((await code.text()).length).toBe(4000);
+  expect(code.headers.get("Content-Encoding")).toBeTruthy();
+  expect(code.headers.get("Cache-Control")).toContain("immutable");
   expect((await get("/api/v1/none"))[0]).toBe(404);
 });
 
