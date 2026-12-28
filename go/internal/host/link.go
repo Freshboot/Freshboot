@@ -154,10 +154,13 @@ func (l *Link) connect(parent context.Context, connected func()) (welcome bool, 
 		l.mu.Unlock()
 	}()
 
+	written := make(chan struct{})
 	go func() {
+		defer close(written)
 		defer cancel()
 		l.write(ctx, conn, out)
 	}()
+	defer func() { cancel(); <-written }()
 
 	for {
 		message, err := receive(ctx, conn)
