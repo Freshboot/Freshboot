@@ -44,7 +44,12 @@ function slowApp() {
   fs.writeFileSync(`${folder}/slow/DEBIAN/postinst`, "#!/bin/sh\nsleep 15\n", {
     mode: 0o755,
   });
-  execFileSync("dpkg-deb", ["--root-owner-group", "--build", `${folder}/slow`, `${folder}/slow.deb`]);
+  execFileSync("dpkg-deb", [
+    "--root-owner-group",
+    "--build",
+    `${folder}/slow`,
+    `${folder}/slow.deb`,
+  ]);
   return `${folder}/slow.deb`;
 }
 
@@ -216,10 +221,15 @@ for (const program of [SERVER, HOST, MACHINE]) {
   await check(`saving: ${program}`, async () => {
     await shell(`rm -rf /data/systems/${system}/*/saved`);
     await kill(HOST);
-    await until("the system is saved", async () => {
-      const list = await shell(`ls /data/systems/${system}/*/saved/*`);
-      return list.includes("disk.qcow2") && (await running(MACHINE)).length;
-    });
+    // After many crashes the host waits for half a minute until it starts.
+    await until(
+      "the system is saved",
+      async () => {
+        const list = await shell(`ls /data/systems/${system}/*/saved/*`);
+        return list.includes("disk.qcow2") && (await running(MACHINE)).length;
+      },
+      120,
+    );
     await sleep(3000);
     await kill(program);
     if (program === SERVER) await signInAgain();
@@ -246,11 +256,7 @@ for (const program of [SERVER, HOST, MACHINE]) {
     await api.call("POST", `/hosts/${host}/systems/${system}/build`, {
       accepted: licenses,
     });
-    await until(
-      "it installs",
-      async () => (await running(MACHINE)).length,
-      300,
-    );
+    await until("it installs", async () => (await find()).build?.screen, 300);
     await sleep(5000);
     await kill(program);
     if (program === SERVER) {

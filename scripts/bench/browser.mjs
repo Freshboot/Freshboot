@@ -1,5 +1,6 @@
 // What a person sees in Chromium: opens machines with a click and watches the
 // pixels of their screens.
+import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "@playwright/test";
 import { signIn } from "../../e2e/lib/container.ts";
 
@@ -83,16 +84,18 @@ function watchScreens() {
   );
 }
 
+/** The end of the frame of a selection, that grows and shrinks a little. Where it
+ * starts depends on when the desktop sees the button. */
 const frame = {
   from: [640, 400],
   to: [800, 540],
-  part: { x: 650, y: 396, width: 120, height: 8 },
+  part: { x: 802, y: 542, width: 20, height: 20 },
 };
 /** The same where the picture of Windows is light. */
 const lightFrame = {
   from: [150, 250],
   to: [310, 390],
-  part: { x: 160, y: 246, width: 120, height: 8 },
+  part: { x: 312, y: 392, width: 20, height: 20 },
 };
 const menuPart = { x: 540, y: 190, width: 80, height: 40 };
 /** What answers at once in each system, on a screen of 1280 by 800: the frame
@@ -160,14 +163,25 @@ export async function openBrowser(url, account, window = savedSize) {
     await page.evaluate((one) => bench.remember(one), part);
     const began = await page.evaluate(() => performance.now());
     await page.mouse.move(...at(from));
-    if (system !== "fedora-45") await page.mouse.down();
+    const drags = system !== "fedora-45";
+    if (drags) await page.mouse.down();
     await page.mouse.move(...at(to), { steps: 3 });
+    let answered = false;
+    // A hand does not stop either.
+    const moves = (async () => {
+      for (let more = 0; drags && !answered; more = (more + 8) % 32) {
+        await page.mouse.move(...at([to[0] + more, to[1] + more]));
+        await sleep(30);
+      }
+    })();
     try {
       return await page.evaluate(async (began) => {
         const now = await bench.changed("an answer", 20);
         return { total: now - bench.clickedAt, own: now - began };
       }, began);
     } finally {
+      answered = true;
+      await moves;
       await page.mouse.up();
     }
   };
