@@ -366,7 +366,7 @@ jobs:
       matrix:
         include:
           - name: macOS
-            runner: macos-26
+            runner: macos-26-intel
           - name: Windows
             runner: windows-2025
     runs-on: ${{ matrix.runner }}
