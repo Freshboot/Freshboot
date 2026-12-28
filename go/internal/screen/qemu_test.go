@@ -3,6 +3,7 @@
 package screen
 
 import (
+	"bytes"
 	"image"
 	"io"
 	"net"
@@ -151,6 +152,12 @@ func TestQEMUSharedMemory(t *testing.T) {
 	offer(s, shared(t, side*side*4), side)
 	if h.pixel != 0 || h.updates < 5 {
 		t.Errorf("no picture after the memory was gone: %+v", h)
+	}
+	// Each machine that closes gives its picture back.
+	s.end()
+	offer(s, shared(t, side*side*4), side)
+	if maps, err := os.ReadFile("/proc/self/maps"); err != nil || bytes.Contains(maps, []byte("/memfd:picture")) {
+		t.Errorf("the memory of a picture stays after the end: %v", err)
 	}
 }
 

@@ -218,12 +218,17 @@ func (q *QEMU) Close() error {
 		problems = append(problems, listener.Close())
 	}
 	q.listeners = nil
+	// The last message may still be read, and Close is not what waits for it.
+	go q.screen.end()
 	return errors.Join(append(problems, q.bus.Close())...)
 }
 
 // qemuScreen turns messages into pictures. Everything is called from the one
 // goroutine that reads the connection.
 type qemuScreen struct {
+	// mu is held while a message is read, so the end can come at any time.
+	mu       sync.Mutex
+	ended    bool
 	source   *QEMU
 	listener Listener
 	picture  Picture
@@ -233,6 +238,8 @@ type qemuScreen struct {
 }
 
 func (s *qemuScreen) take(message *dbus.Message) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	name, _ := message.Headers[dbus.FieldMember].Value().(string)
 	body := message.Body
 	switch name {
@@ -323,6 +330,9 @@ func (s *qemuScreen) update(area image.Rectangle) {
 // mapPicture looks at the memory QEMU draws in, instead of getting copies.
 func (s *qemuScreen) mapPicture(handle int, offset, width, height, stride, format uint32) {
 	defer func() { _ = unix.Close(handle) }()
+	if s.ended {
+		return
+	}
 	var about unix.Stat_t
 	if err := unix.Fstat(handle, &about); err != nil || about.Size < int64(offset) ||
 		!goodPicture(width, height, stride, format, uint64(about.Size-int64(offset))) {
@@ -337,6 +347,14 @@ func (s *qemuScreen) mapPicture(handle int, offset, width, height, stride, forma
 	s.mapped = mapped
 	s.resize(Picture{Pixels: mapped[offset:], Stride: int(stride), Width: int(width), Height: int(height)})
 	s.update(image.Rect(0, 0, int(width), int(height)))
+}
+
+// end gives the memory of the picture back, and takes no other.
+func (s *qemuScreen) end() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ended = true
+	s.unmap()
 }
 
 func (s *qemuScreen) unmap() {
