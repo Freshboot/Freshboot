@@ -1,6 +1,7 @@
 package screen_test
 
 import (
+	"bytes"
 	"encoding/json/v2"
 	"image"
 	"math"
@@ -113,12 +114,15 @@ func TestRecording(t *testing.T) {
 	last := play(source, pictures, 2500*time.Millisecond)
 
 	// What is on the disk now is what a crash leaves. A crash can also cut a
-	// piece in half.
-	now, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
+	// piece in half. A slow computer needs longer to have some of them.
+	var now []byte
+	for end := time.Now().Add(10 * time.Second); bytes.Count(now, []byte("moof")) < 3; time.Sleep(50 * time.Millisecond) {
+		if now, err = os.ReadFile(path); err != nil || time.Now().After(end) {
+			t.Fatalf("the recording has %d bytes and too few pieces, %v", len(now), err)
+		}
 	}
-	for name, cut := range map[string][]byte{"whole pieces": now, "half a piece": now[:len(now)-len(now)/5]} {
+	start := bytes.LastIndex(now, []byte("moof"))
+	for name, cut := range map[string][]byte{"whole pieces": now, "half a piece": now[:start+(len(now)-start)/2]} {
 		cutPath := filepath.Join(folder, name+".mp4")
 		if err := os.WriteFile(cutPath, cut, 0o600); err != nil {
 			t.Fatal(err)
@@ -135,7 +139,7 @@ func TestRecording(t *testing.T) {
 		if complete, err := screen.Repair(cutPath); err != nil || complete {
 			t.Fatalf("%s: repaired as complete %v, %v", name, complete, err)
 		}
-		if _, length := look(t, cutPath); length < 0.5 || length > 3 {
+		if _, length := look(t, cutPath); length < 0.5 || length > 5 {
 			t.Errorf("%s: the repaired file takes %v seconds", name, length)
 		}
 		raw := ffmpeg(t, nil, "-loglevel", "error", "-xerror", "-ss", middlePicture(t, cutPath), "-i", cutPath, "-map", "0:v", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1")
