@@ -126,13 +126,12 @@ How long it takes, on a virtual server with 8 cores of a Ryzen 5 3600. "Before" 
 | What                                                | Before       | Now                                |
 | --------------------------------------------------- | ------------ | ---------------------------------- |
 | Building it, without the download                   |              | 30 minutes                         |
-| Opening a copy, 20 in a row                         | 2.6 to 3.6 s | half 0.4 s, 95 of 100 within 0.6 s |
-| The menu of the desktop, right after that           | 10 s         | 4 to 5 s                           |
-| Getting a file of 369 MB into the machine           | 35 s         | 13 to 20 s                         |
-| Installing it (Joplin, an Electron app with 694 MB) | 42 s         | 37 to 42 s                         |
-| The same without the watching of Defender           |              | 37 s                               |
+| Opening a copy, 30 in a row                         | 2.6 to 3.6 s | half 0.4 s, 95 of 100 within 0.5 s |
+| The menu of the desktop, right after that           | 10 s         | 0.3 to 0.4 s                       |
+| Getting a file of 369 MB into the machine           | 35 s         | 10 to 11 s                         |
+| Installing it (Joplin, an Electron app with 694 MB) | 42 s         | 27 s                               |
 
-The installer itself unpacks with one processor, so nothing outside of it makes it faster. Files go in slower than the disk could take them, because the Windows driver of the serial port gives out 4 KB at a time and each read is slow. Bigger pieces in QEMU or in the helper did not help.
+The installer itself unpacks with one processor, so nothing outside of it makes it faster. What Defender adds by looking at every file is small, and it stays on because every new computer has it. Files go in slower than the disk could take them, because the Windows driver of the serial port gives out 4 KB at a time and each read is slow. Bigger pieces in QEMU or in the helper did not help.
 
 ### The clean list
 
@@ -159,7 +158,7 @@ The memory of a copy is a private map of the saved file. All copies share its pa
 The first write to such a page is slow, because the kernel stops all processors of the machine to change the map. The first read of one costs less, but there are many more. The first second has thousands of both, on nearly the same pages in every copy. So after a save one copy is opened and tried out: it gets a name and the time like a real one, somebody watches it, drags the mouse over the desktop, opens a menu and reads the logs. Then we look at what it touched (`touched.go`):
 
 - `busy` has the parts of 2 MB in which it used the most pages, at most half of the memory. A page that it wrote to counts 8 times. Every later copy gets these as its own memory in huge pages. Our QEMU copies them with up to 8 threads while it makes the devices, see [Our QEMU](#our-qemu).
-- `busy` also marks the parts that only have zeros. A copy gets new memory in huge pages there, which costs nothing before it is used. They are a quarter to a half of the memory, and what a machine takes when it starts more programs or installs an app. The first install of VSCodium in Ubuntu 26.04 took 40 seconds without this and 6 with it, on a nested server.
+- `busy` also marks the parts that only have zeros. A copy gets new memory in huge pages there, which costs nothing before it is used. They are a quarter to a half of the memory, and what a machine takes when it starts more programs or installs an app. On a server that is a virtual machine itself, the first install is 2 to 4 times faster with this, see [How long it takes](#how-long-it-takes).
 - `touched` has the other pages it wrote to. The host gives the copy its own of them before it runs, which takes about 5 ms for each 1000 on a real server, and up to 20 on a nested one.
 
 When this does not work, machines only open slower, and the host says so in its log.
@@ -173,6 +172,61 @@ The clock of the server matters for Windows. Only when the kernel of the server 
 Reading the programs of a system into memory before the save was tried and makes no difference.
 
 The copies are equal, also in their network address. `vmgenid` tells the system to make new random numbers, and the helper sets the clock and the name.
+
+### How long it takes
+
+Measured through Chromium on the same server on December 28, 2026, with `scripts/bench`. The server is a virtual machine inside another one: 8 cores of a Ryzen 5 3600 and 20 GB of memory. A real server is faster. Every number is in milliseconds from the click on Open, half of the opens and then 95 of 100, from 30 opens in a row. Cold is when none of the saved files are in the memory of the server, like for a system that nobody opened for long.
+
+| System                   | First picture | Answers the mouse | Cold, picture | Cold, answers | Wipe        | Close    |
+| ------------------------ | ------------- | ----------------- | ------------- | ------------- | ----------- | -------- |
+| Windows 11               | 420, 447      | 663, 714          | 1720, 1866    | 1979, 2162    | 522, 553    | 133, 147 |
+| Debian 13                | 252, 313      | 480, 547          | 531, 571      | 747, 797      | 277, 310    | 96, 140  |
+| Ubuntu 26.04             | 384, 411      | 613, 663          | 938, 982      | 1180, 1231    | 413, 443    | 123, 136 |
+| Fedora 45                | 438, 464      | 563, 597          | 1366, 1430    | 1496, 1563    | 477, 499    | 124, 136 |
+| Android 17, with a spare | 197, 295      | 619, 1046         |               |               | 564, 1870   | 388, 527 |
+| Android 17, without      | 4313, 8098    | 6595, 10413       | 6525, 8033    | 9030, 10612   | 5002, 18021 |          |
+
+- "Answers the mouse" is when the page shows the frame of a selection on the desktop or a lit button, and on a phone the list of apps after a swipe. The mouse only moves once the picture is there, so about 0.2 seconds of it are the drag itself. The menu of the desktop right after that takes 0.06 to 0.4 seconds more.
+- The phone without a spare has 10 opens. A wipe takes the spare too, so it is slow when the next one is not ready yet.
+- One Windows, Debian, Ubuntu and Fedora in one test have all four pictures after 1083, 1264 and cold after 4998, 5332. Four of Debian 13 after 682, 1265 and cold after 788, 832. That is 10 tests each.
+- In a page that is larger than 1568 by 920 a machine first changes its size. In 1920 by 1080, Windows shows the new size after 564 and answers after 670, half of 10 opens.
+- On a runner of GitHub (4 cores of an AMD EPYC 7763), the small Debian of our tests shows its picture after 198, 266. CI fails when 95 of 100 take more than 2000.
+
+From the request to open a test with an app until its file is in the machine, it is installed, and its window is open, in seconds, half of 5 opens and then the slowest. "Before" is without the empty parts in `busy`:
+
+| App                                | File     | Installed  | Open       | Open, before |
+| ---------------------------------- | -------- | ---------- | ---------- | ------------ |
+| Notepad++ on Windows 11            | 0.9, 2.0 | 14.4, 17.7 | 15.9, 19.4 | 26.4, 31.9   |
+| VSCodium on Windows 11             | 4.3, 4.4 | 32.9, 45.9 | 36.2, 49.0 | 59.6, 70.6   |
+| VSCodium on Debian 13              | 0.9, 1.1 | 11.3, 13.9 | 12.4, 14.8 | 40.9, 55.0   |
+| VSCodium on Ubuntu 26.04           | 1.2, 1.7 | 10.4, 10.8 | 11.9, 12.4 | 46.6, 54.0   |
+| VSCodium on Fedora 45              | 1.1, 1.7 | 17.0, 18.0 | 18.1, 19.0 | 47.7, 67.6   |
+| VLC on Android 17, without a spare | 6.6, 8.8 | 14.1, 18.2 | 17.0, 21.8 |              |
+
+What it takes, with nothing open or one machine on the page that nobody touches. Memory is what a program has for itself, in MB, and 100% is one core:
+
+|                      | Processor | Memory                   |
+| -------------------- | --------- | ------------------------ |
+| Server, nothing open | 0.0%      | 69                       |
+| Host, nothing open   | 0.1%      | 12                       |
+| Windows 11           | 11%       | 2114                     |
+| Debian 13            | 0.4%      | 783                      |
+| Ubuntu 26.04         | 0.6%      | 1611                     |
+| Fedora 45            | 1.5%      | 2107                     |
+| Android 17           | 33%       | 4122                     |
+| Recording a machine  | 0.4%      | 43                       |
+| Those four desktops  | 17%       | 6546, and 161 for ffmpeg |
+
+The first load of the page is 412 KB and shows after 0.26 seconds. The icons of your apps come on top once.
+
+How many machines fit follows from [Room](#room), so it counts their whole memory and not what they take at first. Here Linux and other programs use 1.2 GB:
+
+| Memory of the server | With 2 GB, like Debian 13 | With 4 GB, like the others | Phones |
+| -------------------- | ------------------------- | -------------------------- | ------ |
+| 16 GB                | 5                         | 3                          | 2      |
+| 32 GB                | 12                        | 6                          | 5      |
+
+This was tried with 18 GB: 7 of Debian 13 opened and the others waited in line with the reason. Then a program in each one filled its memory, up to 1.9 GB for each machine. All went on, 4.9 GB were still free, and after they closed all of it was back.
 
 ### What a saved state fits
 

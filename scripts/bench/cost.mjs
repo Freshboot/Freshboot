@@ -68,7 +68,10 @@ try {
   await page.goto(values.url, { waitUntil: "networkidle" });
   const { kb, ms } = await page.evaluate(() => {
     const [start] = performance.getEntriesByType("navigation");
-    const files = [start, ...performance.getEntriesByType("resource")];
+    // The icons of apps are as big as their makers made them.
+    const files = [start, ...performance.getEntriesByType("resource")].filter(
+      ({ name }) => !/\/apps\/.*\/icon/.test(name),
+    );
     return {
       kb: files.reduce((sum, file) => sum + file.transferSize, 0) / 1024,
       ms: performance.getEntriesByName("first-contentful-paint")[0].startTime,
@@ -80,8 +83,11 @@ try {
   await page.goto("about:blank");
   await sleep(10_000);
   await show("nothing is open");
+  const { items } = await api.call("GET", "/systems");
   for (const name of values.systems.split(",")) {
-    const names = name.split("+");
+    const names = name
+      .split("+")
+      .map((part) => items.find(({ id }) => id === part)?.name ?? part);
     const test = await open(names, atOnce);
     const count = names.length * atOnce;
     await page.evaluate((n) => bench.pictures(n, 120), count);
