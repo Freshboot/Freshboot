@@ -10,7 +10,8 @@ display=:97
 trap 'kill $(jobs -p) 2>/dev/null || true; sudo rm -rf "$work"' EXIT
 
 go test -c -o "$work/guest.test" ./internal/guest
-CGO_ENABLED=0 go build -trimpath -o "$work/freshboot-helper" ./cmd/freshboot-helper
+# Like the one we ship, since its size is checked too.
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$work/freshboot-helper" ./cmd/freshboot-helper
 
 Xvfb "$display" -screen 0 1280x800x24 -nolisten tcp 2>/dev/null &
 for _ in $(seq 100); do
