@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import type { Build } from "../../../types/apps.ts";
+import type { App, Build } from "../../../types/apps.ts";
 import type {
   KeptFile,
   Operation,
@@ -59,7 +59,9 @@ export function testTools(server: McpServer, agent: Agent): void {
         .map((system) => {
           const { account, form, available } = system;
           return [
-            `- ${system.id}: ${system.name} ${system.version}, ${form}`,
+            `- ${system.id}: ${system.name}`,
+            system.name.includes(system.version) ? "" : ` ${system.version}`,
+            `, ${form}`,
             available ? "" : ", not available now",
             account
               ? `, signs in as ${account.user} with password ${account.password}`
@@ -67,6 +69,41 @@ export function testTools(server: McpServer, agent: Agent): void {
           ].join("");
         })
         .join("\n");
+    },
+  });
+
+  addTool(server, agent, "list_apps", {
+    description:
+      "Lists the apps that are already in Freshboot, newest first, with the id of their newest build for open_test.",
+    input: z.object({
+      name: z
+        .string()
+        .max(100)
+        .optional()
+        .describe("Only apps with this in their name"),
+    }),
+    reads: true,
+    run: async ({ name }) => {
+      const { items, next } = await agent.api<{
+        items: App[];
+        next: string | null;
+      }>("GET /api/v1/apps", {
+        query: { limit: "50", ...(name && { q: name }) },
+      });
+      if (items.length === 0) {
+        return name ? "No app has that in its name." : "There are no apps yet.";
+      }
+      const lines = items.map(({ name, newest, covers }) => {
+        if (!newest) return `- ${quoted(name)}: no build`;
+        const version = newest.version
+          ? `, version ${quoted(newest.version)}`
+          : "";
+        const state = newest.state === "ready" ? "" : `, ${newest.state}`;
+        const systems = covers.length > 0 ? covers.join(", ") : "no system";
+        return `- ${quoted(name)}: build ${newest.id}${version}${state}, has files for ${systems}`;
+      });
+      if (next) lines.push("There are more. Give name to find one.");
+      return lines.join("\n");
     },
   });
 
@@ -85,9 +122,7 @@ export function testTools(server: McpServer, agent: Agent): void {
       .describe(
         "Link to an app file, or to a GitHub repo or release. Freshboot downloads it and installs it on each machine",
       ),
-    build: id
-      .optional()
-      .describe("Id of a build that is already in Freshboot, like b_..."),
+    build: id.optional().describe("Id of a build from list_apps, like b_..."),
     upload: id
       .optional()
       .describe("Id of a finished app upload, installed like a link"),
@@ -233,7 +268,7 @@ export function testTools(server: McpServer, agent: Agent): void {
           params: { id: machine },
         });
         call.on(row, "Closed the machine");
-        return `Machine ${machine} is closing.`;
+        return `Machine ${machine} is closing. Everything on it is deleted. The results of its test stay.`;
       }
       const found = await agent.api<Test>("GET /api/v1/tests/:id", {
         params: { id: test as string },
@@ -245,7 +280,7 @@ export function testTools(server: McpServer, agent: Agent): void {
         params: { id: found.id },
       });
       call.about(closed);
-      return testText(closed);
+      return `All machines of test ${closed.id} ${quoted(closed.name)} are closing. Everything on them is deleted. The results stay, get_results shows them.`;
     },
   });
 

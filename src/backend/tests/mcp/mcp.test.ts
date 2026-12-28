@@ -123,7 +123,10 @@ describe("signing in", () => {
 it("opens a machine, uses it and closes it", async () => {
   const { server, host } = await start();
   const me = await agent(server, "member");
-  expect(textOf(await me.call("list_systems"))).toContain("debian-13");
+  expect(textOf(await me.call("list_systems"))).toContain(
+    "debian-13: Debian 13, desktop",
+  );
+  expect(textOf(await me.call("list_apps"))).toBe("There are no apps yet.");
   const { test, machine } = await open(me);
   expect((await me.me.must(`GET /tests/${test}`)).setup.idleSeconds).toBe(600);
   expect(host.sent("machine.open")[0]?.params).toMatchObject({
@@ -179,7 +182,15 @@ it("opens a machine, uses it and closes it", async () => {
     /<machine_content id="(\w+)" what="standard output">\necho hello\n<\/machine_content id="\1">/,
   );
 
-  await me.call("close", { test });
+  await me.me.must("POST /builds", {
+    link: "https://demo.example.com",
+    as: "web",
+  });
+  expect(textOf(await me.call("list_apps", { name: "demo" }))).toMatch(
+    /^- "demo\.example\.com": build b_[\w-]+, has files for /,
+  );
+
+  expect(textOf(await me.call("close", { test }))).toContain("are closing");
   await expect.poll(() => me.me.state(machine)).toBe("closed");
 
   const timeline = await me.me.timeline(test);
@@ -218,6 +229,7 @@ it("lets a viewer look but not act", async () => {
 
   for (const [name, args] of [
     ["list_systems", {}],
+    ["list_apps", {}],
     ["screenshot", { machine }],
     ["read_screen", { machine }],
     ["wait", { machine }],
