@@ -228,6 +228,8 @@ How many machines fit follows from [Room](#room), so it counts their whole memor
 
 This was tried with 18 GB: 7 of Debian 13 opened and the others waited in line with the reason. Then a program in each one filled its memory, up to 1.9 GB for each machine. All went on, 4.9 GB were still free, and after they closed all of it was back.
 
+Over 3.2 hours, two at a time, 1427 machines of all five systems were opened, used and closed, some with an app and some closed again while they still opened. None failed. After each 9 minutes everything was closed and counted: programs, open files, folders and the disk of the systems never changed, and the host had 16 to 19 threads. The host stayed between 35 and 96 MB. The server was between 70 and 135 MB, but most of that waits to be collected. What it keeps was 36 MB after 1028 machines and still 36 MB after 1427. Each test keeps about 1.1 MB of results, mostly its recording, and 7 KB in the database.
+
 ### What a saved state fits
 
 A state only works with the same QEMU, processor and virtual hardware. `saved.json` has a hash of each, and `Fits` compares them with this host. When one is different, `Prepare` and `Open` save the system again from its installed disk. Nothing is installed again. The installed disk can move to another host, a saved state can't.
