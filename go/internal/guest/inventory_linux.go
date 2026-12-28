@@ -41,6 +41,10 @@ func hasSettings(path string) bool {
 	return false
 }
 
+// madeAfterStart is not known here without asking for each folder again, and
+// reading small files is fast.
+func madeAfterStart(fs.FileInfo) bool { return false }
+
 // goLast lets other programs run before this goroutine until the returned
 // function is called.
 func goLast() func() {

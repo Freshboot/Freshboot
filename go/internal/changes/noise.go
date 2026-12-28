@@ -143,17 +143,21 @@ var (
 		// Only the apps that are a part of Windows have this publisher.
 		`users\\[^\\]+\\appdata\\local\\packages\\(?:[^\\]+_cw5n1h2txyewy|microsoft\.windowsstore_8wekyb3d8bbwe)(?:\\|$)`,
 		`users\\[^\\]+\\appdata\\locallow\\microsoft\\cryptneturlcache(?:\\|$)`,
+		`users\\[^\\]+\\appdata\\local\\microsoft\\windows\\powershell\\startupprofiledata[^\\]*$`,
 		`windows\\syswow64\\config(?:\\|$)`, `windows\\systemtemp(?:\\|$)`, `windows\\inf\\[^\\]*(?:\.log|\.pnf)$`,
 		`windows\\assembly\\nativeimages`, `windows\\microsoft\.net\\framework(?:64)?\\[^\\]+\\ngen`, `windows\\bootstat\.dat$`,
 		`programdata\\microsoft\\(?:windows\\(?:wer|apprepository|caches|clipsvc)|windows defender|windows security health|search|network|diagnosis|edgeupdate|usoprivate)(?:\\|$)`,
 		`programdata\\(?:usoprivate|usoshared|package cache\\\.unverified)(?:\\|$)`,
 		`users\\[^\\]+\\ntuser\.dat[^\\]*$`,
 		`users\\[^\\]+\\appdata\\local\\microsoft\\(?:windows\\(?:explorer|webcache|notifications|usrclass\.dat[^\\]*|caches|inetcache|inetcookies|history|appcache|safety)|edge|clr_v[^\\]*|onedrive|tokenbroker|internet explorer|vault|credentials)(?:\\|$)`,
-		`users\\[^\\]+\\appdata\\local\\(?:connecteddevicesplatform|d3dscache|iconcache\.db|comms)(?:\\|$)`,
+		`users\\[^\\]+\\appdata\\local\\(?:connecteddevicesplatform|peerdistrepub|d3dscache|iconcache\.db|comms)(?:\\|$)`,
 		`users\\[^\\]+\\appdata\\roaming\\microsoft\\(?:windows\\(?:recent|themes)|crypto|protect|systemcertificates)(?:\\|$)`,
 	}, "|") + `)`)
-	// Windows keeps these for the menus of files it saw.
-	systemKeys  = regexp.MustCompile(`(?i)^(?:[^\\]* )?classes\\(?:local settings|applications\\[^\\]*\\supportedtypes)`)
+	// Windows keeps the first ones for the menus of files it saw. It makes the
+	// others when netsh.exe runs, with nothing in them.
+	systemKeys = regexp.MustCompile(`(?i)^(?:[^\\]* )?(?:classes\\(?:local settings|applications\\[^\\]*\\supportedtypes)|software\\policies\\microsoft\\(?:peerdist|windows\\ipsec\\policy\\local)\\$)`)
+	// Windows turns this on after any setup ran, to see if programs still work.
+	systemTasks = regexp.MustCompile(`(?i)^\\microsoft\\windows\\application experience\\pcapatchdbtask$`)
 	oursLinux   = regexp.MustCompile(`^(?:/etc/(?:hostname|machine-id|localtime|timezone|locale\.conf|default/locale|ssh/ssh_host_[^/]*)$|/(?:var/lib|run|opt|usr/libexec)/freshboot(?:-(?:helper|host))?(?:/|$))`)
 	oursWindows = regexp.MustCompile(`^c:\\(?:program files|programdata)\\freshboot(?:\\|$)|^c:\\windows\\temp\\freshboot-`)
 )
@@ -194,6 +198,10 @@ func why(item inventory.Item, noise *Noise, computer string, ours []string) stri
 		case mine.MatchString(strings.TrimSuffix(name, "/")):
 			return Ours
 		case system.MatchString(name):
+			return System
+		}
+	case inventory.Task:
+		if systemTasks.MatchString(item.Name) {
 			return System
 		}
 	case inventory.Setting:

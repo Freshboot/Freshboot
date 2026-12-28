@@ -40,7 +40,7 @@ Section
   WriteRegStr HKLM "${KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
 !ifdef MORE
   File "/oname=demo.cer" "${MORE}"
-  nsExec::Exec 'sc.exe create FreshbootDemo binPath= "$\"$INSTDIR\demo.exe$\" --service" start= auto DisplayName= "Freshboot Demo Service"'
+  nsExec::Exec 'sc.exe create FreshbootDemo binPath= "\"$INSTDIR\demo.exe\" --service" start= auto DisplayName= "Freshboot Demo Service"'
   nsExec::Exec 'schtasks.exe /Create /F /RU SYSTEM /SC DAILY /ST 03:00 /TN "Freshboot Demo" /TR "\"$INSTDIR\demo.exe\" --task"'
   nsExec::Exec 'netsh.exe advfirewall firewall add rule name="Freshboot Demo" dir=in action=allow protocol=TCP localport=8123'
   nsExec::Exec 'certutil.exe -f -addstore Root "$INSTDIR\demo.cer"'

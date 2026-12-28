@@ -38,6 +38,33 @@ func TestWalk(t *testing.T) {
 	}
 }
 
+func TestNewFoldersHaveNoHash(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "app", "file")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("abc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fresh := madeAfterStart(info); fresh != (runtime.GOOS == "windows") {
+		t.Errorf("a new folder is fresh: %t", fresh)
+	}
+	items, folders := readFolder(folder{path: filepath.Dir(path), fresh: true}, info)
+	if len(items) != 1 || len(folders) != 0 || items[0].Hash != "" {
+		t.Errorf("%+v, %+v", items, folders)
+	}
+	if runtime.GOOS == "windows" {
+		if info, err := os.Stat(os.Getenv("SystemRoot")); err != nil || madeAfterStart(info) {
+			t.Errorf("the folder of Windows is new, %v", err)
+		}
+	}
+}
+
 func TestHashFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(path, []byte("abc"), 0o600); err != nil {

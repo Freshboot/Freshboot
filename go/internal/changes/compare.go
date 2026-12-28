@@ -208,7 +208,10 @@ func same(was, now inventory.Item) bool {
 	if was.Hash != "" && now.Hash != "" {
 		return was.Hash == now.Hash // It was only written again.
 	}
-	return was.Time == now.Time && was.Hash == now.Hash
+	if was.Kind == inventory.File {
+		return was.Time == now.Time // A file in a new folder has no hash.
+	}
+	return was.Hash == now.Hash
 }
 
 func (c *Comparison) differs(was, now *inventory.Item) {

@@ -28,7 +28,7 @@ const maxHashed = 64 << 10
 
 // walkers is how many folders are read at the same time. Most of the time goes
 // into waiting for the disk.
-const walkers = 4
+const walkers = 16
 
 // takeInventory sends the list of everything in the system. It reads the names
 // and dates of all files, so it takes some seconds.
@@ -79,7 +79,7 @@ func walk(ctx context.Context, from string) (items []inventory.Item, err error) 
 	var (
 		mu    sync.Mutex
 		news  = sync.NewCond(&mu)
-		left  = []string{from}
+		left  = []folder{{path: from}}
 		busy  int
 		tasks sync.WaitGroup
 	)
@@ -96,11 +96,11 @@ func walk(ctx context.Context, from string) (items []inventory.Item, err error) 
 					news.Broadcast()
 					return
 				}
-				folder := left[len(left)-1]
+				next := left[len(left)-1]
 				left = left[:len(left)-1]
 				busy++
 				mu.Unlock()
-				found, below := readFolder(folder, root)
+				found, below := readFolder(next, root)
 				mu.Lock()
 				busy--
 				items, left = append(items, found...), append(left, below...)
@@ -112,16 +112,25 @@ func walk(ctx context.Context, from string) (items []inventory.Item, err error) 
 	return items, ctx.Err()
 }
 
+// folder is one to read. A fresh one was made after the system started, or is in
+// one that was. The clean list has nothing in there, so no hash is needed. That
+// matters for a large app in the folder of a person: on Windows a virus scanner
+// looks at each file that is opened.
+type folder struct {
+	path  string
+	fresh bool
+}
+
 // readFolder gives what is in a folder, and the folders in it.
-func readFolder(path string, root fs.FileInfo) (items []inventory.Item, folders []string) {
+func readFolder(in folder, root fs.FileInfo) (items []inventory.Item, folders []folder) {
 	// It may be gone, or nobody may read it.
-	entries, _ := os.ReadDir(path)
+	entries, _ := os.ReadDir(in.path)
 	for _, entry := range entries {
 		info, err := entry.Info()
 		if err != nil {
 			continue
 		}
-		name := filepath.Join(path, entry.Name())
+		name := filepath.Join(in.path, entry.Name())
 		if skipInventory(name, info, root) {
 			continue
 		}
@@ -129,13 +138,13 @@ func readFolder(path string, root fs.FileInfo) (items []inventory.Item, folders 
 		switch {
 		case info.IsDir():
 			item.Kind = inventory.Folder
-			folders = append(folders, name)
+			folders = append(folders, folder{name, in.fresh || madeAfterStart(info)})
 		case info.Mode()&fs.ModeSymlink != 0:
 			item.Kind = inventory.Link
 			item.Value, _ = os.Readlink(name)
 		case info.Mode().IsRegular():
 			item.Size, item.Time = info.Size(), info.ModTime().UnixMilli()
-			if item.Size <= maxHashed && hasSettings(name) {
+			if !in.fresh && item.Size <= maxHashed && hasSettings(name) {
 				item.Hash = hashFile(name)
 			}
 		default:

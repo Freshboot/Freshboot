@@ -264,3 +264,43 @@ func TestPackagesOfLinux(t *testing.T) {
 		}
 	}
 }
+
+func TestWhatWindowsDoesAfterASetup(t *testing.T) {
+	for _, one := range []struct {
+		kind byte
+		name string
+		want string
+	}{
+		{inventory.Setting, `Software\Policies\Microsoft\PeerDist\`, System},
+		{inventory.Setting, `32 bit Software\Policies\Microsoft\Windows\IPSec\Policy\Local\`, System},
+		{inventory.Setting, `Software\Policies\Microsoft\PeerDist\Service\Enable`, ""},
+		{inventory.Task, `\Microsoft\Windows\Application Experience\PcaPatchDbTask`, System},
+		{inventory.Task, `\Microsoft\Windows\Application Experience\Other`, ""},
+		{inventory.File, `C:\Users\user\AppData\Local\PeerDistRepub\x`, System},
+	} {
+		found := compare(t, nil, []inventory.Item{item(one.kind, one.name)})
+		Hide(found, nil, "FB-1", nil)
+		if found[0].Hidden != one.want {
+			t.Errorf("%s is hidden as %q, want %q", one.name, found[0].Hidden, one.want)
+		}
+	}
+}
+
+func TestSameWithoutAHash(t *testing.T) {
+	file := inventory.Item{Kind: inventory.File, Name: "/a", Size: 3, Time: 5, Hash: strings.Repeat("a", 32)}
+	now := file
+	now.Hash = ""
+	if !same(file, now) {
+		t.Error("a file with the same time changed")
+	}
+	now.Time++
+	if same(file, now) {
+		t.Error("a file with another time is the same")
+	}
+	long := inventory.Item{Kind: inventory.Setting, Name: "a", Value: "b"}
+	longer := long
+	longer.Hash = file.Hash
+	if same(long, longer) {
+		t.Error("a setting that got longer is the same")
+	}
+}

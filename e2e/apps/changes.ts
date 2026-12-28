@@ -81,10 +81,11 @@ function compare(name: string, { entries }: List, wanted: string[]) {
     .filter(({ hidden }) => !hidden)
     .map((one) => {
       // Their own names are new each time.
-      const byTitle = ["programs", "firewall", "certificates"];
+      const byTitle = ["programs", "firewall"];
       const title = byTitle.includes(one.section) && one.title;
       const { section, change, marks = [] } = one;
-      return [section, change, title || one.name, ...marks].join(" ");
+      const name = one.name.replace(/^ROOT\\.*/, `ROOT\\${one.value}`);
+      return [section, change, title || name, ...marks].join(" ");
     });
   for (const { title, value, size, permissions } of entries)
     if (permissions)
@@ -126,7 +127,8 @@ async function machineOf(system: string, build?: string) {
 async function idle(name: string, system: string) {
   const machine = await machineOf(system);
   try {
-    await until("ready", 120, async () => {
+    // The first machine may have to wait until its system is saved again.
+    await until("ready", 600, async () => {
       return (await api.state(machine.id)) === "ready";
     });
     await sleep(Number(values.idle) * 1000);

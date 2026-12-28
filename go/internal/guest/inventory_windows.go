@@ -16,6 +16,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 	"unicode/utf16"
 	"unsafe"
 
@@ -56,6 +58,13 @@ func skipInventory(path string, info, _ fs.FileInfo) bool {
 func hasSettings(path string) bool {
 	path = strings.ToLower(path[len(inventoryRoot):])
 	return strings.HasPrefix(path, `users\`) || strings.HasPrefix(path, `programdata\`)
+}
+
+// madeAfterStart says if a file or folder is newer than the start of Windows. The
+// time since then goes on in a copy, so this is before the copy was opened.
+func madeAfterStart(info fs.FileInfo) bool {
+	about, ok := info.Sys().(*syscall.Win32FileAttributeData)
+	return ok && time.Unix(0, about.CreationTime.Nanoseconds()).After(time.Now().Add(-windows.DurationSinceBoot()))
 }
 
 // goLast lets other programs run before this goroutine until the returned

@@ -11,9 +11,10 @@ interface Known {
 const folder = "C:\\Program Files\\Freshboot Demo";
 const leftOnWindows = [
   "files added C:\\ProgramData\\Freshboot Demo\\install.log",
-  "files added C:\\Users\\User\\AppData\\Roaming\\Freshboot Demo\\settings.json",
+  "files added C:\\Users\\user\\AppData\\Roaming\\Freshboot Demo\\settings.json",
   "folders added C:\\ProgramData\\Freshboot Demo",
-  "folders added C:\\Users\\User\\AppData\\Roaming\\Freshboot Demo",
+  "folders added C:\\Users\\user\\AppData\\Roaming\\Freshboot Demo",
+  "settings added Software\\Freshboot Demo\\",
   "settings added Software\\Freshboot Demo\\InstallId",
 ];
 
@@ -57,14 +58,17 @@ export const known: Record<string, Known> = {
     installed: [
       "programs added Freshboot Demo",
       "services added FreshbootDemo starts_by_itself runs_as_system",
-      "startup added Freshboot Demo starts_by_itself",
+      "startup added Run Freshboot Demo starts_by_itself",
       "tasks added \\Freshboot Demo starts_by_itself runs_as_system",
       "environment changed Path path",
       "environment added FRESHBOOT_DEMO",
       "firewall added Freshboot Demo firewall_port",
-      "certificates added Freshboot Demo certificate",
+      "certificates added ROOT\\Freshboot Demo certificate",
       "handlers added .fbdemo",
       "handlers added freshboot-demo:",
+      "settings added Classes\\.fbdemo",
+      "settings added Classes\\FreshbootDemo.File",
+      "settings added Classes\\freshboot-demo",
       `files added ${folder}\\demo.cer`,
       `files added ${folder}\\demo.exe`,
       `files added ${folder}\\uninstall.exe`,
@@ -72,7 +76,12 @@ export const known: Record<string, Known> = {
       `folders added ${folder}`,
       ...leftOnWindows,
     ],
-    left: leftOnWindows,
+    left: [
+      ...leftOnWindows,
+      // Its uninstaller runs from a copy, which only a restart deletes.
+      "files added C:\\Users\\user\\AppData\\Local\\Temp\\~nsu1.tmp\\Un.exe",
+      "folders added C:\\Users\\user\\AppData\\Local\\Temp\\~nsu1.tmp",
+    ],
   },
   // dpkg also deletes the folder of the certificate when nothing else is in it.
   "debian-13": linux(

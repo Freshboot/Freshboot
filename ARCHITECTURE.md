@@ -136,7 +136,7 @@ The installer itself unpacks with one processor, so nothing outside of it makes 
 
 ### The clean list
 
-`clean-2.gz` in the folder of a system has everything a new machine has: files, packages or programs, services, what starts by itself, accounts and settings. It is made in the test copy, so it has what every copy has. `Link.Inventory` makes the same list of any machine, and both are in the same order, so they can be compared side by side. The format is in the package `inventory`. A file has its size and time, and a hash only when it is smaller than 64 kB and in a folder where people and programs keep settings. The store of Windows with its own parts, `WinSxS`, is left out.
+`clean-2.gz` in the folder of a system has everything a new machine has: files, packages or programs, services, what starts by itself, accounts and settings. It is made in the test copy, so it has what every copy has. `Link.Inventory` makes the same list of any machine, and both are in the same order, so they can be compared side by side. The format is in the package `inventory`. A file has its size and time, and a hash only when it is smaller than 64 kB and in a folder where people and programs keep settings. On Windows a folder that was made after the start has none, since nothing in it can be in the clean list. The store of Windows with its own parts, `WinSxS`, is left out.
 
 The number in the name goes up when the format changes. A system with an older one works, but can't say what an app changed until it is built again or `freshboot-host systems learn` ran.
 
