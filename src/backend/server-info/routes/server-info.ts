@@ -1,9 +1,13 @@
+import { z } from "zod";
+import { PageQuery, pageOf } from "../../../types/api.ts";
 import {
+  Download,
   Metrics,
   MetricsToken,
   ServerInfo,
 } from "../../../types/server-info.ts";
 import { Problem } from "../../http/errors.ts";
+import { pageOfList } from "../../http/paging.ts";
 import { defineRoute, type Route } from "../../http/route.ts";
 import type { Services } from "../../services.ts";
 import { diagnostics, serverInfo } from "../info.ts";
@@ -11,8 +15,37 @@ import { diagnostics, serverInfo } from "../info.ts";
 const tag = "Server";
 
 export function serverInfoRoutes(services: Services): Route[] {
-  const { audit, metrics } = services;
+  const { audit, downloads, metrics } = services;
   return [
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/downloads",
+      tag,
+      summary: "The command line tool this server offers",
+      description:
+        "It has the version of the server. Get a file from /downloads/{id} and check its sha256.",
+      query: PageQuery,
+      response: pageOf(Download),
+      handle: ({ query }) => pageOfList(downloads.list(), query),
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/downloads/:file",
+      tag,
+      summary: "The command line tool for one system",
+      params: z.object({ file: z.string().max(64) }),
+      raw: "application/octet-stream",
+      handle: ({ params, res }) => {
+        const found = downloads.pathOf(params.file);
+        if (found === undefined) {
+          throw new Problem("not_found", "There is no such file");
+        }
+        const name = params.file.endsWith(".exe")
+          ? "freshboot.exe"
+          : "freshboot";
+        res.type("application/octet-stream").download(found, name);
+      },
+    }),
     defineRoute({
       method: "GET",
       path: "/api/v1/server",

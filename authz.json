@@ -674,6 +674,8 @@
     "GET /api/v1/audit/export": {
       "access": "admin"
     },
+    "GET /api/v1/downloads": { "access": "public" },
+    "GET /downloads/:file": { "access": "public" },
     "GET /api/v1/server": {
       "access": "admin"
     },

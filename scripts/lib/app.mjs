@@ -624,6 +624,21 @@ export async function openApp(browser) {
           await page.getByRole("button", { name: "I saved them" }).waitFor();
         },
       },
+      signedOut("downloads", `${fresh.url}/downloads`),
+      asAlex("approve-code", "/approve"),
+      asAlex("approve", "", {
+        async prepare(page, context) {
+          const { code } = await call(
+            context,
+            fresh.url,
+            "POST",
+            "/auth/tool-logins",
+            { computer: "build-server" },
+          );
+          await page.goto(`${fresh.url}/approve?code=${code}`);
+          await page.getByRole("button", { name: "Approve" }).waitFor();
+        },
+      }),
       signedOut("invite", new URL(link, fresh.url).href),
       signedOut("link-not-valid", `${fresh.url}/invite#nothing`),
       {

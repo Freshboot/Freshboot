@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/button";
+import { buttonVariants } from "@/components/button-variants";
+import { CopyLine } from "@/components/copy-line";
 import { ErrorLine, FormActions, FormRow } from "@/components/form-row";
+import { DownloadIcon } from "@/components/icons";
 import { Input } from "@/components/input";
 import { SecretDialog } from "@/components/secret-dialog";
 import { SectionCard } from "@/components/section-card";
@@ -115,6 +118,15 @@ export function KeysSettings() {
             </Button>
           </FormActions>
         </form>
+      </SectionCard>
+      <SectionCard title={t("downloads.title")}>
+        <CopyLine value={`freshboot login ${window.location.origin}`} wrap />
+        <FormActions>
+          <a href="/downloads" className={buttonVariants()}>
+            <DownloadIcon />
+            {t("downloads.download")}
+          </a>
+        </FormActions>
       </SectionCard>
       <SecretDialog
         title={t("settings.keys.secretTitle")}

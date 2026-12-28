@@ -27,6 +27,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       "/api": api,
+      "/downloads/": api,
       "/ws": { target: api, ws: true },
     },
   },

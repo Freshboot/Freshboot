@@ -5382,6 +5382,146 @@
         }
       }
     },
+    "/api/v1/downloads": {
+      "get": {
+        "operationId": "getDownloads",
+        "tags": [
+          "Server"
+        ],
+        "summary": "The command line tool this server offers",
+        "description": "It has the version of the server. Get a file from /downloads/{id} and check its sha256.\n\nAnyone can call this.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "os": {
+                            "type": "string",
+                            "enum": [
+                              "linux",
+                              "darwin",
+                              "windows"
+                            ]
+                          },
+                          "arch": {
+                            "type": "string",
+                            "enum": [
+                              "amd64",
+                              "arm64"
+                            ]
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "sha256": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "os",
+                          "arch",
+                          "size",
+                          "sha256"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/downloads/{file}": {
+      "get": {
+        "operationId": "getDownloadsFile",
+        "tags": [
+          "Server"
+        ],
+        "summary": "The command line tool for one system",
+        "description": "Anyone can call this.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/server": {
       "get": {
         "operationId": "getServer",

@@ -53,10 +53,7 @@ export class ToolLogins {
     const fromThere = [...this.pending.values()].filter(
       (one) => one.address === address,
     );
-    if (
-      this.pending.size >= MOST ||
-      fromThere.length >= MOST_PER_ADDRESS
-    ) {
+    if (this.pending.size >= MOST || fromThere.length >= MOST_PER_ADDRESS) {
       throw new Problem(
         "too_many_requests",
         "Too many sign in requests are waiting. Try again in a few minutes",

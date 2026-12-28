@@ -29,3 +29,14 @@ export const MetricsToken = Metrics.extend({
   /** Shown only in this answer. */
   token: z.string(),
 });
+
+/** The command line tool for one system and processor. */
+export const Download = z.object({
+  /** The name of the file. Get it from /downloads/<id>. */
+  id: z.string(),
+  os: z.enum(["linux", "darwin", "windows"]),
+  arch: z.enum(["amd64", "arm64"]),
+  size: z.int(),
+  sha256: z.string(),
+});
+export type Download = z.infer<typeof Download>;

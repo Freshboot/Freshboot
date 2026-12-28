@@ -5,6 +5,15 @@ import { z } from "zod";
 /** The repo in development, the dist folder in a build. */
 const root = path.resolve(import.meta.dirname, "../..");
 
+/**
+ * Where the command line tool may lie: in the image next to the server, in the
+ * repo where `npm run build:go -- --all` puts it.
+ */
+export const downloadFolders = [
+  path.join(root, "downloads"),
+  path.join(root, "go/bin"),
+];
+
 /** Reads a file that lies in the repo root and is copied next to a build. */
 export function readRootFile(name: string): string {
   return fs.readFileSync(path.join(root, name), "utf8");
@@ -60,6 +69,8 @@ export interface Config {
   githubApi: string;
   /** The ffmpeg program. */
   ffmpeg?: string;
+  /** Another folder with the command line tool, for tests. */
+  downloads?: string;
   /** Another folder with the UI, for tests. */
   ui?: string;
 }

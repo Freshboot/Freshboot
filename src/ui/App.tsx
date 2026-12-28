@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { ApprovePage } from "@/auth/ApprovePage";
 import { AuthFrame } from "@/auth/AuthFrame";
 import { ExpiredPage } from "@/auth/ExpiredPage";
 import { FirstAccountPage } from "@/auth/FirstAccountPage";
@@ -15,6 +16,7 @@ import { routeOf, usePath, type Route } from "@/lib/router";
 import { AddHostPage } from "@/hosts/AddHostPage";
 import { AppPage } from "@/pages/AppPage";
 import { AppsPage } from "@/pages/AppsPage";
+import { DownloadsPage } from "@/pages/DownloadsPage";
 import { MissingPage } from "@/pages/MissingPage";
 import { NewTestPage } from "@/new-test/NewTestPage";
 import { useNewTestKeys } from "@/new-test/keys";
@@ -75,6 +77,7 @@ function SignedIn() {
   useNewTestKeys(member);
   // The first run has a screen of its own, without the frame around it.
   if (path === "/welcome" && admin) return <FirstRunPage />;
+  if (path === "/approve") return <ApprovePage />;
   return (
     <AppShell>
       <ErrorBoundary key={path} fallback={<ErrorPage />}>
@@ -113,6 +116,7 @@ export function App() {
 
   // These links work whether or not somebody is signed in here.
   if (path === "/invite" || path === "/reset") return <LinkPage key={path} />;
+  if (path === "/downloads") return <DownloadsPage />;
   if (path === "/s" || path.startsWith("/s/")) {
     return (
       <Suspense>

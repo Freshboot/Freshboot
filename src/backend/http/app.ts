@@ -1,3 +1,4 @@
+import { version } from "../config.ts";
 import path from "node:path";
 import express, {
   type ErrorRequestHandler,
@@ -101,6 +102,8 @@ export function createApp({ routes, rules, gate, ui }: AppParts): Express {
     next();
   });
   app.use("/api", (_req, res, next) => {
+    // So a tool can say when it and the server don't fit.
+    res.set("X-Freshboot-Version", version);
     res.set("Cache-Control", "no-store");
     next();
   });

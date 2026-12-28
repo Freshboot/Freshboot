@@ -1,6 +1,7 @@
 import path from "node:path";
 import { Apps } from "./apps/apps.ts";
 import { Builds } from "./apps/builds.ts";
+import { Downloads } from "./server-info/downloads.ts";
 import { Opening } from "./apps/opening.ts";
 import { Outcomes } from "./apps/outcomes.ts";
 import { AppStore } from "./apps/store.ts";
@@ -13,7 +14,7 @@ import { OneTimeLinks } from "./auth/links.ts";
 import { SecondSteps } from "./auth/second-step.ts";
 import { DAY_MS, Sessions } from "./auth/sessions.ts";
 import { SignInDesk } from "./auth/sign-in.ts";
-import type { Config } from "./config.ts";
+import { downloadFolders, type Config } from "./config.ts";
 import { openSecretFile } from "./crypto/tokens.ts";
 import { Vault } from "./crypto/vault.ts";
 import { openDataDir, type DataDirs } from "./db/data-dir.ts";
@@ -60,6 +61,7 @@ export interface Services {
   users: Users;
   sessions: Sessions;
   keys: ApiKeys;
+  downloads: Downloads;
   toolLogins: ToolLogins;
   links: OneTimeLinks;
   desk: SignInDesk;
@@ -275,6 +277,9 @@ export function createServices(config: Config): Services {
     sessions,
     keys,
     toolLogins: new ToolLogins(),
+    downloads: new Downloads(
+      config.downloads === undefined ? downloadFolders : [config.downloads],
+    ),
     links,
     desk: new SignInDesk({ db, settings, users, sessions, links, audit }),
     secondSteps: new SecondSteps({ db, users, vault, settings, audit }),

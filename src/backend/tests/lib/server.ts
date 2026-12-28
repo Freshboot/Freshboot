@@ -40,6 +40,8 @@ export async function testServer({
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-")),
   // Nothing listens there, so no test ever asks the real GitHub.
   githubApi = "http://127.0.0.1:9",
+  /** A folder with the command line tool. */
+  downloads = undefined as string | undefined,
 } = {}) {
   const server = await startServer({
     port: 0,
@@ -50,6 +52,7 @@ export async function testServer({
     builtinHost,
     image: "freshboot:test",
     githubApi,
+    ...(downloads !== undefined && { downloads }),
   });
   onTestFinished(async () => {
     await server.close();

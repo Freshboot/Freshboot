@@ -1906,5 +1906,51 @@
     "empty": "No connections yet",
     "dropped_one": "{{count}} more connection was not kept",
     "dropped_other": "{{count}} more connections were not kept"
+  },
+  "approve": {
+    "title": "Sign in a tool",
+    "typeHint": "Type the code that the tool shows",
+    "code": "Code",
+    "next": "Continue",
+    "warning": "Approve only if you just started this yourself and your terminal shows the same code. It gets a key to your account",
+    "computer": "Computer",
+    "address": "Asked from",
+    "role": "The key can act as",
+    "yes": "Approve",
+    "no": "Turn down",
+    "another": "Type another code",
+    "doneTitle": "Approved",
+    "doneHint": "The tool is signed in. You can close this page and go back to your terminal. You find its key under API keys",
+    "deniedTitle": "Turned down",
+    "deniedHint": "The tool got nothing",
+    "leave": "Open Freshboot",
+    "request": "What is asked"
+  },
+  "downloads": {
+    "title": "Command line tool",
+    "hint": "Use Freshboot from a terminal or a build. These files have the version of this server",
+    "none": "This server has no files of the tool",
+    "os": {
+      "linux": "Linux",
+      "darwin": "macOS",
+      "windows": "Windows"
+    },
+    "arch": {
+      "linux": {
+        "amd64": "Intel and AMD",
+        "arm64": "ARM"
+      },
+      "darwin": {
+        "amd64": "Intel",
+        "arm64": "Apple silicon"
+      },
+      "windows": {
+        "amd64": "Intel and AMD",
+        "arm64": "ARM"
+      }
+    },
+    "download": "Download",
+    "get": "Download for {{system}}, {{processor}}",
+    "then": "Then sign in with it:"
   }
 }

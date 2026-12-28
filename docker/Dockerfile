@@ -39,7 +39,11 @@ RUN version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' ../package.json) \
   && GOARCH=$TARGETARCH build -o /out/server/ ./cmd/freshboot-start \
   && GOARCH=$TARGETARCH build -o /out/host/ ./cmd/freshboot-host \
   && GOARCH=amd64 build -o /out/host/freshboot-helper-linux-amd64 ./cmd/freshboot-helper \
-  && GOOS=windows GOARCH=amd64 build -o /out/host/freshboot-helper-windows-amd64.exe ./cmd/freshboot-helper
+  && GOOS=windows GOARCH=amd64 build -o /out/host/freshboot-helper-windows-amd64.exe ./cmd/freshboot-helper \
+  && for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64.exe windows-arm64.exe; do \
+    os=${target%%-*} arch=${target#*-} \
+    && GOOS=$os GOARCH=${arch%.exe} build -o /out/downloads/freshboot-$target ./cmd/freshboot || exit 1; \
+  done
 
 FROM base AS server
 LABEL org.opencontainers.image.title=Freshboot
@@ -52,6 +56,8 @@ COPY LICENSE THIRD_PARTY.md /usr/share/doc/freshboot/
 COPY --from=node /usr/local/LICENSE /usr/share/doc/freshboot/node.txt
 COPY --from=node /usr/local/bin/node /usr/local/bin/
 COPY --from=app /src/dist /opt/freshboot/app
+# The command line tool for every system, offered at /downloads.
+COPY --from=go /out/downloads /opt/freshboot/app/downloads
 COPY --chmod=755 docker/freshboot-server /opt/freshboot/bin/
 COPY --from=go /out/server /opt/freshboot/bin
 EXPOSE 8400
