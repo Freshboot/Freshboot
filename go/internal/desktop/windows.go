@@ -31,6 +31,8 @@ const (
 
 var windows = family{
 	message: "Starting the setup of Windows", firstBoot: 75 * time.Minute,
+	// It stays quiet for minutes before it starts to talk.
+	idle:  6 * time.Minute,
 	media: (*build).windowsMedia, installs: protocol.NetworkPolicy{Mode: protocol.NetworkOff},
 	during: startSetup,
 	kind:   ".ps1",

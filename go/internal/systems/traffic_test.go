@@ -21,6 +21,18 @@ func TestTraffic(t *testing.T) {
 	}
 
 	var idle Traffic
+	// A copy that stayed quiet proves nothing about what comes later.
+	if _, err := idle.Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	quiet, err := MarkTraffic(dir, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	quiet(protocol.Connection{Name: "deb.debian.org"})
+	if got[1].System != nil {
+		t.Error("an empty list says nothing")
+	}
 	idle.Add(protocol.Connection{Name: "Deb.Debian.org", Address: "203.0.113.1"})
 	idle.Add(protocol.Connection{Address: "203.0.113.2"})
 	idle.Add(protocol.Connection{Name: "a\nexample.com"})

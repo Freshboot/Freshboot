@@ -41,9 +41,6 @@ const (
 	// calmTime is how long a new desktop is watched for windows that nobody
 	// asked for.
 	calmTime = 15 * time.Second
-	// idleTime is how long a test copy does nothing, to see what a system
-	// contacts by itself.
-	idleTime = 2 * time.Minute
 	// seedImage is the CD that a system is installed with.
 	seedImage = "seed.iso"
 )
@@ -53,6 +50,9 @@ type family struct {
 	message string
 	// firstBoot is how long the installer may take until our helper answers.
 	firstBoot time.Duration
+	// idle is how long a test copy does nothing, to see what the system contacts
+	// by itself.
+	idle time.Duration
 	// media gives the CDs for the installer. It can write some into the folder
 	// of the system, and changes the disk when the system comes as one.
 	media func(b *build) ([]string, error)
@@ -74,7 +74,7 @@ var families = map[string]family{protocol.Linux: linux, protocol.Windows: window
 const linuxSetup = "/run/freshboot-setup"
 
 var linux = family{
-	message: "Starting the cloud image", firstBoot: 15 * time.Minute,
+	message: "Starting the cloud image", firstBoot: 15 * time.Minute, idle: 2 * time.Minute,
 	media: (*build).cloudInit, installs: internet,
 	kind:    ".sh",
 	unpack:  "rm -rf " + linuxSetup + " && mkdir -p " + linuxSetup + " && tar -x -C " + linuxSetup,
@@ -482,7 +482,7 @@ func (b *build) test(ctx context.Context) (err error) {
 		}
 	}
 	b.job.Progress(-1, "Noting what it contacts by itself")
-	if err := pause(ctx, time.Until(started.Add(idleTime))); err != nil {
+	if err := pause(ctx, time.Until(started.Add(b.family.idle))); err != nil {
 		return err
 	}
 	// Before the checks, which may use the network.

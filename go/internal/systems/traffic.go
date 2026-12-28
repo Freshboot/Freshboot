@@ -63,14 +63,15 @@ func (t *Traffic) Save(dir string) (int, error) {
 }
 
 // MarkTraffic gives a log that also says of each connection if the system of
-// this build makes it by itself. Without a list it says nothing.
+// this build makes it by itself. Without a list, also an empty one, it says
+// nothing.
 func MarkTraffic(dir string, log func(protocol.Connection)) (func(protocol.Connection), error) {
 	text, err := os.ReadFile(filepath.Join(dir, TrafficFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return log, nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
+	}
+	if len(text) == 0 {
+		return log, nil
 	}
 	own := map[string]bool{}
 	for line := range strings.Lines(string(text)) {
