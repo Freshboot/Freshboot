@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MachineChanges } from "@/changes/MachineChanges";
 import { Pane } from "@/components/pane";
 import { ViewTabs } from "@/components/view-tabs";
 import { createStore } from "@/data/store";
@@ -12,7 +13,7 @@ import { picked } from "./moment";
 import { Recording } from "./Recording";
 import { Screenshots } from "./Screenshots";
 
-type View = "video" | "screenshots" | "logs";
+type View = "video" | "screenshots" | "logs" | "changes";
 
 /** The view stays as it is between machines. Null picks what there is. */
 const chosen = createStore<{ view: View | null }>({ view: null });
@@ -44,7 +45,7 @@ export function ClosedMachine({
   useEffect(() => {
     if (of !== machine.id || turn === seen) return;
     setSeen(turn);
-    if (shown === "screenshots") {
+    if (shown === "screenshots" || shown === "changes") {
       chosen.set({ view: hasVideo ? "video" : "logs" });
     }
   }, [of, turn, seen, shown, hasVideo, machine.id]);
@@ -68,6 +69,7 @@ export function ClosedMachine({
               count: shots?.length,
             },
             { id: "logs", label: t("closed.logs") },
+            { id: "changes", label: t("closed.changes") },
           ]}
           value={shown}
           onChange={(next) => chosen.set({ view: next })}
@@ -91,6 +93,9 @@ export function ClosedMachine({
             files={files}
             canChange={canChange}
           />
+        )}
+        {shown === "changes" && (
+          <MachineChanges machine={machine} canLook={false} />
         )}
         {shown === "logs" && (
           <MachineLogs machine={machine} canCollect={false} />

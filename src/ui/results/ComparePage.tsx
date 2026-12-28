@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { ChangesDiff } from "@/changes/ChangesDiff";
 import { Button } from "@/components/button";
 import { ChecklistIcon } from "@/components/icons";
 import { SystemIcon } from "@/components/system-icon";
@@ -190,6 +191,22 @@ export function ComparePage({ a, b }: { a: string; b: string }) {
                   </div>
                 </div>
               ))}
+              {pair[0] && pair[1] && (
+                <ChangesDiff
+                  sides={[
+                    {
+                      machine: pair[0],
+                      files: sides[0]!.files,
+                      name: sides[0]!.test.name,
+                    },
+                    {
+                      machine: pair[1],
+                      files: sides[1]!.files,
+                      name: sides[1]!.test.name,
+                    },
+                  ]}
+                />
+              )}
             </section>
           );
         })}

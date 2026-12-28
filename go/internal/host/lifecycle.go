@@ -86,6 +86,8 @@ type run struct {
 	early *early
 	// unwatch ends the watch over the app that was opened last.
 	unwatch context.CancelFunc
+	// changes has a lock of its own.
+	changes looks
 }
 
 type goneMachine struct {
@@ -130,7 +132,8 @@ func (h *Host) enter(m *machine, number int, room *claim) {
 	r := &run{
 		machine: m, number: number, claim: room, name: name,
 		shown: make(chan struct{}), opened: make(chan struct{}),
-		logs: &connectionLog{machine: m.params.Machine, run: number, own: name},
+		logs:    &connectionLog{machine: m.params.Machine, run: number, own: name},
+		changes: looks{one: make(chan struct{}, 1)},
 	}
 	r.ctx, r.stop = context.WithCancel(h.ctx)
 	m.run = r

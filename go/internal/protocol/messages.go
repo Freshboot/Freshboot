@@ -411,7 +411,7 @@ const (
 	ArtifactChanges    = "changes"
 )
 
-// Moments of screenshots that were taken by themselves. The other ones are the
+// Moments of screenshots and lists that were made by themselves. The other ones are the
 // names of states.
 const (
 	MomentOpened     = "opened"
@@ -419,6 +419,9 @@ const (
 	MomentUnverified = "unverified"
 	MomentFailed     = "failed"
 	MomentClosing    = "closing"
+	// These two are for lists of changes.
+	MomentInstalled   = "installed"
+	MomentUninstalled = "uninstalled"
 )
 
 // Artifact is something a machine left behind that the server fetches.
@@ -432,7 +435,8 @@ type Artifact struct {
 	Size    int64     `json:"size"`
 	SHA256  string    `json:"sha256"`
 	At      time.Time `json:"at"`
-	// Moment is why a screenshot was taken, empty when a person asked for it.
+	// Moment is why a screenshot or a list of changes was made, empty when a
+	// person asked for it.
 	Moment string `json:"moment,omitzero"`
 	// Incomplete is a recording that lacks its end.
 	Incomplete bool `json:"incomplete,omitzero"`

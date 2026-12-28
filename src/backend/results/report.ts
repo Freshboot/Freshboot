@@ -1,4 +1,5 @@
 /** The report in the download of a test. It needs no server and no scripts. */
+import type { ChangeCounts, ChangeSummary } from "../../types/changes.ts";
 import type { Site, Sites } from "../../types/network.ts";
 import type {
   KeptFile,
@@ -15,6 +16,9 @@ interface ReportFile {
   name: string;
   /** A log as readable text. */
   text?: string;
+  /** A list of changes as a table, and what its first line says. */
+  table?: string;
+  changes?: ChangeSummary;
 }
 
 export interface ReportMachine {
@@ -67,6 +71,8 @@ const moments = {
   unverified: "After the app was started",
   failed: "When something failed",
   closing: "Right before closing",
+  installed: "After installing",
+  uninstalled: "After uninstalling",
 };
 
 function caption({ moment, copyOf, at }: KeptFile): string {
@@ -164,6 +170,42 @@ ${sites.dropped ? `<p>${sites.dropped} more connections were not kept.</p>` : ""
 ${file}`;
 }
 
+const looksAt: Record<keyof ChangeSummary["marks"], string> = {
+  starts_by_itself: "starts by itself",
+  runs_as_system: "runs with all rights",
+  certificate: "adds a trusted certificate",
+  path: "changes PATH",
+  firewall_port: "changes the firewall",
+  setuid: "runs as another user for everybody",
+  software_source: "adds a source of software",
+  driver: "adds a driver",
+};
+
+function changed({ kept, name, table, changes }: ReportFile): string {
+  const files = `<a href="${link(table ?? name)}">All of it as a table</a>, <a href="${link(name)}">as JSON</a>`;
+  const title = `<h4>${escape(caption(kept))}</h4>`;
+  if (!changes) return `${title}<p>${files}</p>`;
+  const row = (what: string, { added, changed, removed }: ChangeCounts) =>
+    `<tr><td>${what}</td><td>${added}</td><td>${changed}</td><td>${removed}</td></tr>`;
+  const sections = Object.entries(changes.sections).map(([what, counts]) =>
+    row(escape(what), counts),
+  );
+  const marks = Object.entries(changes.marks).map(
+    ([mark, count]) =>
+      `<li>${looksAt[mark as keyof typeof looksAt]}: ${count}</li>`,
+  );
+  const hidden = Object.values(changes.hidden).reduce((a, b) => a + b, 0);
+  return `${title}
+${
+  sections.length
+    ? `<table><tr><th>What</th><th>Added</th><th>Changed</th><th>Removed</th></tr>${sections.join("")}</table>
+<p>Files added: ${changes.addedBytes} bytes.</p>`
+    : "<p>Nothing changed.</p>"
+}
+${marks.length ? `<p>Things to look at:</p><ul>${marks.join("")}</ul>` : ""}
+<p>${hidden ? `${hidden} changes that the system makes by itself are only in the files. ` : ""}${files}</p>`;
+}
+
 function section(one: ReportMachine): string {
   const { machine, timeline, files } = one;
   const { system, app, state, failure } = machine;
@@ -219,6 +261,7 @@ ${notes.length ? `<h3>Notes</h3><table>${notes.map(happened).join("")}</table>` 
 ${videos.length ? `<h3>Recording</h3>${videos.join("")}` : ""}
 ${pictures.length ? `<h3>Screenshots</h3>${pictures.join("")}` : ""}
 ${logs.length ? `<h3>Logs</h3><ul>${logs.join("")}</ul>` : ""}
+${of("changes").length ? `<h3>What changed</h3><p>Compared with a clean copy of the system. It is information, not a virus check.</p>${of("changes").map(changed).join("")}` : ""}
 ${contacted(one)}
 <h3>Timeline</h3>
 <table><tr><th>Time</th><th>What</th><th>By</th></tr>${timeline.map(happened).join("")}</table>

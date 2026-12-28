@@ -78,7 +78,8 @@
       "put_file": "Copying a file",
       "screenshot": "Taking a screenshot",
       "logs": "Collecting logs",
-      "uninstall": "Uninstalling an app"
+      "uninstall": "Uninstalling an app",
+      "changes": "Looking what changed"
     },
     "uploading": "Uploading {{name}}",
     "downloading": "Downloading {{name}}"
@@ -1131,7 +1132,8 @@
       "app": "App",
       "network": "Network",
       "notes": "Notes",
-      "about": "About"
+      "about": "About",
+      "changes": "Changes"
     }
   },
   "activity": {
@@ -1151,7 +1153,8 @@
       "put_file": "Copy {{name}}",
       "screenshot": "Screenshot",
       "logs": "Collect logs",
-      "uninstall": "Uninstall {{name}}"
+      "uninstall": "Uninstall {{name}}",
+      "changes": "Look what changed"
     },
     "window": "Window: {{title}}",
     "note": "Note",
@@ -1220,7 +1223,8 @@
     "openFirst": "Always open {{name}} after installing",
     "uninstall": "Uninstall {{name}}",
     "uninstalled": "{{name}} is uninstalled",
-    "page": "Open {{url}}"
+    "page": "Open {{url}}",
+    "left": "See what is left"
   },
   "follow": {
     "title": "Follow releases",
@@ -1288,6 +1292,130 @@
     "moreSites_one": "{{count}} more site",
     "moreSites_other": "{{count}} more sites"
   },
+  "changes": {
+    "title": "What changed",
+    "now": "Look now",
+    "which": "Which time",
+    "at": {
+      "installed": "After installing, {{time}}",
+      "uninstalled": "After uninstalling, {{time}}",
+      "asked": "Asked for, {{time}}"
+    },
+    "none": "No changes were kept",
+    "noneHint": "Freshboot looks by itself after an app is installed or uninstalled. You can also look now",
+    "nothing": "Nothing changed",
+    "nothingLeft": "Nothing is left",
+    "adds": "Adds {{list}}",
+    "leaves": "Leaves {{list}}",
+    "changes": "Changes {{list}}",
+    "removes": "Removes {{list}}",
+    "opens": "Opens {{list}}",
+    "moreTypes_one": "{{count}} more type",
+    "moreTypes_other": "{{count}} more types",
+    "withSize": "{{text}} ({{size}})",
+    "count": {
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "folders_one": "{{count}} folder",
+      "folders_other": "{{count}} folders",
+      "programs_one": "{{count}} program",
+      "programs_other": "{{count}} programs",
+      "services_one": "{{count}} service",
+      "services_other": "{{count}} services",
+      "drivers_one": "{{count}} driver",
+      "drivers_other": "{{count}} drivers",
+      "startup_one": "{{count}} startup item",
+      "startup_other": "{{count}} startup items",
+      "tasks_one": "{{count}} scheduled task",
+      "tasks_other": "{{count}} scheduled tasks",
+      "environment_one": "{{count}} environment variable",
+      "environment_other": "{{count}} environment variables",
+      "firewall_one": "{{count}} firewall rule",
+      "firewall_other": "{{count}} firewall rules",
+      "certificates_one": "{{count}} trusted certificate",
+      "certificates_other": "{{count}} trusted certificates",
+      "extensions_one": "{{count}} shell extension",
+      "extensions_other": "{{count}} shell extensions",
+      "accounts_one": "{{count}} account",
+      "accounts_other": "{{count}} accounts",
+      "settings_one": "{{count}} setting",
+      "settings_other": "{{count}} settings"
+    },
+    "info": "Compared with a clean copy of the system in {{took}}. This is information, not a virus check",
+    "truncated": "There is more than fits in one list. The numbers count everything",
+    "look": "Things to look at",
+    "search": "Search changes",
+    "download": {
+      "json": "JSON",
+      "csv": "CSV"
+    },
+    "show_one": "Show {{count}} hidden change",
+    "show_other": "Show {{count}} hidden changes",
+    "hide": "Hide what the system does",
+    "hiddenHint": "What a system changes by itself is hidden",
+    "noMatch": "Nothing matches",
+    "notLoaded": "This part could not be loaded",
+    "more_one": "Show {{count}} more",
+    "more_other": "Show {{count}} more",
+    "moreFiles": "This folder has more files. Search for them or download the list",
+    "section": {
+      "programs": "Programs",
+      "services": "Services",
+      "drivers": "Drivers",
+      "startup": "Starts at sign in",
+      "tasks": "Scheduled tasks",
+      "environment": "Environment",
+      "firewall": "Firewall",
+      "certificates": "Trusted certificates",
+      "handlers": "File types and links",
+      "extensions": "Shell extensions",
+      "accounts": "Accounts",
+      "files": "Files",
+      "folders": "Folders",
+      "settings": "Settings"
+    },
+    "personal": {
+      "files": "Files of the person",
+      "settings": "Settings of the person"
+    },
+    "kind": {
+      "changed": "Changed",
+      "removed": "Removed"
+    },
+    "mark": {
+      "starts_by_itself": "Starts by itself",
+      "runs_as_system": "Runs with all rights",
+      "certificate": "Trusted certificate",
+      "path": "Changes PATH",
+      "firewall_port": "Opens the firewall",
+      "setuid": "Runs as its owner",
+      "software_source": "Adds a software source",
+      "driver": "Driver"
+    },
+    "reason": {
+      "idle": "Also changes on an idle machine",
+      "system": "The system does this",
+      "freshboot": "Freshboot did this"
+    },
+    "sizeWas": "{{size}}, was {{was}}",
+    "starts": "Starts: {{when}}",
+    "runsAs": "Runs as {{account}}",
+    "by": "From {{name}}",
+    "was": "Was: {{value}}",
+    "asksFor": "Asks for {{list}}",
+    "pathAdds": "Adds {{folder}}",
+    "pathRemoves": "Removes {{folder}}",
+    "inOther": "In the older one: {{value}}",
+    "compare": {
+      "new": "Only {{name}} does this ({{count}})",
+      "gone": "No longer done, only in {{name}} ({{count}})",
+      "different": "Different in {{name}} ({{count}})",
+      "nothingNew": "The newer test changes nothing new",
+      "missing": "{{name}} has no list of changes, so they can't be compared",
+      "more_one": "{{count}} more is in the download",
+      "more_other": "{{count}} more are in the download"
+    }
+  },
   "mark": {
     "title": "Mark",
     "comment": "Comment",
@@ -1310,7 +1438,9 @@
       "no_window": "No window seen",
       "unverified": "App not checked",
       "failed": "Something failed",
-      "closing": "Before closing"
+      "closing": "Before closing",
+      "installed": "After installing",
+      "uninstalled": "After uninstalling"
     },
     "byHand": "Taken by hand",
     "byHandNumber": "Screenshot {{number}}",
@@ -1362,7 +1492,8 @@
     "logs": "Logs",
     "noPicture": "No picture was kept",
     "lastPicture": "The last picture of {{name}}",
-    "openEmpty": "No picture was kept. Open {{name}}"
+    "openEmpty": "No picture was kept. Open {{name}}",
+    "changes": "Changes"
   },
   "notes": {
     "new": "Write a note",

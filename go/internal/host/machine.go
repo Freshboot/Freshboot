@@ -6,6 +6,7 @@ import (
 	"io"
 	"time"
 
+	"github.com/Freshboot/Freshboot/go/internal/changes"
 	"github.com/Freshboot/Freshboot/go/internal/helper"
 	"github.com/Freshboot/Freshboot/go/internal/netwall"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
@@ -81,6 +82,9 @@ type Machine interface {
 	Apps(ctx context.Context) ([]protocol.App, error)
 	// Uninstall removes an app and only gives no error when it is gone.
 	Uninstall(ctx context.Context, options protocol.UninstallParams) (protocol.UninstallResult, error)
+	// Changes finds what is different from a clean copy of the system. It takes
+	// some seconds, while everything else goes on.
+	Changes(ctx context.Context) (*changes.Report, error)
 	Run(ctx context.Context, command protocol.ExecParams) (protocol.ExecResult, error)
 	// Terminal runs a shell until it ends or ctx does.
 	Terminal(ctx context.Context, terminal Terminal) (exitCode int, err error)

@@ -1,15 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, IconButton } from "@/components/button";
+import { ChangesView } from "@/changes/ChangesView";
+import { Button } from "@/components/button";
 import { EmptyState } from "@/components/empty-state";
-import { DownloadIcon } from "@/components/icons";
-import { List, ListRow } from "@/components/list";
 import { Meter } from "@/components/meter";
 import { Pane } from "@/components/pane";
 import { Card } from "@/components/card";
 import { SystemIcon } from "@/components/system-icon";
 import { ViewTabs } from "@/components/view-tabs";
-import { formatSize } from "@/lib/format";
 import { hasScreen, machineReason, machineText } from "@/lib/machines";
 import { navigate } from "@/lib/router";
 import { MachineScreen } from "@/machine-screen/MachineScreen";
@@ -17,9 +15,7 @@ import { MachineThumbnail } from "@/machine-screen/MachineThumbnail";
 import { KeptPicture } from "@/machines/KeptPicture";
 import { ClosingSoon, MachineStateLine } from "@/machines/MachineState";
 import { WhatHappened } from "@/machines/WhatHappened";
-import { download } from "@/machines/use-machine-actions";
 import { SharedSites } from "@/network/SharedSites";
-import { useFileUrl } from "@/results/file-url";
 import { filesOf } from "@/results/files";
 import { LogView } from "@/results/LogView";
 import { Recording } from "@/results/Recording";
@@ -29,35 +25,6 @@ import type { Shared, SharedMachine, SharePart } from "@/types/share";
 /** A result link shows what is kept, also while the machine still runs. */
 const isLive = (shared: Shared, machine: SharedMachine) =>
   shared.kind !== "result" && machine.state.state !== "closed";
-
-function Changes({ files }: { files: Shared["files"] }) {
-  const { t } = useTranslation();
-  const url = useFileUrl();
-  return (
-    <div className="overflow-y-auto p-3">
-      <List
-        label={t("share.part.changes")}
-        empty={<p className="p-3 text-fg-dim">{t("share.noChanges")}</p>}
-      >
-        {files.map((file) => (
-          <ListRow
-            key={file.id}
-            title={file.name}
-            detail={formatSize(file.size)}
-            actions={
-              <IconButton
-                label={t("common.download")}
-                onClick={() => download(url(file.id))}
-              >
-                <DownloadIcon />
-              </IconButton>
-            }
-          />
-        ))}
-      </List>
-    </div>
-  );
-}
 
 /** What the link shows of a machine that is closed. */
 function Kept({ shared, machine }: { shared: Shared; machine: SharedMachine }) {
@@ -136,7 +103,12 @@ function Kept({ shared, machine }: { shared: Shared; machine: SharedMachine }) {
           ) : (
             <EmptyState title={t("logs.none")} />
           ))}
-        {shown === "changes" && <Changes files={of("changes")} />}
+        {shown === "changes" && (
+          <ChangesView
+            files={of("changes")}
+            empty={<EmptyState title={t("share.noChanges")} />}
+          />
+        )}
         {shown === "sites" && (
           <SharedSites share={shared.id} machine={machine.id} />
         )}

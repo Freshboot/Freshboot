@@ -17,6 +17,7 @@ import { machineRoutes } from "../machines/routes/machines.ts";
 import { testRoutes } from "../machines/routes/tests.ts";
 import { screenSockets } from "../machines/sockets.ts";
 import { artifactRoutes } from "../results/routes/artifacts.ts";
+import { changeRoutes } from "../results/routes/changes.ts";
 import { resultRoutes } from "../results/routes/results.ts";
 import type { Services } from "../services.ts";
 import { guestRoutes } from "../share/routes/guests.ts";
@@ -56,6 +57,7 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
     ...appRoutes(services),
     ...followRoutes(services),
     ...artifactRoutes(services),
+    ...changeRoutes(services),
     ...resultRoutes(services),
     ...shareRoutes(services),
     ...guestRoutes(services),

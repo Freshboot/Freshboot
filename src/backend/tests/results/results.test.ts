@@ -328,6 +328,47 @@ it.skipIf(!has("ffmpeg"))("cuts a part of a recording", async () => {
   fs.rmSync(folder, { recursive: true });
 });
 
+it("puts what changed into the zip, also as a table", async () => {
+  const { host, kept, open, close, download } = await start();
+  const { test, id } = await open({ name: "Changes" });
+  const none = { added: 0, changed: 0, removed: 0 };
+  const lines = [
+    {
+      format: "freshboot.changes",
+      version: 1,
+      system: "debian-13",
+      family: "linux",
+      at: "2026-12-28T10:00:00Z",
+      tookMs: 1,
+      total: { ...none, added: 1 },
+      sections: { files: { ...none, added: 1 } },
+      addedBytes: 5,
+      removedBytes: 0,
+      marks: { setuid: 1 },
+      personal: none,
+      hidden: { idle: 2 },
+      truncated: false,
+    },
+    { section: "files", change: "added", name: "/usr/bin/demo", size: 5 },
+  ];
+  const text = lines.map((line) => `${JSON.stringify(line)}\n`).join("");
+  host.keep(id, "changes", Buffer.from(text));
+  await expect.poll(async () => (await kept(test.id)).length).toBe(1);
+  await close(test);
+  const { content } = await download(`/tests/${test.id}/download`);
+  const files = unzip(content);
+  expect(files.get("1-Debian-13/changes-1-by-hand.jsonl")?.toString()).toBe(
+    text,
+  );
+  expect(files.get("1-Debian-13/changes-1-by-hand.csv")?.toString()).toContain(
+    "files,added,/usr/bin/demo",
+  );
+  const page = files.get("report.html")?.toString();
+  expect(page).toContain("not a virus check");
+  expect(page).toContain("<td>files</td><td>1</td>");
+  expect(page).toContain("2 changes that the system makes by itself");
+});
+
 it("shows what could hide or move text", () => {
   expect(visible("a\tb\u0000\u0008\n\u007f\u009b\u2066")).toBe(
     "a\tb\u2400\u2408\u240a\u2421[U+009B][U+2066]",

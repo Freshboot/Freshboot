@@ -16,6 +16,7 @@ import (
 	"github.com/Freshboot/Freshboot/go/internal/netwall"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 	"github.com/Freshboot/Freshboot/go/internal/screen"
+	"github.com/Freshboot/Freshboot/go/internal/systems"
 	"github.com/Freshboot/Freshboot/go/internal/vm"
 )
 
@@ -30,6 +31,9 @@ type machine struct {
 	screen *display
 	system protocol.System
 	apps   *apps.Machine
+	// name is the computer name, and clean what a new machine has.
+	name  string
+	clean *systems.Clean
 	// ctx ends with the machine, and work is what runs until then.
 	ctx  context.Context
 	stop context.CancelFunc
@@ -72,6 +76,7 @@ func (m *machine) Ready(ctx context.Context, setup host.Setup) error {
 	if _, err := m.helper.Hello(ctx, helper.Identity{Name: setup.Name, TimeZone: zone, Seed: seed}); err != nil {
 		return m.explain(err)
 	}
+	m.name = setup.Name
 	m.work.Go(func() { m.screen.run(m.ctx) })
 	m.apps = apps.New(m.ctx, m.helper, m.system, setup.Note)
 	m.work.Go(m.remember)
@@ -215,5 +220,5 @@ func (m *machine) Close() error {
 	_ = m.screen.Close()
 	_ = m.wall.Close()
 	m.work.Wait()
-	return err
+	return errors.Join(err, m.clean.Close())
 }

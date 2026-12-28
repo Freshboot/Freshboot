@@ -41,6 +41,7 @@ var (
 	procGlobalSize           = kernel32.NewProc("GlobalSize")
 	procSetSystemTime        = kernel32.NewProc("SetSystemTime")
 	procGetProcessIoCounters = kernel32.NewProc("GetProcessIoCounters")
+	procSetThreadPriority    = kernel32.NewProc("SetThreadPriority")
 	procSetDynamicZone       = kernel32.NewProc("SetDynamicTimeZoneInformation")
 
 	procEnumDynamicZone = advapi32.NewProc("EnumDynamicTimeZoneInformation")

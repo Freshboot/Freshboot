@@ -4,14 +4,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Freshboot/Freshboot/go/internal/inventory"
 )
 
-func TestWalkListsFilesInOrder(t *testing.T) {
+func TestWalk(t *testing.T) {
 	root := t.TempDir()
 	for _, name := range []string{"b/two.txt", "b/one.txt", "a.txt", "b.txt", "strange\nname"} {
 		if runtime.GOOS == "windows" {
@@ -25,15 +24,11 @@ func TestWalkListsFilesInOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var items []inventory.Item
-	err := walk(t.Context(), root, func(item inventory.Item) error {
-		items = append(items, item)
-		return nil
-	})
+	items, err := walk(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 6 || !slices.IsSortedFunc(items, inventory.Compare) {
+	if len(items) != 6 {
 		t.Errorf("the list is %+v", items)
 	}
 	for _, item := range items {

@@ -1,13 +1,26 @@
 import { z } from "zod";
+import {
+  ChangePage,
+  ChangePageQuery,
+  ChangeTree,
+  ChangeTreeQuery,
+} from "../../../types/changes.ts";
 import { Id } from "../../../types/common.ts";
 import { GuestName, OpenShare, Shared } from "../../../types/share.ts";
 import { SystemId } from "../../../types/systems.ts";
 import { Sites } from "../../../types/network.ts";
 import { guestOf } from "../../auth/caller.ts";
+import type { Caller } from "../../auth/permissions.ts";
 import { setGuestCookie } from "../../auth/cookie.ts";
 import { Problem } from "../../http/errors.ts";
 import { defineRoute, type Route } from "../../http/route.ts";
 import { sendArtifact } from "../../results/routes/artifacts.ts";
+import {
+  ChangeDownload,
+  changePage,
+  changeTree,
+  sendChanges,
+} from "../../results/routes/changes.ts";
 import type { Services } from "../../services.ts";
 import { shareTarget } from "./shares.ts";
 
@@ -26,6 +39,12 @@ export function guestRoutes(services: Services): Route[] {
     services;
   const params = z.object({ share: Id });
   const streams = new Map<string, number>();
+  const shown = (id: string, caller: Caller) => {
+    shares.assertShows(guestOf(caller), id);
+    const found = artifacts.find(id);
+    if (!found) throw new Problem("not_found", "There is no such file");
+    return found;
+  };
   return [
     defineRoute({
       method: "POST",
@@ -143,12 +162,41 @@ export function guestRoutes(services: Services): Route[] {
       summary: "The content of a file the link shows",
       params: params.extend({ id: Id }),
       raw: "application/octet-stream",
-      handle: ({ params, caller, res }) => {
-        shares.assertShows(guestOf(caller), params.id);
-        const found = artifacts.find(params.id);
-        if (!found) throw new Problem("not_found", "There is no such file");
-        sendArtifact(res, found);
-      },
+      handle: ({ params, caller, res }) =>
+        sendArtifact(res, shown(params.id, caller)),
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/shared/:share/artifacts/:id/changes",
+      tag,
+      summary: "What an app added, changed and removed on a machine",
+      params: params.extend({ id: Id }),
+      query: ChangePageQuery.omit({ against: true }),
+      response: ChangePage,
+      handle: ({ params, query, caller }) =>
+        changePage(shown(params.id, caller), query),
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/shared/:share/artifacts/:id/changes/tree",
+      tag,
+      summary: "The files and folders that changed, one level of the tree",
+      params: params.extend({ id: Id }),
+      query: ChangeTreeQuery.omit({ against: true }),
+      response: ChangeTree,
+      handle: ({ params, query, caller }) =>
+        changeTree(shown(params.id, caller), query),
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/shared/:share/artifacts/:id/changes/download",
+      tag,
+      summary: "All changes as one JSON or CSV file, with the hidden ones",
+      params: params.extend({ id: Id }),
+      query: ChangeDownload,
+      raw: "application/octet-stream",
+      handle: ({ params, query, caller, res }) =>
+        sendChanges(res, shown(params.id, caller), query.format),
     }),
     defineRoute({
       method: "GET",

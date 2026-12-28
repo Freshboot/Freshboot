@@ -35,6 +35,8 @@ const { path: Path } = hostMethods["machine.list_files"].params.shape;
 /** On top of the time for the thing itself, like for copying the file. */
 const COPY_MS = 30 * 60_000;
 const MARGIN_MS = 30_000;
+/** A host gives up after 5 minutes, and may finish one for an install first. */
+const CHANGES_MS = 10 * 60_000 + MARGIN_MS;
 
 /** Everything a person can do with a machine, for programs. */
 export function actionRoutes(services: Services): Route[] {
@@ -302,6 +304,27 @@ export function actionRoutes(services: Services): Route[] {
           byId: userOf(caller).id,
           params: body.since === undefined ? {} : { since: body.since },
           timeoutMs: 2 * MARGIN_MS,
+        });
+        return answer(operation, query.wait, res);
+      },
+    }),
+    defineRoute({
+      method: "POST",
+      path: "/api/v1/machines/:id/changes",
+      tag,
+      summary: "Lists what is different from a clean copy of the system",
+      description: `This also happens by itself after every install and uninstall. ${ABOUT_WAITING}`,
+      params,
+      query: waiting,
+      response: Operation,
+      handle: ({ params, query, caller, res }) => {
+        const row = records.get(params.id, caller, "change");
+        const operation = operations.start(row, {
+          kind: "changes",
+          subject: "",
+          byId: userOf(caller).id,
+          params: {},
+          timeoutMs: CHANGES_MS,
         });
         return answer(operation, query.wait, res);
       },

@@ -23,6 +23,7 @@ import { attempt } from "@/settings/save";
 import { App, Build, defaultOpenSettings } from "@/types/apps";
 import { hostMethods } from "@/types/host-protocol";
 import type { Machine, Operation, Test } from "@/types/tests";
+import { showDetails } from "./details";
 import { act, openInstalled, operationProblem } from "./send-files";
 import { useTimeline } from "./use-timeline";
 
@@ -118,6 +119,10 @@ export function MachineApp({
             operation.kind === "uninstall"
               ? operation.result?.message
               : undefined,
+          action: {
+            label: t("machineApp.left"),
+            onClick: () => showDetails("changes"),
+          },
         });
       }
       return operation;

@@ -87,6 +87,20 @@ export const PhoneSettings = z.object({
 });
 export type PhoneSettings = z.infer<typeof PhoneSettings>;
 
+/**
+ * When a host makes something without being asked. Screenshots have the first
+ * five, lists of changes the last two.
+ */
+export const Moment = z.enum([
+  "opened",
+  "no_window",
+  "unverified",
+  "failed",
+  "closing",
+  "installed",
+  "uninstalled",
+]);
+
 /** Something a machine left behind that the server should fetch and keep. */
 export const Artifact = z.object({
   id: Id,
@@ -98,10 +112,8 @@ export const Artifact = z.object({
   size: Count,
   sha256: Sha256,
   at: Time,
-  /** Why a screenshot was taken, missing when a person asked for it. */
-  moment: z
-    .enum(["opened", "no_window", "unverified", "failed", "closing"])
-    .optional(),
+  /** Why it was made, missing when a person asked for it. */
+  moment: Moment.optional(),
   /** A recording that lacks its end, after a crash, a limit or a problem. */
   incomplete: z.boolean().optional(),
 });

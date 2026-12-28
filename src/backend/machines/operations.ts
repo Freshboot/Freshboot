@@ -33,6 +33,7 @@ const methods = {
   put_file: "machine.put_file",
   screenshot: "machine.screenshot",
   logs: "machine.logs",
+  changes: "machine.changes",
 } as const satisfies Record<OperationKind, HostMethod>;
 type MethodOf<K extends OperationKind> = (typeof methods)[K];
 

@@ -60,6 +60,8 @@ type machine struct {
 	log       []protocol.LogEntry
 	settings  protocol.PhoneSettings
 	apps      []protocol.App
+	// gone are the apps that were uninstalled.
+	gone []protocol.App
 	// say adds a line to the log the host keeps.
 	say func(protocol.LogEntry)
 }
@@ -213,6 +215,7 @@ func (m *machine) Uninstall(ctx context.Context, options protocol.UninstallParam
 	case strings.Contains(options.App, "fail-uninstall"):
 		return result, protocol.Errorf("uninstall_failed", "The uninstaller ended with exit code 1")
 	}
+	m.gone = append(m.gone, m.apps[at])
 	m.apps = slices.Delete(m.apps, at, at+1)
 	code := 0
 	return protocol.UninstallResult{ExitCode: &code}, nil

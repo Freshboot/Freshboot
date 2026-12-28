@@ -22,8 +22,9 @@ const (
 )
 
 // CleanFile is in the folder of a build. It has the list of a new machine, see
-// package inventory, with gzip.
-const CleanFile = "clean.gz"
+// package inventory, with gzip. The number goes up when machines list other
+// things than before, so an old list is not compared with a new one.
+const CleanFile = "clean-2.gz"
 
 // record is what system.json has. It is the last thing a build writes, once a
 // test copy was checked. A system without it is not built.

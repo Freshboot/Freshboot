@@ -1,7 +1,12 @@
 /** Shapes of tests, their machines and what is done with them. */
 import { z } from "zod";
 import { Count, Details, ErrorBody, Id, Message, Time } from "./common.ts";
-import { hostEvents, hostMethods, InstallMode } from "./host-protocol.ts";
+import {
+  hostEvents,
+  hostMethods,
+  InstallMode,
+  Moment,
+} from "./host-protocol.ts";
 import { MachineState } from "./machines.ts";
 import { NetworkAllow, NetworkConditions } from "./network.ts";
 import { MachineSize, System, SystemId } from "./systems.ts";
@@ -280,10 +285,8 @@ export const KeptFile = z.object({
    * - incomplete: it lacks its end, after a crash, a limit or a problem
    */
   state: z.enum(["recording", "arriving", "complete", "incomplete"]),
-  /** Why a screenshot was taken, null when a person asked for it. */
-  moment: z
-    .enum(["opened", "no_window", "unverified", "failed", "closing"])
-    .nullable(),
+  /** Why it was made, null when a person asked for it. */
+  moment: Moment.nullable(),
   /** The screenshot this is an edited copy of. */
   copyOf: Id.nullable(),
   /** Who made the copy. */
@@ -300,6 +303,7 @@ export const operationResults = {
   put_file: hostMethods["machine.put_file"].result,
   screenshot: KeptFile,
   logs: KeptFile,
+  changes: KeptFile,
 } as const;
 export type OperationKind = keyof typeof operationResults;
 export type OperationResult<K extends OperationKind> = z.infer<
@@ -336,6 +340,7 @@ export const Operation = z.discriminatedUnion("kind", [
   operationOf("put_file"),
   operationOf("screenshot"),
   operationOf("logs"),
+  operationOf("changes"),
 ]);
 export type Operation = z.infer<typeof Operation>;
 

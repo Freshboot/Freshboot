@@ -89,6 +89,7 @@ func (r *run) copyWith(file protocol.FileRef, folder string, report func(percent
 	if err != nil {
 		return "", err
 	}
+	r.changes.put(path)
 	all := 100.0
 	report(&all, "")
 	return path, nil
@@ -263,6 +264,9 @@ func (h *Host) Install(_ context.Context, params protocol.InstallParams) (none p
 			return none, err
 		}
 	}
+	if params.Mode != protocol.InstallCopy {
+		r.changes.stop()
+	}
 	// An update may end the app that is open.
 	r.watchApp(nil, 0)
 	ctx, cancel := context.WithTimeout(r.ctx, seconds(params.TimeoutSeconds))
@@ -271,6 +275,9 @@ func (h *Host) Install(_ context.Context, params protocol.InstallParams) (none p
 	result, err := r.copy.Install(ctx, path, params, func(message string) { report(nil, message) })
 	if err != nil {
 		return none, r.stepFailed(protocol.Installing, err)
+	}
+	if params.Mode != protocol.InstallCopy {
+		r.lookAfter(protocol.MomentInstalled)
 	}
 	return result, r.step(protocol.State{State: protocol.Ready, Message: result.Message})
 }
@@ -368,11 +375,13 @@ func (h *Host) Apps(_ context.Context, params protocol.MachineParams) (protocol.
 // machine is ready for the next app.
 func (h *Host) Uninstall(_ context.Context, params protocol.UninstallParams) (protocol.UninstallResult, error) {
 	return ask(h, params.Machine, seconds(params.TimeoutSeconds), func(ctx context.Context, r *run) (protocol.UninstallResult, error) {
+		r.changes.stop()
 		r.watchApp(nil, 0)
 		result, err := r.copy.Uninstall(ctx, params)
 		if err != nil {
 			return result, err
 		}
+		r.lookAfter(protocol.MomentUninstalled)
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		switch r.last().State {
@@ -440,11 +449,6 @@ func (h *Host) SetNetwork(_ context.Context, params protocol.NetworkParams) (pro
 		}
 		return none, err
 	})
-}
-
-// Changes implements Backend.
-func (h *Host) Changes(context.Context, protocol.MachineParams) (protocol.ChangesResult, error) {
-	return protocol.ChangesResult{}, protocol.Errorf(protocol.CodeNotSupported, "This host can't list changes yet")
 }
 
 // artifact begins one that belongs to a run.

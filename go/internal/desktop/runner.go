@@ -173,10 +173,15 @@ func (r *Runner) Open(ctx context.Context, spec host.Spec) (host.Machine, error)
 	if spec.Log, err = systems.MarkTraffic(image.Dir, spec.Log); err != nil {
 		return nil, err
 	}
-	m, err := r.open(ctx, image, spec)
+	clean, err := systems.OpenClean(image.Dir)
 	if err != nil {
 		return nil, err
 	}
+	m, err := r.open(ctx, image, spec)
+	if err != nil {
+		return nil, errors.Join(err, clean.Close())
+	}
+	m.clean = clean
 	return m, nil
 }
 

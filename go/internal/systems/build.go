@@ -81,6 +81,11 @@ type Job struct {
 	started time.Time
 }
 
+// NewJob is for work on a system that is there, outside of a build.
+func NewJob(definition Definition, dir string, log io.Writer, watch Watch) *Job {
+	return &Job{Definition: definition, Dir: dir, Log: log, watch: watch}
+}
+
 // Made is what is only known once a system is built.
 type Made struct {
 	// Version is more exact than the one of the definition.

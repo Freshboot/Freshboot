@@ -26,6 +26,8 @@ const systemsUsage = `freshboot-host systems builds systems without a server.
 
   systems list            what this version can build and what is there
   systems build SYSTEM    build a system, or build it again
+  systems learn SYSTEM    list again what a clean machine of a system has and
+                          what changes in it by itself. It takes 20 minutes
 
 A system that is there keeps working when a build fails. While a host runs on
 the same data folder, use the web page.
@@ -67,7 +69,7 @@ func buildSystems() error {
 	switch {
 	case command == "list":
 		return list(store)
-	case command != "build" || system == "":
+	case command != "build" && command != "learn" || system == "":
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -75,6 +77,9 @@ func buildSystems() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	s.log = slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	if command == "learn" {
+		return s.learn(ctx, store, protocol.SystemID(system))
+	}
 	order := systems.Order{System: protocol.SystemID(system), Refresh: *refresh}
 	for license := range strings.SplitSeq(*accept, ",") {
 		if license = strings.TrimSpace(license); license != "" {
@@ -166,6 +171,27 @@ func (s settings) build(ctx context.Context, store *systems.Store, order systems
 	}
 	fmt.Printf("%s is ready, it takes %d MB\n", made.Name, made.DiskMb)
 	return nil
+}
+
+// learn makes the lists that machines are compared with. A system from before
+// there were any does not need a whole build for them.
+func (s settings) learn(ctx context.Context, store *systems.Store, id protocol.SystemID) error {
+	all := systems.Definitions()
+	at := slices.IndexFunc(all, func(d systems.Definition) bool { return d.ID == id })
+	if at < 0 || all[at].Family == protocol.Android {
+		return fmt.Errorf("there is no Windows or Linux called %s, see freshboot-host systems list", id)
+	}
+	dir, done, err := store.Use(id)
+	if err != nil {
+		return err
+	}
+	defer done()
+	desktops, err := desktop.New(ctx, desktop.Config{Qemu: s.qemu, Data: s.data, Systems: store, Helpers: s.helpers, Log: s.log})
+	if err != nil {
+		return err
+	}
+	defer desktops.Close()
+	return desktops.Learn(ctx, systems.NewJob(all[at], dir, os.Stderr, &printer{}))
 }
 
 // maker gives who builds a family of systems, and what ends it.

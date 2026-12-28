@@ -73,7 +73,7 @@ func TestOrder(t *testing.T) {
 
 func TestBrokenLists(t *testing.T) {
 	for _, text := range []string{
-		"F", "X\t/a", "F\t/a\t9", "F\t/a\t755\t-1", "F\t/a\t755\tten", "F\t/a\\x", "F\t/a\\", "F\t/b\nF\t/a", "F\t/a\nF\t/a",
+		"F", "Q\t/a", "F\t/a\t9", "F\t/a\t755\t-1", "F\t/a\t755\tten", "F\t/a\\x", "F\t/a\\", "F\t/b\nF\t/a", "F\t/a\nF\t/a",
 		"F\t/a\t1\t1\t1\t1\t1\t1", "\t/a", "F\t/a\t1\t1\t1\tabcd", strings.Repeat("a", maxLine+1),
 	} {
 		reader := NewReader(strings.NewReader(text))

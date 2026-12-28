@@ -212,6 +212,18 @@
       "access": "viewer",
       "note": "Your own or public tests."
     },
+    "GET /api/v1/artifacts/:id/changes": {
+      "access": "viewer",
+      "note": "Your own or public tests, also for the list it is compared with."
+    },
+    "GET /api/v1/artifacts/:id/changes/tree": {
+      "access": "viewer",
+      "note": "Your own or public tests, also for the list it is compared with."
+    },
+    "GET /api/v1/artifacts/:id/changes/download": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
     "GET /api/v1/result-options": {
       "access": "viewer"
     },
@@ -308,6 +320,10 @@
       "note": "Your own tests. An admin can also use those of others."
     },
     "POST /api/v1/machines/:id/logs": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
+    "POST /api/v1/machines/:id/changes": {
       "access": "member",
       "note": "Your own tests. An admin can also use those of others."
     },
@@ -523,6 +539,18 @@
       "note": "Only what the link gives, and only while the person who made it has the right to it."
     },
     "GET /api/v1/shared/:share/artifacts/:id": {
+      "access": "guest",
+      "note": "Only what the link gives, and only while the person who made it has the right to it."
+    },
+    "GET /api/v1/shared/:share/artifacts/:id/changes": {
+      "access": "guest",
+      "note": "Only what the link gives, and only while the person who made it has the right to it."
+    },
+    "GET /api/v1/shared/:share/artifacts/:id/changes/tree": {
+      "access": "guest",
+      "note": "Only what the link gives, and only while the person who made it has the right to it."
+    },
+    "GET /api/v1/shared/:share/artifacts/:id/changes/download": {
       "access": "guest",
       "note": "Only what the link gives, and only while the person who made it has the right to it."
     },

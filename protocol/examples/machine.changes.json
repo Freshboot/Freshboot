@@ -19,8 +19,8 @@
           "machine": "m_7K2QX4",
           "run": 1,
           "kind": "changes",
-          "name": "changes.json",
-          "type": "application/json",
+          "name": "changes.jsonl",
+          "type": "application/x-ndjson",
           "size": 30121,
           "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
           "at": "2026-12-26T18:00:01.25Z"
@@ -35,7 +35,7 @@
       "id": "s_62",
       "error": {
         "code": "not_supported",
-        "message": "Android cannot list its changes"
+        "message": "This system was built by an older version of Freshboot. Build it again to see what an app changes"
       }
     }
   ]

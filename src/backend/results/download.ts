@@ -8,6 +8,7 @@ import type { Connections } from "../machines/connections.ts";
 import type { Records } from "../machines/records.ts";
 import type { MachineRow } from "../machines/tables.ts";
 import type { Artifacts } from "./artifacts.ts";
+import { asCsv, readChanges, readSummary } from "./changes.ts";
 import { report, time, type ReportMachine } from "./report.ts";
 import type { ZipEntry } from "./zip.ts";
 
@@ -38,6 +39,11 @@ async function* asText(file: string): AsyncGenerator<Buffer> {
     crlfDelay: Infinity,
   });
   for await (const line of lines) yield Buffer.from(`${readable(line)}\n`);
+}
+
+async function* asTable(file: string): AsyncGenerator<Buffer> {
+  const { entries } = await readChanges(file);
+  for (const row of asCsv(entries)) yield Buffer.from(row);
 }
 
 /** The first `size` bytes, a running recording gets longer. */
@@ -118,13 +124,19 @@ export function bundle(
         const [start, ending] = endings[kept.kind];
         const why = kept.copyOf ? "edited" : (kept.moment ?? "by-hand");
         const stem =
-          kept.kind === "screenshot"
+          kept.kind === "screenshot" || kept.kind === "changes"
             ? `${folder}/${start}${number}-${why}`
             : `${folder}/${start}${number}`;
         const name = `${stem}.${ending}`;
         const size =
           kept.state === "recording" ? fs.statSync(path).size : kept.size;
         entries.push(fileEntry(name, path, size));
+        const changes = kept.kind === "changes" ? readSummary(path) : null;
+        if (changes) {
+          const table = `${stem}.csv`;
+          entries.push({ name: table, content: () => asTable(path) });
+          return { kept, name, table, changes };
+        }
         if (kept.kind !== "log" || onlyScreenshots) return { kept, name };
         const text = `${stem}.txt`;
         entries.push({ name: text, content: () => asText(path) });

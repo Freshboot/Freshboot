@@ -17,6 +17,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/Freshboot/Freshboot/go/internal/changes"
 	"github.com/Freshboot/Freshboot/go/internal/netwall"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 	"github.com/Freshboot/Freshboot/go/internal/screen"
@@ -276,6 +277,19 @@ func (m *testMachine) Install(ctx context.Context, _ string, params protocol.Ins
 	case <-ctx.Done():
 		return result, ctx.Err()
 	}
+}
+
+// Changes takes five seconds and finds the file that was copied in, and another.
+func (m *testMachine) Changes(ctx context.Context) (*changes.Report, error) {
+	select {
+	case <-time.After(5 * time.Second):
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return &changes.Report{Entries: []changes.Entry{
+		{Section: changes.Files, Change: changes.Added, Name: "/home/user/setup.deb"},
+		{Section: changes.Files, Change: changes.Added, Name: "/usr/bin/app"},
+	}}, nil
 }
 
 func (m *testMachine) Launch(context.Context, protocol.LaunchParams) (Seen, error) {

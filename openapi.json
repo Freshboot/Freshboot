@@ -9067,6 +9067,61 @@
         }
       }
     },
+    "/api/v1/machines/{id}/changes": {
+      "post": {
+        "operationId": "postMachinesIdChanges",
+        "tags": [
+          "Machines"
+        ],
+        "summary": "Lists what is different from a clean copy of the system",
+        "description": "This also happens by itself after every install and uninstall. It answers with 200 when it is over, and `state` says how it went. After `wait` seconds it answers with 202, then follow it with GET /api/v1/operations/{id}.\n\nNeeds the role member or admin.\n\nYour own tests. An admin can also use those of others.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "wait",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 120
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Operation"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/machines/{id}/input": {
       "post": {
         "operationId": "postMachinesIdInput",
@@ -15977,6 +16032,1141 @@
         }
       }
     },
+    "/api/v1/artifacts/{id}/changes": {
+      "get": {
+        "operationId": "getArtifactsIdChanges",
+        "tags": [
+          "Results"
+        ],
+        "summary": "What an app added, changed and removed on a machine",
+        "description": "For a file of the kind changes. With `against` it only gives what is different from another list, like the one of an earlier version. It is information and no virus check.\n\nNeeds an account.\n\nYour own or public tests, also for the list it is compared with.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "programs",
+                "services",
+                "drivers",
+                "startup",
+                "tasks",
+                "environment",
+                "firewall",
+                "certificates",
+                "handlers",
+                "extensions",
+                "accounts",
+                "files",
+                "folders",
+                "settings"
+              ]
+            }
+          },
+          {
+            "name": "change",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "added",
+                "changed",
+                "removed"
+              ]
+            }
+          },
+          {
+            "name": "mark",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "starts_by_itself",
+                "runs_as_system",
+                "certificate",
+                "path",
+                "firewall_port",
+                "setuid",
+                "software_source",
+                "driver"
+              ]
+            }
+          },
+          {
+            "name": "personal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "hidden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "against",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "compared",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "gone",
+                "different"
+              ]
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "format": {
+                          "type": "string",
+                          "const": "freshboot.changes"
+                        },
+                        "version": {
+                          "type": "number",
+                          "const": 1
+                        },
+                        "system": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "family": {
+                          "type": "string",
+                          "enum": [
+                            "windows",
+                            "linux",
+                            "android"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        "tookMs": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "object",
+                          "properties": {
+                            "added": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "changed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "removed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "added",
+                            "changed",
+                            "removed"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sections": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "programs",
+                              "services",
+                              "drivers",
+                              "startup",
+                              "tasks",
+                              "environment",
+                              "firewall",
+                              "certificates",
+                              "handlers",
+                              "extensions",
+                              "accounts",
+                              "files",
+                              "folders",
+                              "settings"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "added": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "changed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "removed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "added",
+                              "changed",
+                              "removed"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "addedBytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "removedBytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "marks": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "starts_by_itself",
+                              "runs_as_system",
+                              "certificate",
+                              "path",
+                              "firewall_port",
+                              "setuid",
+                              "software_source",
+                              "driver"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "personal": {
+                          "type": "object",
+                          "properties": {
+                            "added": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "changed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "removed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "added",
+                            "changed",
+                            "removed"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "hidden": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "idle",
+                              "system",
+                              "freshboot"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "format",
+                        "version",
+                        "system",
+                        "family",
+                        "at",
+                        "tookMs",
+                        "total",
+                        "sections",
+                        "addedBytes",
+                        "removedBytes",
+                        "marks",
+                        "personal",
+                        "hidden",
+                        "truncated"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "type": "string",
+                            "enum": [
+                              "programs",
+                              "services",
+                              "drivers",
+                              "startup",
+                              "tasks",
+                              "environment",
+                              "firewall",
+                              "certificates",
+                              "handlers",
+                              "extensions",
+                              "accounts",
+                              "files",
+                              "folders",
+                              "settings"
+                            ]
+                          },
+                          "change": {
+                            "type": "string",
+                            "enum": [
+                              "added",
+                              "changed",
+                              "removed"
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "title": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "wasSize": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "value": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "was": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "start": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "account": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "personal": {
+                            "type": "boolean"
+                          },
+                          "by": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "marks": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "starts_by_itself",
+                                "runs_as_system",
+                                "certificate",
+                                "path",
+                                "firewall_port",
+                                "setuid",
+                                "software_source",
+                                "driver"
+                              ]
+                            }
+                          },
+                          "permissions": {
+                            "maxItems": 1000,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 100000
+                            }
+                          },
+                          "hidden": {
+                            "type": "string",
+                            "enum": [
+                              "idle",
+                              "system",
+                              "freshboot"
+                            ]
+                          },
+                          "compared": {
+                            "type": "string",
+                            "enum": [
+                              "new",
+                              "gone",
+                              "different"
+                            ]
+                          },
+                          "other": {
+                            "type": "object",
+                            "properties": {
+                              "section": {
+                                "type": "string",
+                                "enum": [
+                                  "programs",
+                                  "services",
+                                  "drivers",
+                                  "startup",
+                                  "tasks",
+                                  "environment",
+                                  "firewall",
+                                  "certificates",
+                                  "handlers",
+                                  "extensions",
+                                  "accounts",
+                                  "files",
+                                  "folders",
+                                  "settings"
+                                ]
+                              },
+                              "change": {
+                                "type": "string",
+                                "enum": [
+                                  "added",
+                                  "changed",
+                                  "removed"
+                                ]
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "title": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "size": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "wasSize": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "value": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "was": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "start": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "account": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "personal": {
+                                "type": "boolean"
+                              },
+                              "by": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "starts_by_itself",
+                                    "runs_as_system",
+                                    "certificate",
+                                    "path",
+                                    "firewall_port",
+                                    "setuid",
+                                    "software_source",
+                                    "driver"
+                                  ]
+                                }
+                              },
+                              "permissions": {
+                                "maxItems": 1000,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 100000
+                                }
+                              },
+                              "hidden": {
+                                "type": "string",
+                                "enum": [
+                                  "idle",
+                                  "system",
+                                  "freshboot"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "section",
+                              "change",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "change",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "sections": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "programs",
+                          "services",
+                          "drivers",
+                          "startup",
+                          "tasks",
+                          "environment",
+                          "firewall",
+                          "certificates",
+                          "handlers",
+                          "extensions",
+                          "accounts",
+                          "files",
+                          "folders",
+                          "settings"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "entries",
+                    "count",
+                    "sections"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/artifacts/{id}/changes/tree": {
+      "get": {
+        "operationId": "getArtifactsIdChangesTree",
+        "tags": [
+          "Results"
+        ],
+        "summary": "The files and folders that changed, one level of the tree",
+        "description": "Needs an account.\n\nYour own or public tests, also for the list it is compared with.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "change",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "added",
+                "changed",
+                "removed"
+              ]
+            }
+          },
+          {
+            "name": "mark",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "starts_by_itself",
+                "runs_as_system",
+                "certificate",
+                "path",
+                "firewall_port",
+                "setuid",
+                "software_source",
+                "driver"
+              ]
+            }
+          },
+          {
+            "name": "personal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "hidden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "against",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "compared",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "gone",
+                "different"
+              ]
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "folders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "files": {
+                            "type": "object",
+                            "properties": {
+                              "added": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "changed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "removed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "added",
+                              "changed",
+                              "removed"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "name",
+                          "files",
+                          "bytes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "type": "string",
+                            "enum": [
+                              "programs",
+                              "services",
+                              "drivers",
+                              "startup",
+                              "tasks",
+                              "environment",
+                              "firewall",
+                              "certificates",
+                              "handlers",
+                              "extensions",
+                              "accounts",
+                              "files",
+                              "folders",
+                              "settings"
+                            ]
+                          },
+                          "change": {
+                            "type": "string",
+                            "enum": [
+                              "added",
+                              "changed",
+                              "removed"
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "title": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "wasSize": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "value": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "was": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "start": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "account": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "personal": {
+                            "type": "boolean"
+                          },
+                          "by": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "marks": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "starts_by_itself",
+                                "runs_as_system",
+                                "certificate",
+                                "path",
+                                "firewall_port",
+                                "setuid",
+                                "software_source",
+                                "driver"
+                              ]
+                            }
+                          },
+                          "permissions": {
+                            "maxItems": 1000,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 100000
+                            }
+                          },
+                          "hidden": {
+                            "type": "string",
+                            "enum": [
+                              "idle",
+                              "system",
+                              "freshboot"
+                            ]
+                          },
+                          "compared": {
+                            "type": "string",
+                            "enum": [
+                              "new",
+                              "gone",
+                              "different"
+                            ]
+                          },
+                          "other": {
+                            "type": "object",
+                            "properties": {
+                              "section": {
+                                "type": "string",
+                                "enum": [
+                                  "programs",
+                                  "services",
+                                  "drivers",
+                                  "startup",
+                                  "tasks",
+                                  "environment",
+                                  "firewall",
+                                  "certificates",
+                                  "handlers",
+                                  "extensions",
+                                  "accounts",
+                                  "files",
+                                  "folders",
+                                  "settings"
+                                ]
+                              },
+                              "change": {
+                                "type": "string",
+                                "enum": [
+                                  "added",
+                                  "changed",
+                                  "removed"
+                                ]
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "title": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "size": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "wasSize": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "value": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "was": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "start": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "account": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "personal": {
+                                "type": "boolean"
+                              },
+                              "by": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "starts_by_itself",
+                                    "runs_as_system",
+                                    "certificate",
+                                    "path",
+                                    "firewall_port",
+                                    "setuid",
+                                    "software_source",
+                                    "driver"
+                                  ]
+                                }
+                              },
+                              "permissions": {
+                                "maxItems": 1000,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 100000
+                                }
+                              },
+                              "hidden": {
+                                "type": "string",
+                                "enum": [
+                                  "idle",
+                                  "system",
+                                  "freshboot"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "section",
+                              "change",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "change",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "more": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "folders",
+                    "files",
+                    "more"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/artifacts/{id}/changes/download": {
+      "get": {
+        "operationId": "getArtifactsIdChangesDownload",
+        "tags": [
+          "Results"
+        ],
+        "summary": "All changes as one JSON or CSV file, with the hidden ones",
+        "description": "Needs an account.\n\nYour own or public tests.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/result-options": {
       "get": {
         "operationId": "getResultOptions",
@@ -17582,6 +18772,1141 @@
             "schema": {
               "type": "string",
               "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/shared/{share}/artifacts/{id}/changes": {
+      "get": {
+        "operationId": "getSharedShareArtifactsIdChanges",
+        "tags": [
+          "Shared links"
+        ],
+        "summary": "What an app added, changed and removed on a machine",
+        "description": "Only for a browser that opened this shared link.\n\nOnly what the link gives, and only while the person who made it has the right to it.",
+        "security": [
+          {
+            "guest": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "share",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "programs",
+                "services",
+                "drivers",
+                "startup",
+                "tasks",
+                "environment",
+                "firewall",
+                "certificates",
+                "handlers",
+                "extensions",
+                "accounts",
+                "files",
+                "folders",
+                "settings"
+              ]
+            }
+          },
+          {
+            "name": "change",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "added",
+                "changed",
+                "removed"
+              ]
+            }
+          },
+          {
+            "name": "mark",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "starts_by_itself",
+                "runs_as_system",
+                "certificate",
+                "path",
+                "firewall_port",
+                "setuid",
+                "software_source",
+                "driver"
+              ]
+            }
+          },
+          {
+            "name": "personal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "hidden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "compared",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "gone",
+                "different"
+              ]
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "format": {
+                          "type": "string",
+                          "const": "freshboot.changes"
+                        },
+                        "version": {
+                          "type": "number",
+                          "const": 1
+                        },
+                        "system": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "family": {
+                          "type": "string",
+                          "enum": [
+                            "windows",
+                            "linux",
+                            "android"
+                          ]
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        "tookMs": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "object",
+                          "properties": {
+                            "added": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "changed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "removed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "added",
+                            "changed",
+                            "removed"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "sections": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "programs",
+                              "services",
+                              "drivers",
+                              "startup",
+                              "tasks",
+                              "environment",
+                              "firewall",
+                              "certificates",
+                              "handlers",
+                              "extensions",
+                              "accounts",
+                              "files",
+                              "folders",
+                              "settings"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "object",
+                            "properties": {
+                              "added": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "changed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "removed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "added",
+                              "changed",
+                              "removed"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "addedBytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "removedBytes": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "marks": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "starts_by_itself",
+                              "runs_as_system",
+                              "certificate",
+                              "path",
+                              "firewall_port",
+                              "setuid",
+                              "software_source",
+                              "driver"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "personal": {
+                          "type": "object",
+                          "properties": {
+                            "added": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "changed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "removed": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "added",
+                            "changed",
+                            "removed"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "hidden": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "enum": [
+                              "idle",
+                              "system",
+                              "freshboot"
+                            ]
+                          },
+                          "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "format",
+                        "version",
+                        "system",
+                        "family",
+                        "at",
+                        "tookMs",
+                        "total",
+                        "sections",
+                        "addedBytes",
+                        "removedBytes",
+                        "marks",
+                        "personal",
+                        "hidden",
+                        "truncated"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "type": "string",
+                            "enum": [
+                              "programs",
+                              "services",
+                              "drivers",
+                              "startup",
+                              "tasks",
+                              "environment",
+                              "firewall",
+                              "certificates",
+                              "handlers",
+                              "extensions",
+                              "accounts",
+                              "files",
+                              "folders",
+                              "settings"
+                            ]
+                          },
+                          "change": {
+                            "type": "string",
+                            "enum": [
+                              "added",
+                              "changed",
+                              "removed"
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "title": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "wasSize": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "value": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "was": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "start": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "account": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "personal": {
+                            "type": "boolean"
+                          },
+                          "by": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "marks": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "starts_by_itself",
+                                "runs_as_system",
+                                "certificate",
+                                "path",
+                                "firewall_port",
+                                "setuid",
+                                "software_source",
+                                "driver"
+                              ]
+                            }
+                          },
+                          "permissions": {
+                            "maxItems": 1000,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 100000
+                            }
+                          },
+                          "hidden": {
+                            "type": "string",
+                            "enum": [
+                              "idle",
+                              "system",
+                              "freshboot"
+                            ]
+                          },
+                          "compared": {
+                            "type": "string",
+                            "enum": [
+                              "new",
+                              "gone",
+                              "different"
+                            ]
+                          },
+                          "other": {
+                            "type": "object",
+                            "properties": {
+                              "section": {
+                                "type": "string",
+                                "enum": [
+                                  "programs",
+                                  "services",
+                                  "drivers",
+                                  "startup",
+                                  "tasks",
+                                  "environment",
+                                  "firewall",
+                                  "certificates",
+                                  "handlers",
+                                  "extensions",
+                                  "accounts",
+                                  "files",
+                                  "folders",
+                                  "settings"
+                                ]
+                              },
+                              "change": {
+                                "type": "string",
+                                "enum": [
+                                  "added",
+                                  "changed",
+                                  "removed"
+                                ]
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "title": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "size": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "wasSize": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "value": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "was": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "start": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "account": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "personal": {
+                                "type": "boolean"
+                              },
+                              "by": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "starts_by_itself",
+                                    "runs_as_system",
+                                    "certificate",
+                                    "path",
+                                    "firewall_port",
+                                    "setuid",
+                                    "software_source",
+                                    "driver"
+                                  ]
+                                }
+                              },
+                              "permissions": {
+                                "maxItems": 1000,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 100000
+                                }
+                              },
+                              "hidden": {
+                                "type": "string",
+                                "enum": [
+                                  "idle",
+                                  "system",
+                                  "freshboot"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "section",
+                              "change",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "change",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "sections": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "enum": [
+                          "programs",
+                          "services",
+                          "drivers",
+                          "startup",
+                          "tasks",
+                          "environment",
+                          "firewall",
+                          "certificates",
+                          "handlers",
+                          "extensions",
+                          "accounts",
+                          "files",
+                          "folders",
+                          "settings"
+                        ]
+                      },
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    }
+                  },
+                  "required": [
+                    "summary",
+                    "entries",
+                    "count",
+                    "sections"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/shared/{share}/artifacts/{id}/changes/tree": {
+      "get": {
+        "operationId": "getSharedShareArtifactsIdChangesTree",
+        "tags": [
+          "Shared links"
+        ],
+        "summary": "The files and folders that changed, one level of the tree",
+        "description": "Only for a browser that opened this shared link.\n\nOnly what the link gives, and only while the person who made it has the right to it.",
+        "security": [
+          {
+            "guest": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "share",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "change",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "added",
+                "changed",
+                "removed"
+              ]
+            }
+          },
+          {
+            "name": "mark",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "starts_by_itself",
+                "runs_as_system",
+                "certificate",
+                "path",
+                "firewall_port",
+                "setuid",
+                "software_source",
+                "driver"
+              ]
+            }
+          },
+          {
+            "name": "personal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "hidden",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "compared",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "gone",
+                "different"
+              ]
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "folders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "files": {
+                            "type": "object",
+                            "properties": {
+                              "added": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "changed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "removed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "added",
+                              "changed",
+                              "removed"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "bytes": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "name",
+                          "files",
+                          "bytes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "section": {
+                            "type": "string",
+                            "enum": [
+                              "programs",
+                              "services",
+                              "drivers",
+                              "startup",
+                              "tasks",
+                              "environment",
+                              "firewall",
+                              "certificates",
+                              "handlers",
+                              "extensions",
+                              "accounts",
+                              "files",
+                              "folders",
+                              "settings"
+                            ]
+                          },
+                          "change": {
+                            "type": "string",
+                            "enum": [
+                              "added",
+                              "changed",
+                              "removed"
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "title": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "wasSize": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "value": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "was": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "start": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "account": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "personal": {
+                            "type": "boolean"
+                          },
+                          "by": {
+                            "type": "string",
+                            "maxLength": 100000
+                          },
+                          "marks": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "starts_by_itself",
+                                "runs_as_system",
+                                "certificate",
+                                "path",
+                                "firewall_port",
+                                "setuid",
+                                "software_source",
+                                "driver"
+                              ]
+                            }
+                          },
+                          "permissions": {
+                            "maxItems": 1000,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 100000
+                            }
+                          },
+                          "hidden": {
+                            "type": "string",
+                            "enum": [
+                              "idle",
+                              "system",
+                              "freshboot"
+                            ]
+                          },
+                          "compared": {
+                            "type": "string",
+                            "enum": [
+                              "new",
+                              "gone",
+                              "different"
+                            ]
+                          },
+                          "other": {
+                            "type": "object",
+                            "properties": {
+                              "section": {
+                                "type": "string",
+                                "enum": [
+                                  "programs",
+                                  "services",
+                                  "drivers",
+                                  "startup",
+                                  "tasks",
+                                  "environment",
+                                  "firewall",
+                                  "certificates",
+                                  "handlers",
+                                  "extensions",
+                                  "accounts",
+                                  "files",
+                                  "folders",
+                                  "settings"
+                                ]
+                              },
+                              "change": {
+                                "type": "string",
+                                "enum": [
+                                  "added",
+                                  "changed",
+                                  "removed"
+                                ]
+                              },
+                              "name": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "title": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "size": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "wasSize": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "value": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "was": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "start": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "account": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "personal": {
+                                "type": "boolean"
+                              },
+                              "by": {
+                                "type": "string",
+                                "maxLength": 100000
+                              },
+                              "marks": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "starts_by_itself",
+                                    "runs_as_system",
+                                    "certificate",
+                                    "path",
+                                    "firewall_port",
+                                    "setuid",
+                                    "software_source",
+                                    "driver"
+                                  ]
+                                }
+                              },
+                              "permissions": {
+                                "maxItems": 1000,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "maxLength": 100000
+                                }
+                              },
+                              "hidden": {
+                                "type": "string",
+                                "enum": [
+                                  "idle",
+                                  "system",
+                                  "freshboot"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "section",
+                              "change",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "section",
+                          "change",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "more": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "folders",
+                    "files",
+                    "more"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/shared/{share}/artifacts/{id}/changes/download": {
+      "get": {
+        "operationId": "getSharedShareArtifactsIdChangesDownload",
+        "tags": [
+          "Shared links"
+        ],
+        "summary": "All changes as one JSON or CSV file, with the hidden ones",
+        "description": "Only for a browser that opened this shared link.\n\nOnly what the link gives, and only while the person who made it has the right to it.",
+        "security": [
+          {
+            "guest": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "share",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ]
             }
           }
         ],
@@ -20885,7 +23210,8 @@
                       "command",
                       "put_file",
                       "screenshot",
-                      "logs"
+                      "logs",
+                      "changes"
                     ]
                   }
                 },
@@ -20986,7 +23312,9 @@
                   "no_window",
                   "unverified",
                   "failed",
-                  "closing"
+                  "closing",
+                  "installed",
+                  "uninstalled"
                 ]
               },
               {
@@ -22092,6 +24420,141 @@
               "result"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "machine": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "run": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "subject": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "running",
+                  "done",
+                  "failed",
+                  "timed_out",
+                  "not_supported",
+                  "cancelled",
+                  "unknown"
+                ]
+              },
+              "startedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "endedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "by": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "error": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{0,63}$"
+                      },
+                      "message": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      "details": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 1000
+                        }
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "message"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "const": "changes"
+              },
+              "result": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/KeptFile"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "machine",
+              "run",
+              "subject",
+              "state",
+              "startedAt",
+              "endedAt",
+              "by",
+              "error",
+              "kind",
+              "result"
+            ],
+            "additionalProperties": false
           }
         ]
       },
@@ -22697,7 +25160,9 @@
                   "no_window",
                   "unverified",
                   "failed",
-                  "closing"
+                  "closing",
+                  "installed",
+                  "uninstalled"
                 ]
               },
               {

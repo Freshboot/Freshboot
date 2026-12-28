@@ -41,6 +41,8 @@ const (
 	// calmTime is how long a new desktop is watched for windows that nobody
 	// asked for.
 	calmTime = 15 * time.Second
+	// testName is the computer name of the copy that the clean list is from.
+	testName = "FB-TEST"
 	// seedImage is the CD that a system is installed with.
 	seedImage = "seed.iso"
 )
@@ -112,7 +114,8 @@ func (r *Runner) Make(job *systems.Job) ([]systems.Step, func()) {
 		{ID: "check", Message: "Checking that everything works", Do: b.check},
 		{ID: "compact", Message: "Making the disk small", Do: b.compact, Lasts: true},
 		{ID: "save", Message: "Waiting until it is quiet, then saving it", Do: b.save},
-		{ID: "test", Message: "Trying a copy", Do: b.test},
+		{ID: "test", Message: "Trying a copy", Do: b.test, Lasts: true},
+		{ID: "learn", Message: "Learning what changes by itself", Do: b.learn},
 	}, b.end
 }
 
@@ -435,13 +438,9 @@ func (b *build) test(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
-	name := protocol.ID("test-" + string(b.job.Definition.ID))
 	started := time.Now()
 	var traffic systems.Traffic
-	m, err := b.runner.open(ctx, image, host.Spec{
-		Name: name, System: b.job.Definition.System(), Size: b.job.Definition.Sizes[0], Display: savedDisplay,
-		Network: internet, Log: traffic.Add,
-	})
+	m, err := b.runner.open(ctx, image, b.runner.copySpec(b.job, "test-", traffic.Add))
 	if err != nil {
 		return err
 	}
@@ -453,7 +452,7 @@ func (b *build) test(ctx context.Context) (err error) {
 		_ = session.Close() // Closing the machine is what counts.
 		err = errors.Join(err, m.Close())
 	}()
-	if err := m.Ready(ctx, host.Setup{Name: "FB-TEST", Display: savedDisplay}); err != nil {
+	if err := m.Ready(ctx, host.Setup{Name: testName, Display: savedDisplay}); err != nil {
 		return err
 	}
 	picture, err := session.Screenshot(ctx)
@@ -496,6 +495,14 @@ func (b *build) test(ctx context.Context) (err error) {
 	}
 	b.job.Progress(-1, "Listing what a clean machine has")
 	return b.cleanList(ctx, m.helper)
+}
+
+func (b *build) learn(ctx context.Context) error {
+	image, err := b.image()
+	if err != nil {
+		return err
+	}
+	return b.runner.learn(ctx, b.job, image)
 }
 
 func (b *build) cleanList(ctx context.Context, link *helper.Link) error {

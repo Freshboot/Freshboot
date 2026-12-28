@@ -2,9 +2,12 @@ package guest
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -12,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Freshboot/Freshboot/go/internal/helper"
@@ -22,45 +26,40 @@ import (
 // folders where people and programs keep settings are read at all.
 const maxHashed = 64 << 10
 
+// walkers is how many folders are read at the same time. Most of the time goes
+// into waiting for the disk.
+const walkers = 4
+
 // takeInventory sends the list of everything in the system. It reads the names
 // and dates of all files, so it takes some seconds.
 func takeInventory(c *call) (any, error) {
 	c.listen()
-	// It must not slow down the person who uses the machine.
-	defer goLast()()
-	var items []inventory.Item
-	for _, part := range inventoryParts {
-		found, err := part(c.ctx)
-		if err != nil {
-			return nil, err
-		}
-		items = append(items, found...)
+	var work sync.WaitGroup
+	found := make([][]inventory.Item, len(inventoryParts)+1)
+	problems := make([]error, len(found))
+	take := func(at int, do func() ([]inventory.Item, error)) {
+		work.Go(func() {
+			// It must not slow down the person who uses the machine.
+			defer goLast()()
+			found[at], problems[at] = do()
+		})
 	}
+	for i, part := range inventoryParts {
+		take(i, func() ([]inventory.Item, error) { return part(c.ctx) })
+	}
+	take(len(inventoryParts), func() ([]inventory.Item, error) { return walk(c.ctx, inventoryRoot) })
+	work.Wait()
+	if err := errors.Join(problems...); err != nil {
+		return nil, err
+	}
+	items := slices.Concat(found...)
 	slices.SortStableFunc(items, inventory.Compare)
 	// Two programs can give the same thing twice.
 	items = slices.CompactFunc(items, func(a, b inventory.Item) bool { return inventory.Compare(a, b) == 0 })
 
 	out := bufio.NewWriterSize(c.output(helper.KindData), helper.MaxData)
 	list := inventory.NewWriter(out)
-	other := 0
-	before := func(item inventory.Item) error {
-		for ; other < len(items) && inventory.Compare(items[other], item) < 0; other++ {
-			if err := list.Write(items[other]); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	err := walk(c.ctx, inventoryRoot, func(item inventory.Item) error {
-		if err := before(item); err != nil {
-			return err
-		}
-		return list.Write(item)
-	})
-	if err != nil {
-		return nil, err
-	}
-	for _, item := range items[other:] {
+	for _, item := range items {
 		if err := list.Write(item); err != nil {
 			return nil, err
 		}
@@ -71,57 +70,80 @@ func takeInventory(c *call) (any, error) {
 	return nil, out.Flush()
 }
 
-// walk goes through every file on the disk of a folder, in the order of a list.
-func walk(ctx context.Context, from string, each func(inventory.Item) error) error {
+// walk goes through every file on the disk of a folder.
+func walk(ctx context.Context, from string) (items []inventory.Item, err error) {
 	root, err := os.Lstat(from)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var folder func(path string) error
-	folder = func(path string) error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		entries, err := os.ReadDir(path)
-		if err != nil && len(entries) == 0 {
-			return nil //nolint:nilerr // It may be gone, or nobody may read it.
-		}
-		for _, entry := range entries {
-			info, err := entry.Info()
-			if err != nil {
-				continue
-			}
-			name := filepath.Join(path, entry.Name())
-			if skipInventory(name, info, root) {
-				continue
-			}
-			item := inventory.Item{Kind: inventory.File, Name: name, Mode: unixMode(info.Mode())}
-			switch {
-			case info.IsDir():
-				item.Kind = inventory.Folder
-			case info.Mode()&fs.ModeSymlink != 0:
-				item.Kind = inventory.Link
-				item.Value, _ = os.Readlink(name)
-			case info.Mode().IsRegular():
-				item.Size, item.Time = info.Size(), info.ModTime().UnixMilli()
-				if item.Size <= maxHashed && hasSettings(name) {
-					item.Hash = hashFile(name)
+	var (
+		mu    sync.Mutex
+		news  = sync.NewCond(&mu)
+		left  = []string{from}
+		busy  int
+		tasks sync.WaitGroup
+	)
+	for range walkers {
+		tasks.Go(func() {
+			defer goLast()()
+			mu.Lock()
+			defer mu.Unlock()
+			for {
+				for len(left) == 0 && busy > 0 {
+					news.Wait()
 				}
-			default:
-				continue // Sockets and devices.
-			}
-			if err := each(item); err != nil {
-				return err
-			}
-			if item.Kind == inventory.Folder {
-				if err := folder(name); err != nil {
-					return err
+				if len(left) == 0 || ctx.Err() != nil {
+					news.Broadcast()
+					return
 				}
+				folder := left[len(left)-1]
+				left = left[:len(left)-1]
+				busy++
+				mu.Unlock()
+				found, below := readFolder(folder, root)
+				mu.Lock()
+				busy--
+				items, left = append(items, found...), append(left, below...)
+				news.Broadcast()
 			}
-		}
-		return nil
+		})
 	}
-	return folder(from)
+	tasks.Wait()
+	return items, ctx.Err()
+}
+
+// readFolder gives what is in a folder, and the folders in it.
+func readFolder(path string, root fs.FileInfo) (items []inventory.Item, folders []string) {
+	// It may be gone, or nobody may read it.
+	entries, _ := os.ReadDir(path)
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if err != nil {
+			continue
+		}
+		name := filepath.Join(path, entry.Name())
+		if skipInventory(name, info, root) {
+			continue
+		}
+		item := inventory.Item{Kind: inventory.File, Name: name, Mode: unixMode(info.Mode())}
+		switch {
+		case info.IsDir():
+			item.Kind = inventory.Folder
+			folders = append(folders, name)
+		case info.Mode()&fs.ModeSymlink != 0:
+			item.Kind = inventory.Link
+			item.Value, _ = os.Readlink(name)
+		case info.Mode().IsRegular():
+			item.Size, item.Time = info.Size(), info.ModTime().UnixMilli()
+			if item.Size <= maxHashed && hasSettings(name) {
+				item.Hash = hashFile(name)
+			}
+		default:
+			continue // Sockets and devices.
+		}
+		items = append(items, item)
+	}
+	return items, folders
 }
 
 func unixMode(mode fs.FileMode) uint32 {
@@ -166,4 +188,27 @@ func table(ctx context.Context, separator string, line ...string) [][]string {
 		}
 	}
 	return rows
+}
+
+// readSome gives a small file, and nothing for one that is large or gone.
+func readSome(path string) []byte {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = file.Close() }()
+	text, err := io.ReadAll(io.LimitReader(file, maxHashed+1))
+	if err != nil || len(text) > maxHashed {
+		return nil
+	}
+	return text
+}
+
+// certificateOf says who a certificate is for.
+func certificateOf(content []byte) string {
+	one, err := x509.ParseCertificate(content)
+	if err != nil {
+		return ""
+	}
+	return cmp.Or(one.Subject.CommonName, one.Subject.String())
 }

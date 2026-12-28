@@ -22,25 +22,48 @@ import (
 	"strings"
 )
 
-// Kinds of items. They come in the order of these letters.
+// Kinds of items. They come in the order of these letters. When a value has
+// several parts, there is a line for each, see Parts.
 const (
 	// Account is a user or group. The value has its members or its folder.
 	Account = 'A'
+	// Certificate is one that this system trusts. The value is who it is for.
+	Certificate = 'C'
+	// Environment is a variable for every program, or a file that sets some.
+	Environment = 'E'
 	// File, Folder and Link are named by their path. The value of a link is
 	// what it points to.
 	File   = 'F'
 	Folder = 'D'
 	Link   = 'L'
+	// Handler opens a kind of file or link. The parts of the name are what it
+	// opens, like ".txt", "mailto:" or "image/png", and who does. The value is
+	// the command.
+	Handler = 'H'
+	// Owner says which installed program a file belongs to, when the system
+	// knows that. The value is its name.
+	Owner = 'O'
 	// Package is installed software. The value is its version.
 	Package = 'P'
 	// Startup is what starts when somebody signs in. The value is the command.
 	Startup = 'R'
-	// Service is something that systemd or Windows can start. The value says if
-	// it does.
+	// Service is something that systemd or Windows can start. The parts of the
+	// value are when it starts, what it is (service, driver, timer, socket and
+	// so on), the account it runs as and the command.
 	Service = 'S'
+	// Task runs at some time. The parts of the value are if it is enabled, when,
+	// the account and the command.
+	Task = 'T'
 	// Setting is a value that is not in a file of its own.
 	Setting = 'V'
+	// Firewall is a rule of the firewall. The value is the rule.
+	Firewall = 'W'
+	// Extension is loaded by the desktop, like an entry in the menu of a file.
+	// The value is the program.
+	Extension = 'X'
 )
+
+const kinds = "ACDEFHLOPRSTVWX"
 
 // HashSize is how many bytes of a SHA-256 are kept.
 const HashSize = 16
@@ -71,6 +94,19 @@ func (i Item) place() byte {
 		return File
 	}
 	return i.Kind
+}
+
+// Parts puts the parts of a name or value together. None has a line break then.
+func Parts(parts ...string) string {
+	for i, part := range parts {
+		parts[i] = strings.Map(func(char rune) rune {
+			if char == '\n' || char == '\r' {
+				return ' '
+			}
+			return char
+		}, part)
+	}
+	return strings.Join(parts, "\n")
 }
 
 // Compare says which of two items comes first. A folder comes right before what
@@ -183,7 +219,7 @@ func (r *Reader) Next() (Item, error) {
 func parse(line string) (Item, error) {
 	var fields [7]string
 	parts := strings.Split(line, "\t")
-	if len(parts) < 2 || len(parts) > len(fields) || len(parts[0]) != 1 || !strings.Contains("ADFLPRSV", parts[0]) {
+	if len(parts) < 2 || len(parts) > len(fields) || len(parts[0]) != 1 || !strings.Contains(kinds, parts[0]) {
 		return Item{}, errList
 	}
 	copy(fields[:], parts)
