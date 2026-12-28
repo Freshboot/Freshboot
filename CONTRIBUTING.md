@@ -59,6 +59,18 @@ FRESHBOOT_KEY=<key> node e2e/apps/run.ts --url http://localhost:8400 --files /tm
 
 It downloads public apps into the folder of `--files`, about 2.5 GB for all of them. `e2e/apps/cases.ts` has the cases with what has to come out. `e2e/apps/changes.ts` takes the same options and checks the lists of what apps changed.
 
+To measure speed and look for leaks, start a container that nobody else uses, put `{"username", "password"}` of its admin in a file and run one of these on the same server. The top of each file has the other options.
+
+```bash
+node scripts/bench/speed.mjs --account admin.json --systems debian-13,windows-11
+node scripts/bench/apps.mjs --account admin.json debian-13=app.deb
+node scripts/bench/cost.mjs --account admin.json --container freshboot --systems debian-13
+node scripts/bench/break.mjs --account admin.json --container freshboot --system debian-13
+node scripts/bench/endure.mjs --account admin.json --container freshboot --hours 3
+```
+
+They open machines from a click to the first answer, install apps, count processor and memory, kill every program in every phase, and use machines for hours. "How long it takes" in ARCHITECTURE.md has our results.
+
 ## Making a change
 
 1. Fork the repo and create a branch from `main`.
