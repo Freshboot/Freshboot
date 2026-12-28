@@ -106,6 +106,8 @@ export const timeline = sqliteTable("timeline", {
   /** The time of a state as the host said it, to find out what is missing. */
   hostAt: text("host_at"),
   operationId: text("operation_id"),
+  /** The name of the key when an AI agent did it. */
+  agent: text(),
 });
 export type TimelineRow = typeof timeline.$inferSelect;
 

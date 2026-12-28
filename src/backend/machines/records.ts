@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { and, asc, eq, gt, isNull, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, or, type SQL } from "drizzle-orm";
 import type { z } from "zod";
 import type { PageQuery } from "../../types/api.ts";
 import type { MachineState } from "../../types/machines.ts";
@@ -16,6 +16,7 @@ import type { EventBus } from "../events/bus.ts";
 import type { HostRegistry } from "../hosts/registry.ts";
 import { Problem } from "../http/errors.ts";
 import type { Users } from "../users/users.ts";
+import { actingAgent } from "./agent.ts";
 import {
   machines,
   operations,
@@ -244,12 +245,42 @@ export class Records {
       .flatMap(({ state }) => state ?? []);
   }
 
+  /**
+   * What an agent did that leaves no other entry. It looks often, so with `once`
+   * the same text in a row is written one time.
+   */
+  agentNote(row: MachineRow, message: string, byId: string, once: boolean) {
+    if (once) {
+      const last = this.db
+        .select()
+        .from(timeline)
+        .where(eq(timeline.machineId, row.id))
+        .orderBy(desc(timeline.id))
+        .limit(1)
+        .get();
+      const same =
+        last?.what === "agent" &&
+        last.message === message &&
+        last.agent === actingAgent.getStore()?.name;
+      if (same) return;
+    }
+    const at = new Date().toISOString();
+    this.note(row, { what: "agent", at, endedAt: at, byId, message });
+  }
+
   note(row: MachineRow, note: Note): void {
+    const acting = actingAgent.getStore();
     const entry = this.db
       .insert(timeline)
-      .values({ ...note, machineId: row.id, run: row.run })
+      .values({
+        ...note,
+        machineId: row.id,
+        run: row.run,
+        ...(acting && note.byId === acting.userId && { agent: acting.name }),
+      })
       .returning()
       .get();
+    if (entry.agent !== null) acting?.noted.add(row.id);
     this.publishNotes(row, [entry]);
   }
 
@@ -339,6 +370,7 @@ export class Records {
       endedAt: row.endedAt,
       message: row.message,
       by: this.person(row.byId),
+      agent: row.agent,
       state: row.state,
       operation: operation && this.operationNews(operation),
     };

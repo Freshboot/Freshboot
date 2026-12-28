@@ -74,6 +74,8 @@ export function pass(data: Buffer, from: WebSocket, to: WebSocket) {
 export class Screens {
   private readonly parts: Parts;
   private readonly rooms = new Map<string, Room>();
+  /** Who last took control of a machine, and when. */
+  private readonly taken = new Map<string, { name: string; at: number }>();
   /** Who may have left their own text in the clipboard of a machine. */
   private readonly pasted = new Map<string, string>();
   private lastId = 0;
@@ -84,7 +86,10 @@ export class Screens {
     // Somebody may lose the right to look when a test becomes private.
     parts.records.news.on("changed", ({ id, endedAt }) => {
       this.checkRights(id);
-      if (endedAt !== null) this.pasted.delete(id);
+      if (endedAt !== null) {
+        this.pasted.delete(id);
+        this.taken.delete(id);
+      }
     });
   }
 
@@ -131,6 +136,18 @@ export class Screens {
         `${control.caller.name} is in control of this machine`,
       );
     }
+  }
+
+  /** Who controls the machine in a browser right now. */
+  controller(id: string): { name: string } | null {
+    const control = this.rooms.get(id)?.control;
+    return control ? { name: control.caller.name } : null;
+  }
+
+  /** Who took control of the machine in a browser since a time. */
+  takenSince(id: string, since: number): { name: string } | null {
+    const last = this.taken.get(id);
+    return last && last.at >= since ? { name: last.name } : null;
   }
 
   /** Text of this person went to the machine, and may be in its clipboard. */
@@ -309,6 +326,7 @@ export class Screens {
     if (next) next.asks = false;
     if (next?.caller.kind === "guest") this.clearClipboard(id, next);
     room.control = next;
+    if (next) this.taken.set(id, { name: next.caller.name, at: Date.now() });
     this.tellAll(id, room);
     this.parts.records.setLive(id, {
       control: next && { name: next.caller.name },

@@ -396,7 +396,7 @@ export class Machines {
         network: policy,
         limits: {
           lifetimeSeconds: row.lifetimeSeconds,
-          idleSeconds: this.idleSeconds,
+          idleSeconds: this.idleSeconds(test.setup),
         },
         record: test.setup.record && this.settings.get("results.record"),
         timeZone: test.setup.timeZone,
@@ -468,8 +468,9 @@ export class Machines {
     }
   }
 
-  private get idleSeconds(): number {
-    return this.settings.get("machines.idleMinutes") * 60;
+  private idleSeconds(setup: { idleSeconds?: number } | undefined): number {
+    const server = this.settings.get("machines.idleMinutes") * 60;
+    return Math.min(server, setup?.idleSeconds ?? server);
   }
 
   /**
@@ -588,7 +589,10 @@ export class Machines {
     const host = this.usable(row);
     await host.request("machine.limits", {
       machine: row.id,
-      limits: { lifetimeSeconds: seconds, idleSeconds: this.idleSeconds },
+      limits: {
+        lifetimeSeconds: seconds,
+        idleSeconds: this.idleSeconds(records.findTest(row.testId)?.setup),
+      },
     });
     const at = now();
     records.note(row, { what: "extend", at, endedAt: at, byId });

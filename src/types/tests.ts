@@ -51,6 +51,11 @@ export const TestSetup = z.object({
   record: z.boolean(),
   /** How long a machine may stay open. */
   lifetimeSeconds: Lifetime,
+  /**
+   * Closes a machine nobody uses for this long, set for tests opened with an
+   * API key. The limit of the server counts too.
+   */
+  idleSeconds: z.int().min(60).optional(),
   /** Like America/Chicago. */
   timeZone: z.string().max(64),
   /** Like en-US. */
@@ -410,6 +415,7 @@ export const TimelineEntry = z.object({
    * - lost: its host was gone from `at` to `endedAt`
    * - missing: its host came back without it
    * - note: a person wrote `message`
+   * - agent: an AI agent looked at it or used it, `message` says how
    */
   what: z.enum([
     "state",
@@ -421,12 +427,15 @@ export const TimelineEntry = z.object({
     "lost",
     "missing",
     "note",
+    "agent",
   ]),
   at: Time,
   /** When it was over, like the end of an install. Null while it lasts. */
   endedAt: Time.nullable(),
   message: Message.nullable(),
   by: Person.nullable(),
+  /** The name of the API key when an AI agent did it for `by`. */
+  agent: z.string().nullable(),
   state: MachineState.nullable(),
   operation: OperationNews.nullable(),
 });

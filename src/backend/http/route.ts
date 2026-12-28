@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import type { z } from "zod";
+import { Problem } from "./errors.ts";
 import type { Caller } from "../auth/permissions.ts";
 import type { Client } from "./addresses.ts";
 
@@ -35,6 +36,8 @@ interface RouteDescription {
   rawBody?: string;
   /** Each call costs a lot, so there is a lower limit on them. */
   heavy?: boolean;
+  /** The same for only some calls, told from the body. */
+  heavyIf?: (body: unknown) => boolean;
   /**
    * For the API description, where the shape alone makes an example that reads
    * wrong or that the server would turn down.
@@ -88,4 +91,18 @@ export function defineRoute<
   },
 ): Route {
   return route as Route;
+}
+
+/** Parses what a caller sent and says in words what is wrong with it. */
+export function read(
+  type: z.ZodType | undefined,
+  value: unknown,
+  where: string,
+) {
+  if (!type) return undefined;
+  const result = type.safeParse(value);
+  if (result.success) return result.data;
+  const issue = result.error.issues[0];
+  const at = [where, ...(issue?.path ?? [])].join(".");
+  throw new Problem("bad_request", `${at}: ${issue?.message ?? "is wrong"}`);
 }

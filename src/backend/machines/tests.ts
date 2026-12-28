@@ -408,6 +408,16 @@ export class Tests {
       setup.build === undefined
         ? null
         : this.withFiles(apps.getBuild(setup.build, owner, "see"));
+    // A test run again keeps nothing of how it was opened before.
+    const { idleSeconds: _, ...asked } = setup;
+    const kept: TestSetup =
+      owner.via.type === "key"
+        ? {
+            ...asked,
+            idleSeconds:
+              this.parts.settings.get("machines.keyIdleMinutes") * 60,
+          }
+        : asked;
     const row = atomic(records.db, () => {
       const test = records.db
         .insert(tests)
@@ -417,14 +427,14 @@ export class Tests {
           ownerId: owner.id,
           ownerName: records.person(owner.id)?.name ?? null,
           private: isPrivate,
-          setup,
+          setup: kept,
           createdAt: new Date().toISOString(),
           appId: build?.app.id ?? null,
           auto,
         })
         .returning()
         .get();
-      this.addTo(test, setup.systems, build, owner);
+      this.addTo(test, kept.systems, build, owner);
       return test;
     });
     this.follow(row.id);

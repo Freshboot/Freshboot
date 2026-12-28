@@ -172,7 +172,7 @@ const Limits = z.object({
   idleSeconds: Seconds.optional(),
 });
 
-const InputEvent = z.discriminatedUnion("type", [
+export const InputEvent = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("key"),
     /** A KeyboardEvent.code name, see keys.ts. */
@@ -210,6 +210,7 @@ const InputEvent = z.discriminatedUnion("type", [
     dy: z.int().min(-100).max(100),
   }),
 ]);
+export type InputEvent = z.infer<typeof InputEvent>;
 
 const MachineOnly = z.object({ machine: Id });
 
@@ -537,6 +538,9 @@ export const hostMethods = {
   "machine.elements": {
     params: MachineOnly,
     result: z.object({
+      /** The screen that the positions are on. */
+      width: z.int().nonnegative(),
+      height: z.int().nonnegative(),
       elements: z.array(ScreenElement).max(MAX_ELEMENTS),
       /** More were there than fit. */
       more: z.boolean(),

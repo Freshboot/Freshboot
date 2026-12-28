@@ -193,7 +193,9 @@ var plain = map[string]bool{"window": true, "text": true, "list": true, "menu": 
 
 // trimElements keeps what can be seen and is worth telling, cut to the screen.
 func trimElements(found protocol.ElementsResult, screen image.Rectangle) protocol.ElementsResult {
-	result := protocol.ElementsResult{Elements: []protocol.Element{}, More: found.More}
+	result := protocol.ElementsResult{
+		Width: screen.Dx(), Height: screen.Dy(), Elements: []protocol.Element{}, More: found.More,
+	}
 	seen := map[protocol.Element]bool{}
 	for _, one := range found.Elements {
 		area := image.Rect(one.X, one.Y, one.X+max(0, one.Width), one.Y+max(0, one.Height)).Intersect(screen)

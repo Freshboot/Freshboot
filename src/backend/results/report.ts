@@ -118,12 +118,13 @@ function happened(entry: TimelineEntry): string {
       network: "Network changed",
       lost: "Host lost",
       missing: "Missing on its host",
+      agent: "AI agent",
       state: "",
       operation: "",
     };
     text = [words[what], message ?? ""].filter(Boolean).join(": ");
   }
-  return `<tr><td>${time(entry.at)}</td><td class="wrap">${escape(text)}</td><td>${escape(by?.name ?? "")}</td></tr>`;
+  return `<tr><td>${time(entry.at)}</td><td class="wrap">${escape(text)}</td><td>${escape([by?.name, entry.agent && `AI agent (${entry.agent})`].filter(Boolean).join(", "))}</td></tr>`;
 }
 
 function network({ mode, conditions }: Machine["network"]): string {

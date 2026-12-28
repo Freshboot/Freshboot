@@ -34,6 +34,11 @@ export const Settings = z.object({
   "machines.maxMinutes": z.int().min(1).max(43_200),
   /** A machine nobody uses for this long is closed. */
   "machines.idleMinutes": z.int().min(1).max(43_200),
+  /**
+   * The same for machines opened with an API key, like by an AI agent, when it
+   * is less. So they don't stay when the script or agent is gone.
+   */
+  "machines.keyIdleMinutes": z.int().min(1).max(43_200),
   /** The same for people who are no admins, when it is less. */
   "members.perPerson": z.int().min(1).max(1000).nullable(),
   "members.maxMinutes": z.int().min(1).max(43_200).nullable(),
@@ -100,6 +105,7 @@ export const defaultSettings: Settings = {
   "machines.total": 50,
   "machines.maxMinutes": 120,
   "machines.idleMinutes": 20,
+  "machines.keyIdleMinutes": 10,
   "members.perPerson": null,
   "members.maxMinutes": null,
   "members.maxMemoryMb": null,

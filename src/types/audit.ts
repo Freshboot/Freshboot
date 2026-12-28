@@ -24,6 +24,7 @@ export const auditActions = [
   "invite.deleted",
   "key.created",
   "key.deleted",
+  "agent.called",
   "settings.changed",
   "sso_provider.changed",
   "sso_provider.deleted",

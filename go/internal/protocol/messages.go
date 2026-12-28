@@ -465,6 +465,9 @@ const (
 
 // ElementsResult is what is on the screen as text.
 type ElementsResult struct {
+	// The screen that the positions are on. The host fills it in.
+	Width    int       `json:"width"`
+	Height   int       `json:"height"`
 	Elements []Element `json:"elements"`
 	// More were there than fit.
 	More bool `json:"more"`

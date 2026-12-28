@@ -7,6 +7,7 @@ import { keyRoutes } from "../auth/routes/keys.ts";
 import { myRoutes } from "../auth/routes/me.ts";
 import { eventRoutes } from "../events/routes/events.ts";
 import { followRoutes } from "../follow/routes/follow.ts";
+import { mcpRoute } from "../mcp/route.ts";
 import { fileRoutes } from "../files/routes/files.ts";
 import { hostRoutes } from "../hosts/routes/hosts.ts";
 import { joinRoutes } from "../hosts/routes/joins.ts";
@@ -64,6 +65,8 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
     ...shareRoutes(services),
     ...guestRoutes(services),
   ];
+  // Its tools call the other routes.
+  routes.push(mcpRoute(services, rules, routes));
   let description: ReturnType<typeof describeApi> | undefined;
   routes.push(
     defineRoute({

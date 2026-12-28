@@ -6,14 +6,13 @@ import express, {
   type Express,
   type RequestHandler,
 } from "express";
-import { z } from "zod";
 import { log } from "../log.ts";
 import type { Gate } from "../auth/gate.ts";
 import { assertAccess, ruleFor, type Rules } from "./authz.ts";
 import { Problem } from "./errors.ts";
 import { securityHeaders } from "./headers.ts";
 import { heavyLimit, looseLimit, strictLimit } from "./limits.ts";
-import type { Route } from "./route.ts";
+import { read, type Route } from "./route.ts";
 
 interface AppParts {
   routes: Route[];
@@ -21,16 +20,6 @@ interface AppParts {
   gate: Gate;
   /** Folder of the built UI. */
   ui: string | null;
-}
-
-/** Parses what a caller sent and says in words what is wrong with it. */
-function read(type: z.ZodType | undefined, value: unknown, where: string) {
-  if (!type) return undefined;
-  const result = type.safeParse(value);
-  if (result.success) return result.data;
-  const issue = result.error.issues[0];
-  const at = [where, ...(issue?.path ?? [])].join(".");
-  throw new Problem("bad_request", `${at}: ${issue?.message ?? "is wrong"}`);
 }
 
 function handler(route: Route, rules: Rules, gate: Gate) {
@@ -77,6 +66,10 @@ const onError: ErrorRequestHandler = (error, req, res, _next) => {
   if (problem.retryAfterSeconds !== undefined && !res.headersSent) {
     res.set("Retry-After", String(problem.retryAfterSeconds));
   }
+  // MCP clients look for it when they are not signed in.
+  if (req.path === "/mcp" && problem.status === 401 && !res.headersSent) {
+    res.set("WWW-Authenticate", "Bearer");
+  }
   if (res.headersSent) res.destroy();
   else res.status(problem.status).json({ error: problem.body });
 };
@@ -113,15 +106,25 @@ export function createApp({ routes, rules, gate, ui }: AppParts): Express {
   const small = compression();
   for (const route of routes) {
     const method = route.method.toLowerCase() as Lowercase<Route["method"]>;
+    const { heavyIf } = route;
+    const before: RequestHandler[] = route.heavy ? [heavy] : [];
+    if (heavyIf) {
+      before.push((req, res, next) =>
+        heavyIf(req.body) ? heavy(req, res, next) : next(),
+      );
+    }
     // Events and files go out as they are.
-    const before = [
-      ...(route.heavy ? [heavy] : []),
-      ...(route.raw ? [] : [small]),
-    ];
+    if (!route.raw) before.push(small);
     app[method](route.path, ...before, handler(route, rules, gate));
   }
   app.use("/api", () => {
     throw new Problem("not_found", "There is no such route");
+  });
+  // It has no sessions, so there is nothing to GET or to DELETE.
+  app.use((req, res, next) => {
+    if (req.path !== "/mcp") return next();
+    res.set("Allow", "POST");
+    res.status(405).end();
   });
   if (ui) {
     app.use(small);

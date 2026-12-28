@@ -5366,6 +5366,11 @@
                       "minimum": 1,
                       "maximum": 43200
                     },
+                    "machines.keyIdleMinutes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 43200
+                    },
                     "members.perPerson": {
                       "anyOf": [
                         {
@@ -5531,6 +5536,7 @@
                     "machines.total",
                     "machines.maxMinutes",
                     "machines.idleMinutes",
+                    "machines.keyIdleMinutes",
                     "members.perPerson",
                     "members.maxMinutes",
                     "members.maxMemoryMb",
@@ -5568,6 +5574,7 @@
                   "machines.total": 1,
                   "machines.maxMinutes": 1,
                   "machines.idleMinutes": 1,
+                  "machines.keyIdleMinutes": 1,
                   "members.perPerson": 1,
                   "members.maxMinutes": 1,
                   "members.maxMemoryMb": 128,
@@ -5698,6 +5705,11 @@
                     "maximum": 43200
                   },
                   "machines.idleMinutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 43200
+                  },
+                  "machines.keyIdleMinutes": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 43200
@@ -5870,6 +5882,7 @@
                 "machines.total": 1,
                 "machines.maxMinutes": 1,
                 "machines.idleMinutes": 1,
+                "machines.keyIdleMinutes": 1,
                 "members.perPerson": 1,
                 "members.maxMinutes": 1,
                 "members.maxMemoryMb": 128,
@@ -5965,6 +5978,11 @@
                       "maximum": 43200
                     },
                     "machines.idleMinutes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 43200
+                    },
+                    "machines.keyIdleMinutes": {
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 43200
@@ -6134,6 +6152,7 @@
                     "machines.total",
                     "machines.maxMinutes",
                     "machines.idleMinutes",
+                    "machines.keyIdleMinutes",
                     "members.perPerson",
                     "members.maxMinutes",
                     "members.maxMemoryMb",
@@ -6171,6 +6190,7 @@
                   "machines.total": 1,
                   "machines.maxMinutes": 1,
                   "machines.idleMinutes": 1,
+                  "machines.keyIdleMinutes": 1,
                   "members.perPerson": 1,
                   "members.maxMinutes": 1,
                   "members.maxMemoryMb": 128,
@@ -6218,7 +6238,7 @@
         "x-codeSamples": [
           {
             "lang": "Shell",
-            "source": "curl \"$FRESHBOOT_URL/api/v1/settings\" -X PATCH \\\n  -H \"Authorization: Bearer $FRESHBOOT_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"server.publicUrl\":\"https://example.com\",\"sessions.idleDays\":1,\"sessions.maxDays\":1,\"auth.passwords\":false,\"auth.codeRoles\":[\"viewer\"],\"auth.codeAfterSso\":false,\"machines.perPerson\":1,\"machines.total\":1,\"machines.maxMinutes\":1,\"machines.idleMinutes\":1,\"members.perPerson\":1,\"members.maxMinutes\":1,\"members.maxMemoryMb\":128,\"members.windows\":false,\"members.links\":false,\"members.shareOutside\":false,\"network.mode\":\"internet\",\"network.allow\":[{\"address\":\"address\",\"ports\":[1],\"app\":\"p_2Lm7QwRt9xKc4VbN\"}],\"network.block\":[\"network.block\"],\"apps.maxFileMb\":1,\"apps.maxStorageGb\":1,\"apps.pullRequestDays\":1,\"links.allow\":[\"links.allow\"],\"systems.monthlyUpdates\":false,\"results.record\":false,\"results.keepDays\":1,\"results.maxStorageGb\":1,\"sharing.guests\":false,\"sharing.freshForAnyone\":false,\"sharing.maxDays\":1,\"audit.keepDays\":30}'"
+            "source": "curl \"$FRESHBOOT_URL/api/v1/settings\" -X PATCH \\\n  -H \"Authorization: Bearer $FRESHBOOT_TOKEN\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"server.publicUrl\":\"https://example.com\",\"sessions.idleDays\":1,\"sessions.maxDays\":1,\"auth.passwords\":false,\"auth.codeRoles\":[\"viewer\"],\"auth.codeAfterSso\":false,\"machines.perPerson\":1,\"machines.total\":1,\"machines.maxMinutes\":1,\"machines.idleMinutes\":1,\"machines.keyIdleMinutes\":1,\"members.perPerson\":1,\"members.maxMinutes\":1,\"members.maxMemoryMb\":128,\"members.windows\":false,\"members.links\":false,\"members.shareOutside\":false,\"network.mode\":\"internet\",\"network.allow\":[{\"address\":\"address\",\"ports\":[1],\"app\":\"p_2Lm7QwRt9xKc4VbN\"}],\"network.block\":[\"network.block\"],\"apps.maxFileMb\":1,\"apps.maxStorageGb\":1,\"apps.pullRequestDays\":1,\"links.allow\":[\"links.allow\"],\"systems.monthlyUpdates\":false,\"results.record\":false,\"results.keepDays\":1,\"results.maxStorageGb\":1,\"sharing.guests\":false,\"sharing.freshForAnyone\":false,\"sharing.maxDays\":1,\"audit.keepDays\":30}'"
           }
         ]
       }
@@ -6300,6 +6320,7 @@
                 "invite.deleted",
                 "key.created",
                 "key.deleted",
+                "agent.called",
                 "settings.changed",
                 "sso_provider.changed",
                 "sso_provider.deleted",
@@ -6506,6 +6527,7 @@
                 "invite.deleted",
                 "key.created",
                 "key.deleted",
+                "agent.called",
                 "settings.changed",
                 "sso_provider.changed",
                 "sso_provider.deleted",
@@ -9339,6 +9361,7 @@
                         },
                         "record": false,
                         "lifetimeSeconds": 60,
+                        "idleSeconds": 60,
                         "timeZone": "America/Chicago",
                         "locale": "en-US",
                         "host": "builtin"
@@ -9693,6 +9716,7 @@
                     },
                     "record": false,
                     "lifetimeSeconds": 60,
+                    "idleSeconds": 60,
                     "timeZone": "America/Chicago",
                     "locale": "en-US",
                     "host": "builtin"
@@ -9891,6 +9915,7 @@
                     },
                     "record": false,
                     "lifetimeSeconds": 60,
+                    "idleSeconds": 60,
                     "timeZone": "America/Chicago",
                     "locale": "en-US",
                     "host": "builtin"
@@ -10116,6 +10141,7 @@
                     },
                     "record": false,
                     "lifetimeSeconds": 60,
+                    "idleSeconds": 60,
                     "timeZone": "America/Chicago",
                     "locale": "en-US",
                     "host": "builtin"
@@ -10455,6 +10481,7 @@
                       },
                       "record": false,
                       "lifetimeSeconds": 60,
+                      "idleSeconds": 60,
                       "timeZone": "America/Chicago",
                       "locale": "en-US",
                       "host": "builtin"
@@ -10848,6 +10875,7 @@
                     },
                     "record": false,
                     "lifetimeSeconds": 60,
+                    "idleSeconds": 60,
                     "timeZone": "America/Chicago",
                     "locale": "en-US",
                     "host": "builtin"
@@ -11046,6 +11074,7 @@
                     },
                     "record": false,
                     "lifetimeSeconds": 60,
+                    "idleSeconds": 60,
                     "timeZone": "America/Chicago",
                     "locale": "en-US",
                     "host": "builtin"
@@ -11265,6 +11294,7 @@
                         "id": "t_4kQ9sVbJ1pZm6XeA",
                         "name": "Release check"
                       },
+                      "agent": "agent",
                       "state": {
                         "machine": "m_8JcVQxA7rWp3nKdT",
                         "run": 1,
@@ -11629,6 +11659,7 @@
                     },
                     "record": false,
                     "lifetimeSeconds": 60,
+                    "idleSeconds": 60,
                     "timeZone": "America/Chicago",
                     "locale": "en-US",
                     "host": "builtin"
@@ -14527,6 +14558,11 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 3
+                            },
+                            "holdMs": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 10000
                             }
                           },
                           "required": [
@@ -14559,6 +14595,76 @@
                             "type",
                             "x",
                             "y"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "drag"
+                            },
+                            "x": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "y": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "toX": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "toY": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "button": {
+                              "type": "string",
+                              "enum": [
+                                "left",
+                                "middle",
+                                "right"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "x",
+                            "y",
+                            "toX",
+                            "toY",
+                            "button"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "button"
+                            },
+                            "name": {
+                              "type": "string",
+                              "enum": [
+                                "back",
+                                "home",
+                                "recents",
+                                "volume_up",
+                                "volume_down",
+                                "power",
+                                "rotate"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "name"
                           ]
                         },
                         {
@@ -24601,6 +24707,7 @@
                     },
                     "record": false,
                     "lifetimeSeconds": 60,
+                    "idleSeconds": 60,
                     "timeZone": "America/Chicago",
                     "locale": "en-US",
                     "host": "builtin"
@@ -29058,6 +29165,49 @@
         ]
       }
     },
+    "/mcp": {
+      "post": {
+        "operationId": "postMcp",
+        "tags": [
+          "AI agents"
+        ],
+        "summary": "The Model Context Protocol, for AI agents",
+        "description": "Streamable HTTP, without sessions. Sign in with an API key as a bearer token. The tools do what the key may do.\n\nNeeds an account.\n\nOnly with an API key.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "source": "curl \"$FRESHBOOT_URL/mcp\" -X POST \\\n  -H \"Authorization: Bearer $FRESHBOOT_TOKEN\" \\\n  -o file"
+          }
+        ]
+      }
+    },
     "/api/v1/openapi.json": {
       "get": {
         "operationId": "getOpenapiJson",
@@ -30404,6 +30554,11 @@
             "minimum": 60,
             "maximum": 31536000
           },
+          "idleSeconds": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 9007199254740991
+          },
           "timeZone": {
             "type": "string",
             "maxLength": 64
@@ -31471,7 +31626,8 @@
               "network",
               "lost",
               "missing",
-              "note"
+              "note",
+              "agent"
             ]
           },
           "at": {
@@ -31524,6 +31680,12 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "agent": {
+            "type": [
+              "string",
+              "null"
             ]
           },
           "state": {
@@ -31687,6 +31849,7 @@
           "endedAt",
           "message",
           "by",
+          "agent",
           "state",
           "operation"
         ],

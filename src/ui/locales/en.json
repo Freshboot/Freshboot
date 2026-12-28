@@ -1155,6 +1155,7 @@
     "lost": "Host not connected",
     "missing": "The host came back without it",
     "by": "by {{name}}",
+    "byAgent": "by {{name}} through an AI agent ({{agent}})",
     "took": "took {{time}}",
     "kind": {
       "install": "Install {{name}}",
@@ -1167,6 +1168,7 @@
       "changes": "Look what changed"
     },
     "window": "Window: {{title}}",
+    "agent": "AI agent",
     "note": "Note",
     "jump": "Show {{time}} in the video and log"
   },

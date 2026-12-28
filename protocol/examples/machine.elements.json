@@ -14,6 +14,8 @@
       "type": "response",
       "id": "s_73",
       "result": {
+        "width": 1280,
+        "height": 800,
         "elements": [
           {
             "role": "window",

@@ -93,7 +93,16 @@ export function Activity({
               ? Date.parse(entry.endedAt) - Date.parse(entry.at)
               : 0;
           const extra = [
-            ...(entry.by ? [t("activity.by", { name: entry.by.name })] : []),
+            ...(entry.by
+              ? [
+                  entry.agent
+                    ? t("activity.byAgent", {
+                        name: entry.by.name,
+                        agent: entry.agent,
+                      })
+                    : t("activity.by", { name: entry.by.name }),
+                ]
+              : []),
             ...(took >= WORTH_SAYING_MS
               ? [t("activity.took", { time: formatDuration(took) })]
               : []),

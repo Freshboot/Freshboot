@@ -1,5 +1,6 @@
 {
   "routes": {
+    "POST /mcp": { "access": "viewer", "note": "Only with an API key" },
     "GET /api/v1/health": {
       "access": "public"
     },
