@@ -94,8 +94,9 @@ Maintainers only. [release.yml](.github/workflows/release.yml) is started by han
 
 1. Give `package.json`, `package-lock.json` and `openapi.json` the same version, and put it as the top heading of `CHANGELOG.md`. Run `npm run openapi:release`, so `openapi.released.json` is the API of this version. The versions in `THIRD_PARTY.md` have to match the Dockerfiles.
 2. Check it here with `node scripts/release/check.mjs <version>`.
-3. Once CI is green for the commit, run `gh workflow run release.yml -f version=<version>` and look at the artifacts.
-4. Run it again with `-f dry_run=false` and approve it in the environment `release`.
+3. Attack the image from inside real Debian, Windows and Android machines, see [e2e/hostile](e2e/hostile/README.md). It has to end with "Everything a machine must not reach was blocked".
+4. Once CI is green for the commit, run `gh workflow run release.yml -f version=<version>` and look at the artifacts.
+5. Run it again with `-f dry_run=false` and approve it in the environment `release`.
 
 To gather the files of a release on your own computer:
 
