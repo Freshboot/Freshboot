@@ -252,12 +252,11 @@ test("files go in and come out", async ({ stack, page }) => {
 });
 
 test("only what shows is streamed", async ({ stack, page }) => {
-  const sockets = new Set<string>();
+  const sockets = new Set<object>();
   page.on("websocket", (socket) => {
-    const url = socket.url();
-    if (!url.includes("/screen")) return;
-    sockets.add(url);
-    socket.on("close", () => sockets.delete(url));
+    if (!socket.url().includes("/screen")) return;
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
   });
   const { test: made } = await openTest(stack, ["debian-13", "windows-11"]);
   await page.goto(`/tests/${made.id}`);
