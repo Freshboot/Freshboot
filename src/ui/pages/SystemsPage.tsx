@@ -54,6 +54,7 @@ type State = Readiness | "updating" | "update_failed";
 const TONES: Record<State, StatusTone> = {
   ready: "ok",
   building: "info",
+  waiting: "idle",
   updating: "info",
   failed: "bad",
   update_failed: "warn",

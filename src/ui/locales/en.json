@@ -398,6 +398,7 @@
       "title": "State",
       "ready": "Ready",
       "building": "Building",
+      "waiting": "Waiting to build",
       "failed": "Build failed",
       "not_built": "Not built",
       "no_host": "No host connected",

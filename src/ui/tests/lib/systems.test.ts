@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
-import { lowDisk, type SystemHost } from "@/lib/systems";
+import { lowDisk, readiness, type SystemHost } from "@/lib/systems";
 import type { Host } from "@/types/api";
+import type { SystemOffer } from "@/types/tests";
 
 const on = [
   { id: "a", name: "Berlin" },
@@ -22,4 +23,19 @@ it("names the hosts with too little disk for a build", () => {
 it("says nothing when it does not know", () => {
   expect(lowDisk({}, on, known)).toEqual([]);
   expect(lowDisk({ buildMb: 45_000 }, on, null)).toEqual([]);
+});
+
+it("does not say building before a host has room for it", () => {
+  const offer = (...steps: string[]) =>
+    ({
+      available: false,
+      hosts: steps.map((step) => ({
+        connected: true,
+        enabled: true,
+        state: "building",
+        build: { step },
+      })),
+    }) as unknown as SystemOffer;
+  expect(readiness(offer("wait"))).toBe("waiting");
+  expect(readiness(offer("wait", "install"))).toBe("building");
 });
