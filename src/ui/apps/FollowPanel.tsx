@@ -11,6 +11,7 @@ import { live } from "@/data/live";
 import { useLoad } from "@/data/use-load";
 import { ask, send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
+import { readiness } from "@/lib/systems";
 import { dateTime } from "@/lib/time";
 import { Waiting } from "@/pages/Waiting";
 import { attempt } from "@/settings/save";
@@ -184,6 +185,11 @@ function FollowForm({
                       }
                     />
                     {system.name}
+                    {readiness(system) !== "ready" && (
+                      <span className="text-small text-fg-dim">
+                        {t(`systems.state.${readiness(system)}`)}
+                      </span>
+                    )}
                   </label>
                 ))}
               </div>

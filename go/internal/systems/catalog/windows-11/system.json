@@ -10,6 +10,7 @@
   ],
   "diskGb": 64,
   "buildGb": 45,
+  "resultGb": 16,
   "account": { "user": "user", "password": "freshboot" },
   "licenses": ["windows"],
   "note": "Windows comes from Microsoft and is not activated",

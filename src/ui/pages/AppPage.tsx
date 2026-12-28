@@ -135,7 +135,7 @@ export function AppPage({ id }: { id: string }) {
             <div className="flex min-w-0 items-center gap-2">
               <AppIcon app={one} />
               <span className="min-w-0 flex-1 truncate font-strong">
-                {one.name}
+                {t("apps.builds")}
               </span>
               {change && (
                 <AddButton

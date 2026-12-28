@@ -84,7 +84,8 @@ function HostForm({ host, onClose }: { host: Host; onClose: () => void }) {
   );
 }
 
-/** How much room there is for machines. Nobody knows while it is not connected. */
+/** How much room there is for machines, without what the server keeps for itself
+ * and what is claimed. Nobody knows while it is not connected. */
 function Usage({ host }: { host: Host }) {
   const { t } = useTranslation();
   const { facts, health } = host;
@@ -93,7 +94,7 @@ function Usage({ host }: { host: Host }) {
     <Meter
       label={t(`hosts.use.${id}`)}
       percent={all ? (100 * (all - free)) / all : null}
-      value={t("hosts.use.free", { free: size(free), all: size(all) })}
+      value={t("hosts.use.room", { free: size(free) })}
     />
   );
   return (

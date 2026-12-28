@@ -487,6 +487,7 @@
       "cpu": "Processor",
       "memory": "Memory",
       "disk": "Disk",
+      "room": "{{free}} for machines",
       "free": "{{free}} of {{all}} free"
     },
     "remove": {
@@ -701,7 +702,7 @@
     "server": {
       "address": "Address",
       "publicUrl": "Public address",
-      "publicUrlHint": "Where people open Freshboot. Used in invite and reset links",
+      "publicUrlHint": "Where people open Freshboot. Used in every link it makes",
       "sessions": "Sign in sessions",
       "idleDays": "Unused days",
       "idleDaysHint": "A session nobody uses this long ends",

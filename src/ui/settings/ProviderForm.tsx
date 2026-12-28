@@ -34,6 +34,10 @@ function freeId(taken: string[]): string {
   }
 }
 
+/** The result of a test comes in below everything else. */
+const bringIntoView = (box: HTMLElement | null) =>
+  box?.scrollIntoView?.({ block: "nearest" });
+
 const RESULTS = { ok: "ok", failed: "error", unknown: "neutral" } as const;
 
 /** Adds or changes one server people can sign in at. */
@@ -214,22 +218,24 @@ export function ProviderForm({
         ))}
       </SectionCard>
       {tested && (
-        <SectionCard title={t("sso.testResult")}>
-          <Facts
-            className="-m-3"
-            facts={tested.checks.map(({ check, result, message }) => ({
-              label: t(`sso.checks.${check}`),
-              value: (
-                <span className="flex flex-wrap items-center gap-2 whitespace-normal wrap-anywhere py-1">
-                  <Badge variant={RESULTS[result]}>
-                    {t(`sso.results.${result}`)}
-                  </Badge>
-                  <span>{message}</span>
-                </span>
-              ),
-            }))}
-          />
-        </SectionCard>
+        <div ref={bringIntoView}>
+          <SectionCard title={t("sso.testResult")}>
+            <Facts
+              className="-m-3"
+              facts={tested.checks.map(({ check, result, message }) => ({
+                label: t(`sso.checks.${check}`),
+                value: (
+                  <span className="flex flex-wrap items-center gap-2 whitespace-normal wrap-anywhere py-1">
+                    <Badge variant={RESULTS[result]}>
+                      {t(`sso.results.${result}`)}
+                    </Badge>
+                    <span>{message}</span>
+                  </span>
+                ),
+              }))}
+            />
+          </SectionCard>
+        </div>
       )}
       <div role="status" className="sr-only">
         {tested && t("sso.tested")}

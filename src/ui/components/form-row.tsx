@@ -105,7 +105,9 @@ export function FormRow({
         <div
           className={cn(
             "flex min-w-0 flex-1 flex-col gap-1 [&>[data-slot=button]]:self-start",
-            !stacked && "@md:max-w-form-width",
+            // Plain text stands in line with its label, like a control does.
+            !stacked &&
+              "@md:max-w-form-width @md:[&>p]:min-h-control @md:[&>p]:content-center",
           )}
         >
           {single ? (

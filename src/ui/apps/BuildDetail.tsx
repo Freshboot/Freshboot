@@ -273,7 +273,10 @@ export function BuildDetail({
       : source.repo !== null
         ? [source.repo, source.tag].filter(Boolean).join(" @ ")
         : source.url;
-  const size = build.files.reduce((sum, file) => sum + (file.size ?? 0), 0);
+  // Files of a release that no system needs stay where they are.
+  const size = build.files
+    .filter(({ state }) => state !== "remote")
+    .reduce((sum, file) => sum + (file.size ?? 0), 0);
   const facts: Fact[] = [
     {
       label: t("apps.added"),

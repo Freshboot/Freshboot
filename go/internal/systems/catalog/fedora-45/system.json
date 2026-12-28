@@ -10,6 +10,7 @@
   ],
   "diskGb": 64,
   "buildGb": 20,
+  "resultGb": 9,
   "account": { "user": "user", "password": "freshboot" },
   "note": "Fedora is free software. It comes from fedoraproject.org",
   "supportEndsAt": "2027-12-08T00:00:00Z",

@@ -186,7 +186,7 @@ function AuditLog() {
               id: "time",
               header: t("audit.time"),
               cell: (entry) => dateTime(entry.time),
-              width: 205,
+              width: 190,
             },
             {
               id: "who",
@@ -206,14 +206,14 @@ function AuditLog() {
               header: t("audit.target"),
               cell: (entry) => entry.target?.name ?? "",
               fill: true,
-              minWidth: 130,
+              minWidth: 120,
             },
             {
               id: "address",
               header: t("audit.address"),
               cell: (entry) => entry.address ?? "",
               mono: true,
-              width: 115,
+              width: 140,
             },
             {
               id: "result",

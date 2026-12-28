@@ -84,7 +84,7 @@ type Job struct {
 
 // NewJob is for work on a system that is there, outside of a build.
 func NewJob(definition Definition, dir string, log io.Writer, watch Watch) *Job {
-	return &Job{Definition: definition, Dir: dir, Log: log, watch: watch}
+	return &Job{Definition: definition, Dir: dir, Log: log, watch: watch, started: protocol.Now()}
 }
 
 // Made is what is only known once a system is built.
@@ -96,9 +96,11 @@ type Made struct {
 	ExpiresAt time.Time `json:"expiresAt,omitzero"`
 }
 
-// Logf writes a line of our own to the log.
+// Logf writes a line of our own to the log, with the time since the start. The
+// clock of a server is often not the one of who reads it.
 func (j *Job) Logf(format string, args ...any) {
-	_, _ = fmt.Fprintf(j.Log, "[%s] %s\n", time.Now().UTC().Format(time.TimeOnly), fmt.Sprintf(format, args...))
+	since := int(time.Since(j.started).Seconds())
+	_, _ = fmt.Fprintf(j.Log, "[%d:%02d] %s\n", since/60, since%60, fmt.Sprintf(format, args...))
 }
 
 // Progress says how far the step is, and what it does now unless message is
