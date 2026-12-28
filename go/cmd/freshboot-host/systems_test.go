@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +44,7 @@ func TestSystem(t *testing.T) {
 	b.first()
 	t.Run("a new machine", b.with(b.isClean))
 	t.Run("a new size", b.with(b.changesSize))
+	t.Run("an old copy", b.with(b.staysCalm))
 	t.Run("sound", b.with(b.hasSound))
 	t.Run("keys", b.with(b.takesKeys))
 	t.Run("apps", b.with(b.opensApps))
@@ -53,12 +55,15 @@ func TestSystem(t *testing.T) {
 }
 
 // What the tests run in a machine.
-type commands struct{ memory, busy, noise, typed, readTyped string }
+type commands struct{ memory, busy, later, work, noise, typed, readTyped string }
 
 var commandsOf = map[string]commands{
 	"linux": {
 		memory: "free -m | sed -n 2,3p",
 		busy:   "top -b -n 2 -d 5 | tail -n +8 | grep -A6 'PID USER' | tail -n 6",
+		later:  "date -s '+5 days' > /dev/null",
+		// Hundredths of a second that are not idle, of all processors.
+		work: "w() { awk '/^cpu / { print $2+$3+$4+$7+$8 }' /proc/stat; }; a=$(w); sleep 30; echo $((($(w)-a)/100))",
 		// A noise that no silence looks like.
 		noise:     "head -c 600000 /dev/urandom > /tmp/noise && (pw-play --raw --format s16 --rate 48000 --channels 2 /tmp/noise || pacat --rate 48000 --channels 2 --format s16le /tmp/noise || paplay --raw /tmp/noise)",
 		typed:     "echo Hello > /tmp/typed",
@@ -68,6 +73,9 @@ var commandsOf = map[string]commands{
 		memory: powershell(`$o = Get-CimInstance Win32_OperatingSystem; [int]($o.FreePhysicalMemory / 1024), [int]($o.TotalVisibleMemorySize / 1024) -join ' MB free of '`),
 		busy: powershell(`$old = @{}; Get-Process | ForEach-Object { $old[$_.Id] = $_.CPU }; Start-Sleep 5; ` +
 			`Get-Process | ForEach-Object { [pscustomobject]@{ Seconds = [math]::Round($_.CPU - $old[$_.Id], 2); Name = $_.Name } } | Sort-Object Seconds -Descending | Select-Object -First 6 | Out-String`),
+		later: powershell(`[void](Set-Date (Get-Date).AddDays(5))`),
+		work: powershell(`function Get-Work { (Get-Process | Where-Object Id -ne 0 | Measure-Object CPU -Sum).Sum }; ` +
+			`$before = Get-Work; Start-Sleep 30; [int]((Get-Work) - $before)`),
 		noise: powershell(`$n = 600000; $d = New-Object byte[] $n; (New-Object Random).NextBytes($d); $m = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $m; ` +
 			`$t = [Text.Encoding]::ASCII; $w.Write($t.GetBytes('RIFF')); $w.Write([int]($n + 36)); $w.Write($t.GetBytes('WAVEfmt ')); $w.Write([int]16); $w.Write([int16]1); $w.Write([int16]2); ` +
 			`$w.Write([int]48000); $w.Write([int]192000); $w.Write([int16]4); $w.Write([int16]16); $w.Write($t.GetBytes('data')); $w.Write([int]$n); $w.Write($d); $m.Position = 0; ` +
@@ -188,6 +196,25 @@ func (b *builtSystem) isClean(machine protocol.ID) {
 	b.Logf("busy: %s", b.as(machine, protocol.AsAdmin, b.commands().busy))
 }
 
+// staysCalm looks at copies of a system that was saved 5 and 40 days ago. The
+// clock jumps when one opens, and what waited for a time would start in each.
+func (b *builtSystem) staysCalm(machine protocol.ID) {
+	time.Sleep(30 * time.Second)
+	for _, old := range []struct{ jumps, most int }{{1, 6}, {7, 20}} {
+		for range old.jumps {
+			b.as(machine, protocol.AsAdmin, b.commands().later)
+		}
+		work, err := strconv.Atoi(b.as(machine, protocol.AsAdmin, b.commands().work))
+		if err != nil {
+			b.Fatal(err)
+		}
+		b.Logf("%d days later it worked for %d of 30 seconds", old.jumps*5, work)
+		if work > old.most {
+			b.Errorf("the most: %s", b.as(machine, protocol.AsAdmin, b.commands().busy))
+		}
+	}
+}
+
 // watch opens the screen like a browser.
 func (b *builtSystem) watch(machine protocol.ID, audio bool) *websocket.Conn {
 	b.Helper()
@@ -267,7 +294,9 @@ func (b *builtSystem) launch(machine protocol.ID, app string) {
 
 func (b *builtSystem) takesKeys(machine protocol.ID) {
 	b.launch(machine, usualApps[b.definition.ID]["terminal"])
-	time.Sleep(2 * time.Second)
+	// The shell starts after its window, and a machine that is that busy can stop
+	// for longer than the queue of the keyboard lasts.
+	time.Sleep(10 * time.Second)
 	must[protocol.None](b.server, "machine.input", protocol.InputParams{Machine: machine, Events: []protocol.InputEvent{
 		{Type: "text", Text: b.commands().typed}, {Type: "key", Key: "Enter", Action: "press"},
 	}})

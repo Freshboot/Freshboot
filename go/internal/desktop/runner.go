@@ -43,6 +43,9 @@ const (
 	// lateServices is how long after its start Windows still starts services. It
 	// begins with the ones that can wait after two minutes.
 	lateServices = 3 * time.Minute
+	// ahead is how far the clock of Windows goes before a save. After a week it
+	// turns the search for updates on again.
+	ahead = 6 * 24 * time.Hour
 )
 
 // Config says where everything is.
@@ -231,15 +234,26 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 	}
 	// Once before it is saved, so what the system reads and starts for this is
 	// in memory in every copy, which is faster.
-	if err := identify(boot, link); err != nil {
+	if err := identify(boot, link, time.Now()); err != nil {
 		return ended(fmt.Errorf("could not set a name: %w", err))
 	}
 	if image.Profile == protocol.Windows {
 		if err := openMenus(ctx, v); err != nil {
 			return ended(fmt.Errorf("could not open the menus: %w", err))
 		}
+		// The clock of a copy jumps when it opens, and Windows does what became due
+		// since the save. Here it does that once for all copies.
+		if err := identify(ctx, link, time.Now().Add(ahead)); err != nil {
+			return ended(fmt.Errorf("could not set the clock ahead: %w", err))
+		}
 		if err := pause(ctx, time.Until(started.Add(lateServices))); err != nil {
 			return ended(err)
+		}
+		if err := r.quiet(ctx, image, v); err != nil {
+			return ended(err)
+		}
+		if err := identify(ctx, link, time.Now()); err != nil {
+			return ended(fmt.Errorf("could not set the clock back: %w", err))
 		}
 	}
 	if err := r.quiet(ctx, image, v); err != nil {
@@ -324,12 +338,12 @@ func (r *Runner) rehearse(ctx context.Context, _ vm.Image, v *vm.VM) (end func()
 }
 
 // identify gives a system an identity that each copy replaces with its own.
-func identify(ctx context.Context, link *helper.Link) error {
+func identify(ctx context.Context, link *helper.Link, now time.Time) error {
 	seed := make([]byte, 32)
 	if _, err := rand.Read(seed); err != nil {
 		return err
 	}
-	if _, err := link.Hello(ctx, helper.Identity{Name: "FB-0000", TimeZone: "UTC", Seed: seed}); err != nil {
+	if _, err := link.Hello(ctx, helper.Identity{Name: "FB-0000", TimeZone: "UTC", Seed: seed, Time: now}); err != nil {
 		return err
 	}
 	return pause(ctx, helper.IdentityRest+time.Second)

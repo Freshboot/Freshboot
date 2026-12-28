@@ -16,10 +16,16 @@ $folders = @(
     '\Microsoft\Windows\Windows Error Reporting\', '\Microsoft\Windows\WindowsUpdate\', '\Microsoft\Windows\.NET Framework\'
 )
 $clock = 'MSFT_TaskTimeTrigger', 'MSFT_TaskDailyTrigger', 'MSFT_TaskWeeklyTrigger', 'MSFT_TaskMonthlyTrigger', 'MSFT_TaskIdleTrigger'
+$minute = [TimeSpan]::FromMinutes(1)
 $left = foreach ($task in Get-ScheduledTask) {
     # The license of Windows is not ours to touch.
     if ($task.State -eq 'Disabled' -or $task.TaskPath -eq '\Microsoft\Windows\SoftwareProtectionPlatform\') { continue }
-    $timed = $task.Triggers | Where-Object { $_.CimClass.CimClassName -in $clock }
+    # "15 minutes after somebody signs in" and "every 8 hours" are times too. They
+    # are over when a system was saved a while ago.
+    $timed = $task.Settings.RunOnlyIfIdle -or ($task.Triggers | Where-Object {
+        $_.CimClass.CimClassName -in $clock -or ($_.Enabled -and ($_.Repetition.Interval -or
+            ($_.Delay -and [Xml.XmlConvert]::ToTimeSpan($_.Delay) -ge $minute)))
+    })
     if (-not $timed -and $task.TaskPath -notin $folders) { continue }
     try { $task | Disable-ScheduledTask -ErrorAction Stop | Out-Null } catch { "$($task.TaskPath)$($task.TaskName) stays on: $($_.Exception.Message)" }
 }
@@ -33,3 +39,7 @@ foreach ($service in 'UsoSvc', 'InventorySvc', 'SysMain') {
     Set-Service $service -StartupType Disabled
     Stop-Service $service -Force -ErrorAction SilentlyContinue
 }
+# The apps that a new computer gets in its first hours, like Outlook and Teams.
+# Windows turns UsoSvc on again after a week, and each copy would get them then.
+$orders = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\Orchestrator\UScheduler_Oobe', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Orchestrator\UScheduler'
+Get-ChildItem $orders -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
