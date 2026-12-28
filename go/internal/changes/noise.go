@@ -128,7 +128,7 @@ var (
 		`/var/log/(?:apt/|journal/|installer/|unattended-upgrades/|audit/|cups/|gdm3?/|lightdm/|sssd/|anaconda/|samba/|private/|hp/|(?:dpkg|alternatives|fontconfig|auth|kern|cron|boot|syslog|user|daemon|ubuntu-advantage[^/]*|apport|bootstrap|dnf[^/]*|hawkey|gpu-manager[^/]*|Xorg[^/]*|cloud-init[^/]*)(?:\.log)?(?:[.-][^/]*)?$|(?:lastlog|wtmp|btmp|faillog|tallylog|README|messages|secure|maillog|spooler|dmesg)(?:[.-][^/]*)?$)`, `/var/cache/`, `/var/lib/dpkg/`, `/var/lib/apt/`, `/var/lib/rpm/`, `/var/lib/dnf/`, `/usr/lib/sysimage/`,
 		`/var/lib/PackageKit/`, `/var/lib/systemd/`, `/var/lib/command-not-found/`, `/var/lib/swcatalog/`, `/var/lib/app-info/`,
 		`/var/lib/update-notifier/`, `/var/lib/ubuntu-`, `/var/lib/upower/`, `/var/lib/fwupd/`, `/var/lib/NetworkManager/`,
-		`/etc/ld\.so\.cache$`, `/etc/(?:passwd|group|shadow|gshadow|subuid|subgid)-$`,
+		`/etc/(?:ld\.so\.cache|mailcap)$`, `/etc/(?:passwd|group|shadow|gshadow|subuid|subgid)-$`,
 		`/usr/share/icons/[^/]+/(?:icon-theme|\.icon-theme)\.cache$`, `/usr/share/applications/(?:mimeinfo|bamf-2)\.(?:cache|index)$`,
 		`/usr/share/glib-2\.0/schemas/gschemas\.compiled$`, `/usr/share/info/dir(?:\.old)?$`,
 		`/usr/share/mime/(?:mime\.cache|[^/]+|(?:application|audio|image|text|video|font|model|multipart|message|inode|chemical|x-[a-z-]+)/[^/]+)$`,

@@ -236,11 +236,12 @@ func TestHostileNames(t *testing.T) {
 	}
 }
 
-func TestLogsOfApps(t *testing.T) {
+func TestFilesOfTheSystem(t *testing.T) {
 	for name, want := range map[string]string{
 		"/var/log/app.log": "", "/var/log/app/today": "", "/var/log/dpkgapp": "",
 		"/var/log/dpkg.log": System, "/var/log/apt/history.log": System, "/var/log/syslog.1": System,
 		"/var/log/dnf5.log": System, "/var/log/Xorg.0.log": System, "/var/log/journal/1/system.journal": System,
+		"/etc/mailcap": System, "/etc/mailcap.order": "", "/etc/app/mailcap": "",
 	} {
 		found := compare(t, nil, []inventory.Item{item(inventory.File, name)})
 		Hide(found, nil, "FB-1", nil)
