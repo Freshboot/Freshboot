@@ -92,3 +92,37 @@ func TestSameSize(t *testing.T) {
 		t.Error("a new scale was not asked for")
 	}
 }
+
+// busy is a helper that counts how often it was asked.
+type busy struct {
+	helper.Client
+	asked int
+	err   error
+}
+
+func (h *busy) Facts(context.Context) (helper.Facts, error) {
+	h.asked++
+	return helper.Facts{}, h.err
+}
+
+func TestTypeKeys(t *testing.T) {
+	for name, test := range map[string]struct {
+		err   error
+		asked int
+	}{
+		"waits between the parts":                  {asked: 2},
+		"goes on without a helper that answers no": {errors.New("gone"), 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inside := &busy{err: test.err}
+			var typed []string
+			err := typeKeys(inside, func(event any) error {
+				typed = append(typed, event.(protocol.TextInput).Text)
+				return nil
+			}, []string{"a", "b", "c"})
+			if err != nil || inside.asked != test.asked || !slices.Equal(typed, []string{"a", "b", "c"}) {
+				t.Errorf("typed %q, asked %d times, %v", typed, inside.asked, err)
+			}
+		})
+	}
+}

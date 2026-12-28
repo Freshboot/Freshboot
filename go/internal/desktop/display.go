@@ -22,6 +22,12 @@ const (
 	clipboardFor   = 5 * time.Second
 	// typeAfter is how long keys need to arrive in the system.
 	typeAfter = 20 * time.Millisecond
+	// keysAtOnce is how many changes of keys are sent before the machine is
+	// asked if it keeps up, half of what its keyboard holds. A machine that takes
+	// longer than busyAfter to answer gets drainTime to read them.
+	keysAtOnce = 8
+	busyAfter  = 30 * time.Millisecond
+	drainTime  = 150 * time.Millisecond
 )
 
 // display is the screen from QEMU with what only the helper can do for it: new
@@ -96,6 +102,11 @@ func (d *display) Input(event any) error {
 	case d.used <- struct{}{}:
 	default:
 	}
+	if text, ok := event.(protocol.TextInput); ok {
+		if parts, ok := screen.KeyParts(text.Text, keysAtOnce); ok {
+			return typeKeys(d.helper, d.QEMU.Input, parts)
+		}
+	}
 	err := d.QEMU.Input(event)
 	if text, ok := event.(protocol.TextInput); ok && codeOf(err) == protocol.CodeNotSupported {
 		ctx, cancel := context.WithTimeout(context.Background(), helperTime)
@@ -109,6 +120,30 @@ func (d *display) Input(event any) error {
 		return err
 	}
 	return err
+}
+
+// typeKeys types a part at a time and waits for the machine between them. The
+// keyboard of QEMU holds 16 changes and drops the rest, so a machine that is too
+// busy to take them would lose keys, and a lost release is a key that stays down.
+func typeKeys(inside helper.Client, input func(event any) error, parts []string) error {
+	answers := true
+	for i, part := range parts {
+		if i > 0 && answers {
+			ctx, cancel := context.WithTimeout(context.Background(), helperTime)
+			asked := time.Now()
+			_, err := inside.Facts(ctx)
+			cancel()
+			answers = err == nil
+			// It was busy, so keys may still wait in the keyboard.
+			if time.Since(asked) > busyAfter {
+				time.Sleep(drainTime)
+			}
+		}
+		if err := input(protocol.TextInput{Text: part}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func codeOf(err error) string {

@@ -197,6 +197,32 @@ func Type(text string, press func(code uint16, down bool) error) error {
 	return nil
 }
 
+// KeyParts cuts text into parts that each change at most changes keys, which
+// is 4 or more. It is false when a character has no key.
+func KeyParts(text string, changes int) ([]string, bool) {
+	var parts []string
+	start, used := 0, 0
+	for at, char := range text {
+		key, known := usKeys[char]
+		if !known {
+			return nil, false
+		}
+		n := 2
+		if key.shift {
+			n = 4
+		}
+		if used+n > changes && at > start {
+			parts = append(parts, text[start:at])
+			start, used = at, 0
+		}
+		used += n
+	}
+	if start < len(text) {
+		parts = append(parts, text[start:])
+	}
+	return parts, true
+}
+
 type usKey struct {
 	code  uint16
 	shift bool
