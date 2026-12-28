@@ -19,6 +19,7 @@ const signIn = (server: TestServer, username = "ada", password = PASSWORD) =>
 
 /** Ada with two step codes. */
 async function withCodes() {
+  later(0); // The clock stands still, or a new code can come between two lines.
   const server = await testServer({ dev: false });
   const root = await server.account("admin", "root");
   const ada = await server.account("member", "ada");
