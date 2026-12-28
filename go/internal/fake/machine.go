@@ -286,6 +286,20 @@ func (m *machine) after(name string) func(context.Context, func(protocol.Window)
 	}
 }
 
+// Windows implements host.Machine.
+func (m *machine) Windows(context.Context) ([]protocol.ScreenWindow, error) {
+	app, area := m.screen.window()
+	if app == "" {
+		return []protocol.ScreenWindow{}, nil
+	}
+	return []protocol.ScreenWindow{{Title: app, Program: app, Width: area.Dx(), Height: area.Dy()}}, nil
+}
+
+// Elements implements host.Machine with what display draws.
+func (m *machine) Elements(context.Context) (protocol.ElementsResult, error) {
+	return protocol.ElementsResult{Elements: m.screen.elements()}, nil
+}
+
 // Run implements host.Machine.
 func (m *machine) Run(_ context.Context, command protocol.ExecParams) (protocol.ExecResult, error) {
 	code, output := pretend(command.Command)

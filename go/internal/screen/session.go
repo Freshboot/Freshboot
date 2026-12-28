@@ -145,6 +145,15 @@ func (s *Session) Input(event any) error { return s.input.take(nil, event) }
 
 // Screenshot gives the current picture as PNG. It waits for the first one.
 func (s *Session) Screenshot(ctx context.Context) ([]byte, error) {
+	picture, err := s.Picture(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return encodePNG(picture)
+}
+
+// Picture gives a copy of the screen as it is now. It waits for the first one.
+func (s *Session) Picture(ctx context.Context) (*image.RGBA, error) {
 	select {
 	case <-s.drawn:
 	case <-s.done:
@@ -152,12 +161,20 @@ func (s *Session) Screenshot(ctx context.Context) ([]byte, error) {
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	return s.Snapshot()()
+	return s.copied(), nil
 }
 
 // Snapshot takes the picture as it is now, without waiting, and gives what
 // turns it into a PNG. It is nil before the first picture.
 func (s *Session) Snapshot() func() ([]byte, error) {
+	picture := s.copied()
+	if picture == nil {
+		return nil
+	}
+	return func() ([]byte, error) { return encodePNG(picture) }
+}
+
+func (s *Session) copied() *image.RGBA {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.picture == nil || !isClosed(s.drawn) {
@@ -165,7 +182,7 @@ func (s *Session) Snapshot() func() ([]byte, error) {
 	}
 	picture := image.NewRGBA(s.picture.bounds())
 	copy(picture.Pix, s.picture.pixels)
-	return func() ([]byte, error) { return encodePNG(picture) }
+	return picture
 }
 
 func isClosed(done <-chan struct{}) bool {

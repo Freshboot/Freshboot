@@ -309,14 +309,17 @@ export function readFrame(bytes: Uint8Array): ScreenFrame | null {
 }
 
 export type TouchPhase = "down" | "move" | "up" | "cancel";
-export type DeviceButton =
-  | "back"
-  | "home"
-  | "recents"
-  | "volume_up"
-  | "volume_down"
-  | "power"
-  | "rotate";
+/** The buttons of a phone, in the order of their numbers on the wire. */
+export const DEVICE_BUTTONS = [
+  "back",
+  "home",
+  "recents",
+  "volume_up",
+  "volume_down",
+  "power",
+  "rotate",
+] as const;
+export type DeviceButton = (typeof DEVICE_BUTTONS)[number];
 
 export type ViewerFrame =
   /** The code is evdev, see keys.ts. */
@@ -339,15 +342,6 @@ export type ViewerFrame =
   | { type: "answer"; person: number; give: boolean };
 
 const touchPhases: TouchPhase[] = ["down", "move", "up", "cancel"];
-const deviceButtons: DeviceButton[] = [
-  "back",
-  "home",
-  "recents",
-  "volume_up",
-  "volume_down",
-  "power",
-  "rotate",
-];
 
 const u16 = (value: number) => [(value >> 8) & 0xff, value & 0xff];
 const encodeText = (text: string) => new TextEncoder().encode(text);
@@ -394,7 +388,7 @@ export function writeFrame(frame: ViewerFrame): Uint8Array<ArrayBuffer> {
       return Uint8Array.of(
         FrameType.input,
         6,
-        deviceButtons.indexOf(frame.button) + 1,
+        DEVICE_BUTTONS.indexOf(frame.button) + 1,
         Number(frame.down),
       );
     case "release":

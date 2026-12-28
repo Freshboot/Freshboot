@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Code, Count, ErrorBody, Id, Message, Time } from "./common.ts";
 import { MachineState } from "./machines.ts";
 import { Connection, NetworkConditions, NetworkPolicy } from "./network.ts";
+import { DEVICE_BUTTONS } from "./screen-protocol.ts";
 import {
   MachineSize,
   ProductKey,
@@ -25,6 +26,30 @@ export const MAX_SYSTEMS = 200;
 
 /** Largest message on the control socket, in bytes. */
 export const MAX_CONTROL_MESSAGE = 4 * 1024 * 1024;
+/** Largest picture of machine.look, in base64. It has to fit a message. */
+export const MAX_LOOK_BASE64 = 3 * 1024 * 1024;
+/** How many parts of a screen machine.elements tells about at most. */
+export const MAX_ELEMENTS = 500;
+/** What the parts of a screen are. Anything else is "other". */
+export const ELEMENT_ROLES = [
+  "window",
+  "button",
+  "link",
+  "field",
+  "text",
+  "checkbox",
+  "radio",
+  "switch",
+  "list",
+  "item",
+  "menu",
+  "menuitem",
+  "tab",
+  "combobox",
+  "slider",
+  "image",
+  "other",
+] as const;
 
 const Percent = z.number().min(0).max(100);
 const Path = z.string().min(1).max(4096);
@@ -161,8 +186,21 @@ const InputEvent = z.discriminatedUnion("type", [
     y: Count,
     button: z.enum(["left", "middle", "right"]),
     count: z.int().min(1).max(3),
+    /** How long the button stays down, for a long press. */
+    holdMs: z.int().min(0).max(10_000).optional(),
   }),
   z.object({ type: z.literal("move"), x: Count, y: Count }),
+  /** Press at a point, move to the other one, let go. */
+  z.object({
+    type: z.literal("drag"),
+    x: Count,
+    y: Count,
+    toX: Count,
+    toY: Count,
+    button: z.enum(["left", "middle", "right"]),
+  }),
+  /** A button of a phone or tablet. */
+  z.object({ type: z.literal("button"), name: z.enum(DEVICE_BUTTONS) }),
   z.object({
     type: z.literal("scroll"),
     x: Count,
@@ -174,6 +212,30 @@ const InputEvent = z.discriminatedUnion("type", [
 ]);
 
 const MachineOnly = z.object({ machine: Id });
+
+/** A window on the screen, as the system in the machine tells it. */
+export const ScreenWindow = z.object({
+  title: z.string().max(1024),
+  program: z.string().max(1024).optional(),
+  width: Count,
+  height: Count,
+});
+export type ScreenWindow = z.infer<typeof ScreenWindow>;
+
+/** A part of the screen that can be seen, like a button or a line of text. */
+export const ScreenElement = z.object({
+  role: z.enum(ELEMENT_ROLES),
+  name: z.string().max(200),
+  /** What is in a field, or the state of a box. */
+  value: z.string().max(200).optional(),
+  x: Count,
+  y: Count,
+  width: Count,
+  height: Count,
+  disabled: z.boolean().optional(),
+  focused: z.boolean().optional(),
+});
+export type ScreenElement = z.infer<typeof ScreenElement>;
 const Nothing = z.object({});
 
 /** What the control stream of a host can carry over a stream socket. */
@@ -433,6 +495,52 @@ export const hostMethods = {
   "machine.screenshot": {
     params: MachineOnly,
     result: z.object({ artifact: Artifact }),
+  },
+  /**
+   * The screen as a small picture, to look at. Nothing is kept. maxEdge is the
+   * longest side the picture may have.
+   */
+  "machine.look": {
+    params: z.object({ machine: Id, maxEdge: z.int().min(200).max(4096) }),
+    result: z.object({
+      /** The picture in base64. */
+      image: z.string().max(MAX_LOOK_BASE64),
+      type: z.enum(["image/png", "image/jpeg"]),
+      imageWidth: Count,
+      imageHeight: Count,
+      /** The size of the screen itself. */
+      width: Count,
+      height: Count,
+    }),
+  },
+  /**
+   * Waits until the screen stops changing, or until a window with the title is
+   * there. Without a title any window that was not there before counts.
+   */
+  "machine.wait": {
+    params: z.object({
+      machine: Id,
+      until: z.enum(["still", "window"]),
+      title: z.string().min(1).max(200).optional(),
+      timeoutSeconds: z.int().min(1).max(120),
+    }),
+    result: z.object({
+      happened: z.boolean(),
+      window: ScreenWindow.optional(),
+    }),
+  },
+  "machine.windows": {
+    params: MachineOnly,
+    result: z.object({ windows: z.array(ScreenWindow).max(200) }),
+  },
+  /** What is on the screen as text, with where it is in pixels of the screen. */
+  "machine.elements": {
+    params: MachineOnly,
+    result: z.object({
+      elements: z.array(ScreenElement).max(MAX_ELEMENTS),
+      /** More were there than fit. */
+      more: z.boolean(),
+    }),
   },
   "machine.logs": {
     params: z.object({ machine: Id, since: Time.optional() }),

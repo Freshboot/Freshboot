@@ -553,6 +553,12 @@ func (l *Link) Windows(ctx context.Context) ([]Window, error) {
 	return cleanWindows(list.Windows), err
 }
 
+// Elements is described at Client.
+func (l *Link) Elements(ctx context.Context) (protocol.ElementsResult, error) {
+	found, err := ask[protocol.ElementsResult](ctx, l, MethodElements, protocol.None{})
+	return found, err
+}
+
 // WatchWindows is described at Client.
 func (l *Link) WatchWindows(ctx context.Context, each func([]Window) bool) error {
 	return items(ctx, l, MethodWatchWindows, protocol.None{}, func(list WindowsResult) bool {

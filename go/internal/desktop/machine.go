@@ -158,6 +158,26 @@ func (m *machine) Uninstall(ctx context.Context, options protocol.UninstallParam
 	return m.apps.Uninstall(ctx, options)
 }
 
+// Windows implements host.Machine.
+func (m *machine) Windows(ctx context.Context) ([]protocol.ScreenWindow, error) {
+	all, err := m.helper.Windows(ctx)
+	if err != nil {
+		return nil, err
+	}
+	windows := []protocol.ScreenWindow{}
+	for _, one := range all {
+		if one.Visible && (one.Title != "" || one.Program != "") {
+			windows = append(windows, protocol.ScreenWindow{Title: one.Title, Program: one.Program, Width: one.Width, Height: one.Height})
+		}
+	}
+	return windows, nil
+}
+
+// Elements implements host.Machine.
+func (m *machine) Elements(ctx context.Context) (protocol.ElementsResult, error) {
+	return m.helper.Elements(ctx)
+}
+
 // Run implements host.Machine.
 func (m *machine) Run(ctx context.Context, command protocol.ExecParams) (protocol.ExecResult, error) {
 	var out, problems host.Output

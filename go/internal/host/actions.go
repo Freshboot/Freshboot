@@ -406,6 +406,9 @@ func (h *Host) Exec(_ context.Context, params protocol.ExecParams) (protocol.Exe
 func (h *Host) Input(_ context.Context, params protocol.InputParams) (protocol.None, error) {
 	return ask(h, params.Machine, shortTime, func(ctx context.Context, r *run) (protocol.None, error) {
 		for _, event := range params.Events {
+			if event.Type == protocol.InputButton && r.machine.system.Form == protocol.Desktop {
+				return protocol.None{}, protocol.Errorf(protocol.CodeNotSupported, "Only phones and tablets have these buttons")
+			}
 			if err := play(ctx, r.session, event); err != nil {
 				return protocol.None{}, err
 			}
@@ -789,14 +792,15 @@ func (h *Host) DeleteArtifact(_ context.Context, params protocol.ArtifactParams)
 
 // play does what a script asked for, the way a person would.
 func play(ctx context.Context, session *screen.Session, event protocol.InputEvent) error {
-	pause := func() error {
+	wait := func(length time.Duration) error {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(pressTime):
+		case <-time.After(length):
 			return nil
 		}
 	}
+	pause := func() error { return wait(pressTime) }
 	at := protocol.PointerInput{}
 	if event.X != nil && event.Y != nil {
 		at.X, at.Y = clamp16(*event.X), clamp16(*event.Y)
@@ -826,25 +830,33 @@ func play(ctx context.Context, session *screen.Session, event protocol.InputEven
 	case protocol.InputMove:
 		return session.Input(at)
 	case protocol.InputClick:
-		button := protocol.ButtonLeft
-		switch event.Button {
-		case "right":
-			button = protocol.ButtonRight
-		case "middle":
-			button = protocol.ButtonMiddle
-		}
 		if err := session.Input(at); err != nil {
 			return err
 		}
+		held := max(pressTime, time.Duration(min(event.HoldMs, 10_000))*time.Millisecond)
 		for range max(1, event.Count) {
-			for _, buttons := range []byte{button, 0} {
-				at.Buttons = buttons
-				if err := errors.Join(session.Input(at), pause()); err != nil {
-					return err
-				}
+			at.Buttons = mouseButton(event.Button)
+			err := errors.Join(session.Input(at), wait(held))
+			at.Buttons = 0
+			if err := errors.Join(err, session.Input(at), pause()); err != nil {
+				return err
 			}
 		}
 		return nil
+	case protocol.InputDrag:
+		if event.ToX == nil || event.ToY == nil {
+			return protocol.Errorf(protocol.CodeBadRequest, "A drag needs where it ends")
+		}
+		return drag(session, wait, at, int(clamp16(*event.ToX)), int(clamp16(*event.ToY)), mouseButton(event.Button))
+	case protocol.InputButton:
+		button, known := protocol.Buttons[event.Name]
+		if !known {
+			return protocol.Errorf(protocol.CodeBadRequest, "There is no button called %s", event.Name)
+		}
+		if err := session.Input(protocol.DeviceInput{Button: button, Down: true}); err != nil {
+			return err
+		}
+		return errors.Join(pause(), session.Input(protocol.DeviceInput{Button: button}))
 	case protocol.InputScroll:
 		var turn protocol.WheelInput
 		if event.DX != nil {
@@ -861,6 +873,39 @@ func play(ctx context.Context, session *screen.Session, event protocol.InputEven
 		return session.Input(turn)
 	}
 	return protocol.Errorf(protocol.CodeNotSupported, "This host does not know the input %s", event.Type)
+}
+
+func mouseButton(name string) byte {
+	switch name {
+	case "right":
+		return protocol.ButtonRight
+	case "middle":
+		return protocol.ButtonMiddle
+	}
+	return protocol.ButtonLeft
+}
+
+// drag presses at a point, moves in small steps and lets go. A system only takes
+// it for a drag when it sees the pointer move.
+func drag(session *screen.Session, wait func(time.Duration) error, from protocol.PointerInput, toX, toY int, button byte) error {
+	const steps = 20
+	if err := session.Input(from); err != nil {
+		return err
+	}
+	at := from
+	at.Buttons = button
+	err := errors.Join(session.Input(at), wait(5*pressTime))
+	for step := 1; step <= steps && err == nil; step++ {
+		at.X = uint16(int(from.X) + (toX-int(from.X))*step/steps)
+		at.Y = uint16(int(from.Y) + (toY-int(from.Y))*step/steps)
+		err = errors.Join(session.Input(at), wait(pressTime))
+	}
+	if err == nil {
+		// A phone would fling what was dragged when the finger leaves at once.
+		err = wait(5 * pressTime)
+	}
+	at.Buttons = 0
+	return errors.Join(err, session.Input(at))
 }
 
 func clamp16(value int) uint16 { return uint16(max(0, min(value, 0xffff))) }

@@ -1,0 +1,28 @@
+{
+  "from": "server",
+  "method": "machine.windows",
+  "request": {
+    "type": "request",
+    "id": "s_72",
+    "method": "machine.windows",
+    "params": {
+      "machine": "m_7K2QX4"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_72",
+      "result": {
+        "windows": [
+          {
+            "title": "Notes",
+            "program": "notes.exe",
+            "width": 900,
+            "height": 600
+          }
+        ]
+      }
+    }
+  ]
+}

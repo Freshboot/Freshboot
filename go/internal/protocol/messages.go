@@ -345,7 +345,16 @@ const (
 	InputClick  = "click"
 	InputMove   = "move"
 	InputScroll = "scroll"
+	InputDrag   = "drag"
+	InputButton = "button"
 )
+
+// Buttons are the names of the buttons of a phone for a script.
+var Buttons = map[string]byte{
+	"back": DeviceBack, "home": DeviceHome, "recents": DeviceRecents,
+	"volume_up": DeviceVolumeUp, "volume_down": DeviceVolumeDown,
+	"power": DevicePower, "rotate": DeviceRotate,
+}
 
 // InputEvent is one thing a script does, by its type. Browsers send their
 // input over the screen stream instead.
@@ -359,14 +368,106 @@ type InputEvent struct {
 	Y      *int   `json:"y,omitzero"`
 	Button string `json:"button,omitzero"`
 	Count  int    `json:"count,omitzero"`
-	DX     *int   `json:"dx,omitzero"`
-	DY     *int   `json:"dy,omitzero"`
+	// HoldMs is how long a click stays down.
+	HoldMs int `json:"holdMs,omitzero"`
+	// ToX and ToY are where a drag ends.
+	ToX *int `json:"toX,omitzero"`
+	ToY *int `json:"toY,omitzero"`
+	// Name is a name in Buttons.
+	Name string `json:"name,omitzero"`
+	DX   *int   `json:"dx,omitzero"`
+	DY   *int   `json:"dy,omitzero"`
 }
 
 // InputParams sends input to a machine.
 type InputParams struct {
 	Machine ID           `json:"machine"`
 	Events  []InputEvent `json:"events"`
+}
+
+// LookParams asks for the screen as a small picture.
+type LookParams struct {
+	Machine ID `json:"machine"`
+	// MaxEdge is the longest side the picture may have.
+	MaxEdge int `json:"maxEdge"`
+}
+
+// MaxLookImage is the largest picture of a look, in bytes. It has to fit a
+// control message.
+const MaxLookImage = 2 << 20
+
+// LookResult is the screen as a picture. Nothing of it is kept.
+type LookResult struct {
+	Image       []byte `json:"image"`
+	Type        string `json:"type"`
+	ImageWidth  int    `json:"imageWidth"`
+	ImageHeight int    `json:"imageHeight"`
+	// Width and Height are the size of the screen itself.
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
+// What a wait is for.
+const (
+	UntilStill  = "still"
+	UntilWindow = "window"
+)
+
+// WaitParams waits until something is seen on the screen.
+type WaitParams struct {
+	Machine ID     `json:"machine"`
+	Until   string `json:"until"`
+	// Title is part of the title of a window. Without it any new one counts.
+	Title          string `json:"title,omitzero"`
+	TimeoutSeconds int    `json:"timeoutSeconds"`
+}
+
+// WaitResult says if it was seen in time.
+type WaitResult struct {
+	Happened bool          `json:"happened"`
+	Window   *ScreenWindow `json:"window,omitzero"`
+}
+
+// ScreenWindow is a window on the screen, as the system tells it.
+type ScreenWindow struct {
+	Title   string `json:"title"`
+	Program string `json:"program,omitzero"`
+	Width   int    `json:"width"`
+	Height  int    `json:"height"`
+}
+
+// MaxScreenWindows is how many windows are listed at most.
+const MaxScreenWindows = 200
+
+// WindowsResult lists the windows on the screen.
+type WindowsResult struct {
+	Windows []ScreenWindow `json:"windows"`
+}
+
+// Element is a part of the screen that can be seen, in pixels of the screen.
+type Element struct {
+	Role     string `json:"role"`
+	Name     string `json:"name"`
+	Value    string `json:"value,omitzero"`
+	X        int    `json:"x"`
+	Y        int    `json:"y"`
+	Width    int    `json:"width"`
+	Height   int    `json:"height"`
+	Disabled bool   `json:"disabled,omitzero"`
+	Focused  bool   `json:"focused,omitzero"`
+}
+
+// Limits of ElementsResult.
+const (
+	MaxElements    = 500
+	MaxElementText = 200
+)
+
+// ElementsResult is what is on the screen as text.
+type ElementsResult struct {
+	Elements []Element `json:"elements"`
+	// More were there than fit.
+	More bool `json:"more"`
 }
 
 // ClipboardParams sets the clipboard when Text is there.

@@ -122,6 +122,7 @@ const (
 	MethodClipboard    = "clipboard"
 	MethodSetClipboard = "set_clipboard"
 	MethodType         = "type"
+	MethodElements     = "elements"
 	MethodScreenSize   = "screen_size"
 	MethodLogs         = "logs"
 	MethodUpdate       = "update"

@@ -1,0 +1,30 @@
+{
+  "from": "server",
+  "method": "machine.wait",
+  "request": {
+    "type": "request",
+    "id": "s_71",
+    "method": "machine.wait",
+    "params": {
+      "machine": "m_7K2QX4",
+      "until": "window",
+      "title": "Setup",
+      "timeoutSeconds": 30
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_71",
+      "result": {
+        "happened": true,
+        "window": {
+          "title": "Setup",
+          "program": "setup.exe",
+          "width": 640,
+          "height": 480
+        }
+      }
+    }
+  ]
+}

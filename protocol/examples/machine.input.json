@@ -35,6 +35,26 @@
           "y": 120,
           "dx": 0,
           "dy": 3
+        },
+        {
+          "type": "click",
+          "x": 100,
+          "y": 120,
+          "button": "left",
+          "count": 1,
+          "holdMs": 800
+        },
+        {
+          "type": "drag",
+          "x": 100,
+          "y": 120,
+          "toX": 300,
+          "toY": 120,
+          "button": "left"
+        },
+        {
+          "type": "button",
+          "name": "back"
         }
       ]
     }

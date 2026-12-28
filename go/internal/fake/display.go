@@ -187,6 +187,39 @@ func (d *display) input(event any) {
 	}
 }
 
+// window is the app that is open, and where it is drawn.
+func (d *display) window() (app string, area image.Rectangle) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.app, windowArea(d.size)
+}
+
+// unit is what everything on the screen is measured in.
+func unit(size image.Point) int { return min(size.X, size.Y) / 20 }
+
+func windowArea(size image.Point) image.Rectangle {
+	one := unit(size)
+	return image.Rect(one, one*13, size.X-one, size.Y-one)
+}
+
+// elements says what is drawn as text.
+func (d *display) elements() []protocol.Element {
+	app, area := d.window()
+	d.mu.Lock()
+	one := unit(d.size)
+	d.mu.Unlock()
+	line := func(number int, role, name string) protocol.Element {
+		return protocol.Element{Role: role, Name: name, X: one, Y: one * (2 + number*2), Width: one * 16, Height: one * 2}
+	}
+	all := []protocol.Element{line(0, "text", d.system.Name), line(2, "text", "Fake machine, nothing here is real")}
+	if app != "" {
+		all = append(all,
+			protocol.Element{Role: "window", Name: app, X: area.Min.X, Y: area.Min.Y, Width: area.Dx(), Height: area.Dy()},
+			protocol.Element{Role: "button", Name: "OK", X: area.Max.X - one*5, Y: area.Max.Y - one*3, Width: one * 4, Height: one * 2})
+	}
+	return all
+}
+
 // typed notes a key. The caller holds the lock.
 func (d *display) typed(name string) {
 	d.keys = append(d.keys, name)
@@ -208,19 +241,22 @@ func (d *display) picture(number int) *image.RGBA {
 
 	out := image.NewRGBA(image.Rectangle{Max: size})
 	draw.Draw(out, out.Bounds(), image.NewUniform(familyColor[d.system.Family]), image.Point{}, draw.Src)
-	unit := min(size.X, size.Y) / 20
+	unit := unit(size)
 	write := func(line int, scale float64, text string) {
-		write(out, image.Pt(unit, unit*(2+line*2)), float64(unit)*scale, text)
+		label(out, image.Pt(unit, unit*(2+line*2)), float64(unit)*scale, text)
 	}
 	write(0, 1.6, d.system.Name)
 	write(1, 1, time.Now().Format("15:04:05"))
 	write(2, 0.7, "Fake machine, nothing here is real")
 	write(4, 0.8, "Keys: "+keys)
 	if app != "" {
-		window := image.Rect(unit, unit*13, size.X-unit, size.Y-unit)
+		window := windowArea(size)
 		draw.Draw(out, window, image.White, image.Point{}, draw.Src)
 		draw.Draw(out, image.Rect(window.Min.X, window.Min.Y, window.Max.X, window.Min.Y+unit*2), image.NewUniform(color.RGBA{0x35, 0x74, 0xf0, 0xff}), image.Point{}, draw.Src)
 		write(6, 0.9, app)
+		ok := image.Rect(window.Max.X-unit*5, window.Max.Y-unit*3, window.Max.X-unit, window.Max.Y-unit)
+		draw.Draw(out, ok, image.NewUniform(color.RGBA{0x35, 0x74, 0xf0, 0xff}), image.Point{}, draw.Src)
+		label(out, ok.Min.Add(image.Pt(unit, 0)), float64(unit), "OK")
 		if strings.Contains(app, "video") {
 			window.Min.Y += unit * 2
 			film := screentest.Clip(number, window.Size())
@@ -234,7 +270,7 @@ func (d *display) picture(number int) *image.RGBA {
 	return out
 }
 
-func write(on *image.RGBA, at image.Point, size float64, text string) {
+func label(on *image.RGBA, at image.Point, size float64, text string) {
 	face, err := opentype.NewFace(typeface, &opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingFull})
 	if err != nil {
 		return

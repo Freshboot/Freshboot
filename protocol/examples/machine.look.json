@@ -1,0 +1,27 @@
+{
+  "from": "server",
+  "method": "machine.look",
+  "request": {
+    "type": "request",
+    "id": "s_70",
+    "method": "machine.look",
+    "params": {
+      "machine": "m_7K2QX4",
+      "maxEdge": 1280
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_70",
+      "result": {
+        "image": "iVBORw0KGgo=",
+        "type": "image/png",
+        "imageWidth": 1280,
+        "imageHeight": 800,
+        "width": 1280,
+        "height": 800
+      }
+    }
+  ]
+}

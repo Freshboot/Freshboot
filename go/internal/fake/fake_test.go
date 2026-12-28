@@ -320,3 +320,74 @@ func TestTerminal(t *testing.T) {
 		t.Error("a terminal without a person goes on")
 	}
 }
+
+func TestLookWaitAndRead(t *testing.T) {
+	data := t.TempDir()
+	h, _ := start(t, data)
+	open(t, h, "debian-13")
+	machine := protocol.MachineParams{Machine: "m"}
+	seen, err := h.Look(t.Context(), protocol.LookParams{Machine: "m", MaxEdge: 640})
+	for range 100 {
+		if code(err) != protocol.CodeNotReady {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+		seen, err = h.Look(t.Context(), protocol.LookParams{Machine: "m", MaxEdge: 640})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	picture, err := png.Decode(bytes.NewReader(seen.Image))
+	if err != nil || picture.Bounds().Dx() != 640 || seen.ImageHeight != 400 || seen.Width != 1280 || seen.Height != 800 {
+		t.Fatalf("the look is wrong: %v, %dx%d of %dx%d", err, seen.ImageWidth, seen.ImageHeight, seen.Width, seen.Height)
+	}
+	result, err := h.Install(t.Context(), protocol.InstallParams{Machine: "m", File: protocol.FileRef{Name: "demo.deb"}, TimeoutSeconds: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A wait for any new window sees the one that comes while it waits.
+	waited := make(chan protocol.WaitResult, 1)
+	go func() {
+		got, err := h.Wait(t.Context(), protocol.WaitParams{Machine: "m", Until: protocol.UntilWindow, TimeoutSeconds: 30})
+		if err != nil {
+			t.Error(err)
+		}
+		waited <- got
+	}()
+	time.Sleep(time.Second)
+	target := protocol.LaunchTarget{Kind: protocol.LaunchApp, ID: result.Apps[0].ID}
+	if _, err := h.Launch(t.Context(), protocol.LaunchParams{Machine: "m", Target: target, TimeoutSeconds: 30}); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-waited; !got.Happened || got.Window.Title != "demo" {
+		t.Fatalf("the window was not seen: %+v", got)
+	}
+	windows, err := h.Windows(t.Context(), machine)
+	if err != nil || len(windows.Windows) != 1 || windows.Windows[0].Title != "demo" {
+		t.Fatalf("windows: %v %+v", err, windows)
+	}
+	none, err := h.Wait(t.Context(), protocol.WaitParams{Machine: "m", Until: protocol.UntilWindow, Title: "nothing", TimeoutSeconds: 1})
+	if err != nil || none.Happened {
+		t.Fatalf("saw a window that is not there: %v %+v", err, none)
+	}
+	// The clock is all that changes, so the screen counts as still.
+	still, err := h.Wait(t.Context(), protocol.WaitParams{Machine: "m", Until: protocol.UntilStill, TimeoutSeconds: 10})
+	if err != nil || !still.Happened {
+		t.Fatalf("the screen never got still: %v", err)
+	}
+	read, err := h.Elements(t.Context(), machine)
+	if err != nil || !slices.ContainsFunc(read.Elements, func(one protocol.Element) bool { return one.Role == "button" && one.Name == "OK" }) {
+		t.Fatalf("elements: %v %+v", err, read)
+	}
+	x, y, to := 100, 100, 300
+	if _, err := h.Input(t.Context(), protocol.InputParams{Machine: "m", Events: []protocol.InputEvent{
+		{Type: protocol.InputDrag, X: &x, Y: &y, ToX: &to, ToY: &y, Button: "left"},
+		{Type: protocol.InputClick, X: &x, Y: &y, Button: "left", Count: 1, HoldMs: 100},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = h.Input(t.Context(), protocol.InputParams{Machine: "m", Events: []protocol.InputEvent{{Type: protocol.InputButton, Name: "back"}}})
+	if code(err) != protocol.CodeNotSupported {
+		t.Fatalf("a computer has no back button: %v", err)
+	}
+}

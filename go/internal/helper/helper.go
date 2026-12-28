@@ -51,6 +51,9 @@ type Client interface {
 	// WatchWindows sends the list now and after every change, until each
 	// returns false or ctx ends.
 	WatchWindows(ctx context.Context, each func([]Window) bool) error
+	// Elements lists what is on the screen as text, with where it is. The host
+	// checks and trims it. The error is ErrCantTell when the system can't.
+	Elements(ctx context.Context) (protocol.ElementsResult, error)
 	Processes(ctx context.Context) ([]Process, error)
 	// Apps lists what is installed: what the start menu has and what can be
 	// removed again.

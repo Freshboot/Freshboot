@@ -97,6 +97,12 @@ type Machine interface {
 	SetClipboard(ctx context.Context, text string) error
 	Logs(ctx context.Context, since time.Time, each func(protocol.LogEntry) bool) error
 
+	// Windows lists the windows on the screen. The error says that the system
+	// can't tell.
+	Windows(ctx context.Context) ([]protocol.ScreenWindow, error)
+	// Elements is what is on the screen as text. The host cuts it down.
+	Elements(ctx context.Context) (protocol.ElementsResult, error)
+
 	// Done is closed when the machine is gone, for whatever reason.
 	Done() <-chan struct{}
 	// Err says why it is gone: ErrTurnedOff, nil after Close, or what broke.

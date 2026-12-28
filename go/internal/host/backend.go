@@ -55,6 +55,12 @@ type Backend interface {
 	Clipboard(context.Context, protocol.ClipboardParams) (protocol.ClipboardResult, error)
 	Phone(context.Context, protocol.PhoneParams) (protocol.PhoneSettings, error)
 	Screenshot(context.Context, protocol.MachineParams) (protocol.ArtifactResult, error)
+	// Look, Wait, Windows and Elements are for those who see the screen in
+	// pictures and text, like AI agents. Nothing of them is kept.
+	Look(context.Context, protocol.LookParams) (protocol.LookResult, error)
+	Wait(context.Context, protocol.WaitParams) (protocol.WaitResult, error)
+	Windows(context.Context, protocol.MachineParams) (protocol.WindowsResult, error)
+	Elements(context.Context, protocol.MachineParams) (protocol.ElementsResult, error)
 	Logs(context.Context, protocol.LogsParams) (protocol.ArtifactResult, error)
 	Record(context.Context, protocol.RecordParams) (protocol.None, error)
 	SetNetwork(context.Context, protocol.NetworkParams) (protocol.None, error)
@@ -105,6 +111,10 @@ func handlers(b Backend) map[string]handler {
 		"machine.clipboard":  handle(b.Clipboard),
 		"machine.phone":      handle(b.Phone),
 		"machine.screenshot": handle(b.Screenshot),
+		"machine.look":       handle(b.Look),
+		"machine.wait":       handle(b.Wait),
+		"machine.windows":    handle(b.Windows),
+		"machine.elements":   handle(b.Elements),
 		"machine.logs":       handle(b.Logs),
 		"machine.record":     handle(b.Record),
 		"machine.network":    handle(b.SetNetwork),

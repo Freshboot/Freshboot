@@ -37,6 +37,10 @@ var sessionHandlers = map[string]handler{
 		return helper.WindowsResult{Windows: windows}, err
 	},
 	helper.MethodWatchWindows: watchWindows,
+	helper.MethodElements: func(c *call) (any, error) {
+		found, err := listElements(c.ctx)
+		return found, err
+	},
 	helper.MethodApps: func(c *call) (any, error) {
 		apps, err := listApps(c.ctx)
 		return helper.AppsResult{Apps: apps[:min(len(apps), helper.MaxApps)]}, err

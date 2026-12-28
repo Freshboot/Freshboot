@@ -1,0 +1,49 @@
+{
+  "from": "server",
+  "method": "machine.elements",
+  "request": {
+    "type": "request",
+    "id": "s_73",
+    "method": "machine.elements",
+    "params": {
+      "machine": "m_7K2QX4"
+    }
+  },
+  "responses": [
+    {
+      "type": "response",
+      "id": "s_73",
+      "result": {
+        "elements": [
+          {
+            "role": "window",
+            "name": "Notes",
+            "x": 190,
+            "y": 100,
+            "width": 900,
+            "height": 600
+          },
+          {
+            "role": "button",
+            "name": "Save",
+            "x": 1000,
+            "y": 660,
+            "width": 80,
+            "height": 32
+          },
+          {
+            "role": "field",
+            "name": "Title",
+            "value": "Shopping",
+            "x": 210,
+            "y": 150,
+            "width": 860,
+            "height": 28,
+            "focused": true
+          }
+        ],
+        "more": false
+      }
+    }
+  ]
+}
