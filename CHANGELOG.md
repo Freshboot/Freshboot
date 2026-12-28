@@ -132,3 +132,6 @@
 - Limits for everyone but admins: machines at once, longest time, largest machine, Windows, apps from links and sharing outside
 - Version, uptime and disk use of the server, and a diagnostics file for bug reports without names, addresses and secrets
 - Metrics for Prometheus at `/metrics`, off until you make a token
+- AI coding agents can open clean machines, try a build, look at it and use it through the Model Context Protocol, at `/mcp` with an API key or with `freshboot mcp`
+- A settings page that makes a key and shows the setup for Claude Code, Codex, Cursor, VS Code and other agents
+- Machines opened with an API key close after 10 minutes without use, which admins can change

@@ -8,6 +8,7 @@ import { SubPage } from "@/components/sub-page";
 import { useMe } from "@/data/session";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { navigate } from "@/lib/router";
+import { AgentSettings } from "@/settings/AgentSettings";
 import { AuditSettings } from "@/settings/AuditSettings";
 import { KeysSettings } from "@/settings/KeysSettings";
 import { LinksSettings } from "@/settings/LinksSettings";
@@ -61,6 +62,7 @@ const CONTENT: Record<
   password: PasswordSettings,
   sessions: SessionsSettings,
   keys: KeysSettings,
+  agents: AgentSettings,
   links: LinksSettings,
   look: LookSettings,
   people: PeopleSettings,

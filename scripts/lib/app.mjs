@@ -869,6 +869,7 @@ export async function openApp(browser) {
       signedIn("settings", "/settings"),
       signedIn("settings-profile", "/settings/profile"),
       signedIn("settings-keys", "/settings/keys"),
+      signedIn("settings-agents", "/settings/agents"),
       signedIn("settings-look", "/settings/look"),
       signedIn("settings-people", "/settings/people"),
       signedIn("settings-limits", "/settings/limits"),

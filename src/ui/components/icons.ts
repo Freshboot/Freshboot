@@ -36,6 +36,7 @@ export {
   GlobeIcon,
   HistoryIcon,
   HomeIcon,
+  HubotIcon,
   InfoIcon,
   KebabHorizontalIcon,
   KeyIcon,

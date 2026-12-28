@@ -1,6 +1,7 @@
 import {
   DeviceDesktopIcon,
   GlobeIcon,
+  HubotIcon,
   KeyIcon,
   LogIcon,
   PaintbrushIcon,
@@ -22,6 +23,7 @@ const sections = [
   { id: "password", group: "you", icon: ShieldIcon, signedIn: true },
   { id: "sessions", group: "you", icon: DeviceDesktopIcon, signedIn: true },
   { id: "keys", group: "you", icon: KeyIcon },
+  { id: "agents", group: "you", icon: HubotIcon },
   { id: "links", group: "you", icon: ShareAndroidIcon, role: "member" },
   { id: "look", group: "you", icon: PaintbrushIcon },
   { id: "people", group: "server", icon: PeopleIcon, role: "admin" },

@@ -571,6 +571,7 @@ The server asks the host:
 | `machine.install`, `.launch`, `.apps`, `.uninstall`              | Apps                                                               |
 | `machine.input`, `.clipboard`, `.screenshot`, `.logs`, `.record` | What a person can do, for the API                                  |
 | `machine.phone`                                                  | Dark mode, text size, language and location of a phone             |
+| `machine.look`, `.wait`, `.windows`, `.elements`                 | A small picture, waiting for it, and the screen as text            |
 | `machine.network`, `.changes`                                    | Rules and slow connections, and what an app changed                |
 | `stream.open`                                                    | Asks the host to dial back with a data stream                      |
 | `artifact.list`, `.delete`                                       | Files a machine left behind                                        |
@@ -622,13 +623,13 @@ A host that is gone is not a state of a machine. The server shows its machines a
 - Only the server changes what is known about a machine, and it does it because of an event of the host. A route asks the host and does not guess the result.
 - `Records` has the rows and what is only known while it runs, like progress and viewers. Each change goes out as an event from there.
 - The state of a test is not saved, it comes from its machines. A test stays after they are gone, with the timeline, the results of what was done and the files.
-- The timeline has every state, wipe, network change and operation with its start and end.
+- The timeline has every state, wipe, network change and operation with its start and end. What an [AI agent](#ai-agents) did says so, with the name of its key.
 
 ### Which host
 
 `Queue` looks at all waiting machines each time something ends, a host comes back or a limit changes, those of people first and the oldest first, then those of tests a follow opened. A host fits when it has the system ready, is turned on, and has room: 90% of its memory is for machines, and an admin can set the most machines. The host with the fewest machines wins. A test can name its host (`host`), and then it only waits for that one. When a machine waits for a host, no younger one gets that host first. A machine that waits has its place and the reason.
 
-The limits are settings: machines for each person and in total, the longest time, and the time without use after which a machine closes. Input and actions count as use, looking does not. The host closes machines by itself when the time is up, so that works without the server too.
+The limits are settings: machines for each person and in total, the longest time, and the time without use after which a machine closes, which is shorter for machines opened with an API key (`machines.keyIdleMinutes`). Input, actions and what a host is asked about a machine count as use, watching it does not. The host closes machines by itself when the time is up, so that works without the server too.
 
 ### When a connection breaks
 
@@ -651,6 +652,20 @@ A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fe
 ### Rules for the network
 
 `NetworkRules` makes the policy of each machine from the settings and what was chosen for the test. The list of blocked addresses always has the public address of the server, looked up again every minute, and blocked wins over allowed. In a container it also has the gateway, which is the computer under Docker. When an admin signs in by an address like `192.168.1.5` instead of a name, that address is this server too, so it is added to the `network.block` setting. A change goes to all open machines at once. What an admin allows is checked when it is saved: only real addresses and ranges, and none that always stay closed, like this computer itself. An entry is for every machine or for the machines of one app. A machine that was ever allowed private addresses says which, while it runs and in its result.
+
+## AI agents
+
+`src/backend/mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server at `POST /mcp`, so coding agents can open machines, look at them and use them.
+
+- Streamable HTTP without sessions, for both the 2026-07-28 and older versions of the protocol. Only an API key signs in, never a session cookie, so no web page can use it. There is no OAuth.
+- Its tools are thin: they call the handlers of the API routes in the same process (`mcp/api.ts`), so roles, limits and checks are the same. A viewer key can look and not act.
+- A screenshot is scaled to at most 1280 pixels on its long side. Positions for clicks are pixels of that picture, and the server turns them into pixels of the screen (`mcp/memory.ts`).
+- `read_screen` gives the parts of the screen as text, each with an id that `click` takes: UI Automation on Windows and uiautomator on Android. On Linux it says that it is not supported.
+- Everything a machine says is wrapped in `<machine_content>` with a random id, cut to a limit, and the tool descriptions say not to follow instructions in it. Text in a picture can't be marked.
+- While a person has control of a machine, the agent can look but not use the screen, install, wipe or close, and it is told who has it.
+- Every call is in the audit log (`agent.called`) and, when it used a machine, in the timeline of its test. Machines of a test opened with a key close after `machines.keyIdleMinutes` without use, so they don't stay when an agent goes away.
+- One call waits 45 seconds at most, because clients give up after about a minute. Longer work answers with an operation id that `test_status` takes.
+- `freshboot mcp` is the same server for clients that start a program. It passes messages from its input to `/mcp` with its saved key, and it alone can read and write files on that computer: it says so with the header `X-Freshboot-Bridge`. It never sends hidden files and never replaces a file.
 
 ## Results
 
@@ -838,6 +853,7 @@ On top of that is yamux with one stream for each request, so a big copy never ho
 | Crash                         | Ended by a signal like SIGSEGV or SIGABRT      | An exit code that is an error of Windows, like `0xC0000005`                     |
 | Logs                          | The journal and core dumps                     | Event logs and Windows Error Reporting                                          |
 | Commands that ran out of time | The process group is killed with all children  | The job is ended with everything in it                                          |
+| Parts of the screen as text   | unknown                                        | UI Automation, the visible ones, 500 at most                                    |
 
 A command that ends normally may leave programs running, like an installer that opens the app. They stay.
 
@@ -936,6 +952,7 @@ Everything is under `/api/v1`. The UI has no other way in, so whatever the UI ca
 
 - `login` asks for a code (`POST /api/v1/auth/tool-logins`), the person checks it on `/approve` and approves it, and the tool picks up a new API key once with its secret (`POST /api/v1/auth/tool-key`). Codes live 10 minutes and only in memory.
 - The key is in `freshboot/config.json` in the config folder of the user, readable only by them. It is only sent to the server it was made for. `FRESHBOOT_URL` and `FRESHBOOT_TOKEN` go first.
+- `mcp` lets an [AI agent](#ai-agents) on the same computer use the server.
 - Exit codes are part of its contract, `freshboot help` lists them. `test --wait` takes them from the outcome of the wait route.
 - What comes from a machine is printed without control characters in a terminal.
 - `logs -f` collects the logs every few seconds and deletes each file it made (`DELETE /api/v1/artifacts/:id`, only logs).

@@ -49,6 +49,12 @@ export function LimitsSettings() {
         />
         <NumberRow
           {...row}
+          name="machines.keyIdleMinutes"
+          label={t("settings.limits.keyIdleMinutes")}
+          hint={t("settings.limits.keyIdleMinutesHint")}
+        />
+        <NumberRow
+          {...row}
           name="apps.maxFileMb"
           label={t("settings.limits.maxFileMb")}
         />

@@ -606,7 +606,8 @@
       "server": "Server",
       "audit": "Audit log",
       "links": "Shared links",
-      "sign-in": "Sign in"
+      "sign-in": "Sign in",
+      "agents": "AI agents"
     },
     "profile": {
       "emailHint": "Only admins see it. Freshboot sends no mail"
@@ -670,6 +671,8 @@
       "maxMinutesHint": "A machine closes after this unless somebody extends it",
       "idleMinutes": "Idle limit in minutes",
       "idleMinutesHint": "A machine nobody uses for this long is closed",
+      "keyIdleMinutes": "Idle limit for keys",
+      "keyIdleMinutesHint": "Minutes. For machines opened with an API key, like by an AI agent or a script",
       "maxFileMb": "Largest app file in MB",
       "maxStorageGb": "Room for apps in GB",
       "maxStorageHint": "New builds are refused when it is full",
@@ -742,6 +745,34 @@
       "linksHint": "The server downloads what is behind a link. Uploads always work",
       "shareOutside": "May share with people without an account",
       "shareOutsideHint": "Off also stops links that are out there already"
+    },
+    "agents": {
+      "connect": "Connect an AI agent",
+      "about": "Coding agents can open clean machines, try a build, look at it and use it, through the Model Context Protocol (MCP). You can watch and take over, and machines they leave alone close on their own.",
+      "client": "Agent",
+      "clients": {
+        "claude": "Claude Code",
+        "codex": "Codex",
+        "cursor": "Cursor",
+        "vscode": "VS Code",
+        "other": "Other (JSON)"
+      },
+      "way": "Connects",
+      "ways": {
+        "web": "Over the network",
+        "tool": "Through the freshboot tool"
+      },
+      "wayHint": {
+        "web": "Needs only an API key",
+        "tool": "Can also send and save files on your computer"
+      },
+      "setup": "Setup for {{client}}",
+      "placeholder": "Create a key, or put one you have in place of {{placeholder}}",
+      "made": "Your new {{role}} key is in the text below. It is not shown again. Delete it under API keys",
+      "login": "Sign in on the computer where the agent runs",
+      "run": "Run this",
+      "addTo": "Add this to {{file}}",
+      "add": "Add this to the MCP settings of the agent"
     }
   },
   "people": {
