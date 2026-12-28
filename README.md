@@ -14,7 +14,12 @@
   <a href="https://scorecard.dev/viewer/?uri=github.com/Freshboot/Freshboot"><img alt="OpenSSF Scorecard" src="https://img.shields.io/ossf-scorecard/github.com/Freshboot/Freshboot?label=OpenSSF%20Scorecard&style=flat&color=3574f0&labelColor=1a1a1a" /></a>
 </p>
 
-<!-- The big picture goes here: .github/readme/app-dark.png and app-light.png, 720 wide, in a picture element -->
+<a href="https://freshboot.site">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/wall-dark.webp" />
+    <img src=".github/readme/wall-light.webp" width="720" alt="A test with Windows 11, Ubuntu 26.04 and an Android phone side by side, the same app open on all three" />
+  </picture>
+</a>
 
 </div>
 
