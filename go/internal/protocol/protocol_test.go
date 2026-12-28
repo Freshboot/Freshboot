@@ -3,11 +3,13 @@ package protocol
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 type shape struct{ params, result any }
@@ -151,6 +153,16 @@ func TestUnknownFieldsAreIgnored(t *testing.T) {
 	var params MachineParams
 	if err := Decode([]byte(`{"machine":"m_1","later":{"a":1}}`), &params); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMessagesFit(t *testing.T) {
+	log := errors.New("it ended: " + strings.Repeat("é", 5000) + "\xff the reason")
+	for _, err := range []*Error{Errorf("x", "%v", log), AsError(log)} {
+		if text := err.Message; len(text) > maxMessage || !utf8.ValidString(text) ||
+			!strings.HasPrefix(text, "it ended") || !strings.HasSuffix(text, "the reason") {
+			t.Errorf("%d bytes: %q", len(text), text)
+		}
 	}
 }
 

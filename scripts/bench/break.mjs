@@ -239,10 +239,12 @@ for (const program of [SERVER, HOST, MACHINE]) {
     if (program === SERVER) await signInAgain();
     await hostReady();
     const { id, test } = (await open()).machines[0];
-    await reach(id, "ready");
-    await api.call("POST", `/tests/${test}/close`);
+    await reach(id, "ready", "closed");
+    const why = (await api.machine(id)).failure?.message;
+    await api.call("POST", `/tests/${test}/close`).catch(() => {});
+    if (why) await nextOpens(); // It was in line when the save broke.
     await nothingLeft();
-    return "the next machine waits until it is saved again";
+    return why ?? "the next machine waits until it is saved again";
   });
 }
 

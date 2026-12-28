@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -124,7 +125,22 @@ func (e *Error) Error() string { return e.Message }
 
 // Errorf makes an Error with a formatted message.
 func Errorf(code, format string, args ...any) *Error {
-	return &Error{Code: code, Message: fmt.Sprintf(format, args...)}
+	return &Error{Code: code, Message: short(fmt.Sprintf(format, args...))}
+}
+
+// maxMessage is how long a message can be. The server refuses a longer one.
+const maxMessage = 2000
+
+// short keeps the start and the end of a long message. The output of a program
+// can be in it, and what went wrong is mostly its last line.
+func short(text string) string {
+	text = strings.ToValidUTF8(text, "\uFFFD")
+	if len(text) <= maxMessage {
+		return text
+	}
+	const middle = "\n...\n"
+	half := (maxMessage - len(middle)) / 2
+	return strings.ToValidUTF8(text[:half], "") + middle + strings.ToValidUTF8(text[len(text)-half:], "")
 }
 
 // AsError gives the Error in err. One without a code becomes "internal".
@@ -133,7 +149,7 @@ func AsError(err error) *Error {
 	if errors.As(err, &known) {
 		return known
 	}
-	return &Error{Code: CodeInternal, Message: err.Error()}
+	return &Error{Code: CodeInternal, Message: short(err.Error())}
 }
 
 // Encode writes a value the way it goes over the wire.
