@@ -249,7 +249,7 @@ Exit codes of test --wait: 0 every machine opened the app, 3 an install failed,
 		"test": {a.testCommand(), a.pushCommand(), a.lsCommand(), a.appsCommand(), a.openCommand(),
 			a.closeCommand(), a.shareCommand(), a.resultsCommand()},
 		"machine": {a.runCommand(), a.typeCommand(), a.clickCommand(), a.shotCommand(), a.cpCommand(),
-			a.logsCommand(), a.changesCommand(), a.netCommand(), a.wipeCommand()},
+			a.logsCommand(), a.changesCommand(), a.netCommand(), a.wipeCommand(), a.mcpCommand()},
 		"server": {a.loginCommand(), a.logoutCommand(), a.statusCommand(), a.systemsCommand(), a.hostsCommand()},
 	}
 	for id, commands := range groups {
