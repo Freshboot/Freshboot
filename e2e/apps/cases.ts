@@ -171,10 +171,10 @@ export const cases: Case[] = [
   }),
   windows({
     name: "app that ends right away",
+    // What a program with windows prints goes nowhere on Windows.
     file: "demo-ends.exe",
     wants: "failed",
     says: /exit code 3/,
-    line: /settings\.json is missing/,
   }),
   windows({
     name: "app that crashes at start",

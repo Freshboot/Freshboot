@@ -11,7 +11,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import type { AppUpload, Build } from "../../src/types/apps.ts";
+import {
+  CHUNK_BYTES,
+  type AppUpload,
+  type Build,
+} from "../../src/types/apps.ts";
 import type { HostResult } from "../../src/types/host-protocol.ts";
 import { keyCodes } from "../../src/types/keys.ts";
 import type { MachineState } from "../../src/types/machines.ts";
@@ -42,19 +46,22 @@ const builds = new Map<string, Promise<string>>();
 /** Gives an app to the server, once for all cases with it. */
 function addBuild(file: string): Promise<string> {
   const add = async () => {
+    const content = await fs.openAsBlob(file);
     const { id } = await api.call<AppUpload>("POST", "/app-uploads", {
       name: path.basename(file),
-      size: fs.statSync(file).size,
+      size: content.size,
     });
-    const response = await fetch(
-      `${values.url}/api/v1/app-uploads/${id}?offset=0`,
-      {
-        method: "PUT",
-        headers: { ...headers, "Content-Type": "application/octet-stream" },
-        body: await fs.openAsBlob(file),
-      },
-    );
-    if (!response.ok) throw new Error(await response.text());
+    for (let at = 0; at < content.size; at += CHUNK_BYTES) {
+      const response = await fetch(
+        `${values.url}/api/v1/app-uploads/${id}?offset=${at}`,
+        {
+          method: "PUT",
+          headers: { ...headers, "Content-Type": "application/octet-stream" },
+          body: content.slice(at, at + CHUNK_BYTES),
+        },
+      );
+      if (!response.ok) throw new Error(await response.text());
+    }
     const build = await api.call<Build>("POST", "/builds", { uploads: [id] });
     return build.id;
   };
@@ -239,8 +246,15 @@ async function after({ later, click, uninstall }: Case, id: string) {
   if (uninstall) {
     const app = (await installed(id)).find((one) => uninstall.test(one.name));
     if (!app) throw new Error("the app is not in the list of installed apps");
-    const { state, error } = await api.act(id, "uninstall", { app: app.id });
-    if (state !== "done") throw new Error(`uninstall: ${error?.message}`);
+    let done = await api.act(id, "uninstall", { app: app.id });
+    await until("the uninstallation", 300, async () => {
+      if (done.state !== "running") return true;
+      done = await api.call<Operation>("GET", `/operations/${done.id}`);
+      return false;
+    });
+    if (done.state !== "done") {
+      throw new Error(`uninstall: ${done.error?.message}`);
+    }
     if ((await installed(id)).some((one) => one.id === app.id)) {
       throw new Error("it is still there after it was uninstalled");
     }
