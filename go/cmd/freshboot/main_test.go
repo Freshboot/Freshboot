@@ -400,3 +400,57 @@ func TestCompletionAndHelp(t *testing.T) {
 		}
 	}
 }
+
+func TestWhereABuildCameFrom(t *testing.T) {
+	var said map[string]any
+	ready := map[string]any{"id": "b_a", "app": map[string]any{"id": "a_a", "name": "Notes"}, "number": 2, "state": "ready", "source": "link"}
+	server := serve(t, map[string]http.HandlerFunc{
+		"POST /api/v1/builds": func(w http.ResponseWriter, r *http.Request) {
+			said = nil
+			_ = json.NewDecoder(r.Body).Decode(&said)
+			answer(200, ready)(w, r)
+		},
+		"GET /api/v1/builds/b_a": answer(200, ready),
+	})
+	s := newTool(t, server.URL)
+	s.expect(t, exitOK, "push", "https://example.com/app.deb", "--repo", "a/b", "--pull-request", "7",
+		"--branch", "fix", "--back-link", "https://example.com/7")
+	ci, _ := json.Marshal(said["ci"])
+	if want := `{"branch":"fix","pullRequest":7,"repo":"a/b","url":"https://example.com/7"}`; string(ci) != want {
+		t.Errorf("sent %s, want %s", ci, want)
+	}
+	s.expect(t, exitOK, "push", "https://example.com/app.deb")
+	if said["ci"] != nil {
+		t.Errorf("sent %v for a build from no CI job", said["ci"])
+	}
+	s.expect(t, exitUsage, "push", "https://example.com/app.deb", "--branch", "fix")
+	s.expect(t, exitUsage, "test", "b_a", "--on", "debian-13", "--repo", "a/b")
+	s.expect(t, exitUsage, "share", "t_a", "--anyone")
+}
+
+func TestPullRequestBuildsAreNotTheNewest(t *testing.T) {
+	seven := 7
+	mine := map[string]any{"id": "b_mine", "number": 1, "state": "ready", "version": "1.0"}
+	tried := map[string]any{"id": "b_tried", "number": 2, "state": "ready", "version": "pr7", "ci": map[string]any{"pullRequest": seven}}
+	builds := []any{tried, mine}
+	s := newTool(t, serve(t, map[string]http.HandlerFunc{
+		"GET /api/v1/apps": answer(200, map[string]any{"items": []any{map[string]any{"id": "a_a", "name": "Notes"}}, "next": nil}),
+		"GET /api/v1/apps/a_a/builds": func(w http.ResponseWriter, r *http.Request) {
+			answer(200, map[string]any{"items": builds, "next": nil})(w, r)
+		},
+	}).URL)
+	c, err := s.app.client()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, one := range []struct{ version, want string }{{"", "b_mine"}, {"pr7", "b_tried"}, {"1.0", "b_mine"}} {
+		found, err := s.app.findBuild(context.Background(), c, "Notes", adding{version: one.version})
+		if err != nil || found.ID != one.want {
+			t.Errorf("for version %q took %v %v, want %s", one.version, found, err, one.want)
+		}
+	}
+	builds = []any{tried}
+	if found, err := s.app.findBuild(context.Background(), c, "Notes", adding{}); err != nil || found.ID != "b_tried" {
+		t.Errorf("with only a pull request's build took %v %v", found, err)
+	}
+}

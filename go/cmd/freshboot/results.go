@@ -10,15 +10,16 @@ import (
 )
 
 func (a *app) shareCommand() *cobra.Command {
-	var control, result, password bool
+	var control, result, password, anyone bool
 	var shows, on []string
 	var hours int
 	command := &cobra.Command{
 		Use:   "share <test, machine or build>",
-		Short: "Make a link for somebody without an account",
-		Long: `Make a link for somebody without an account. A test or a machine gives a link
-to watch it live, with --result a link to what it left. A build with --on gives
-a link that opens brand new machines with it.`,
+		Short: "Make a link to share",
+		Long: `Make a link to share. A test or a machine gives a link to watch it live, with
+--result a link to what it left. A build with --on gives a link that opens brand
+new machines with it. That one is only for people with an account, unless you
+give --anyone and the server allows it.`,
 		Example: `  freshboot share t_abc123
   freshboot share m_abc123 --control --hours 2
   freshboot share t_abc123 --result --show screenshots,video
@@ -26,6 +27,9 @@ a link that opens brand new machines with it.`,
   freshboot share t_abc123 --password-stdin < password.txt`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if anyone && !strings.HasPrefix(args[0], "b_") {
+				return usage("--anyone is for a link to a build")
+			}
 			c, err := a.client()
 			if err != nil {
 				return err
@@ -37,6 +41,9 @@ a link that opens brand new machines with it.`,
 					return usage("say which systems somebody can open with --on")
 				}
 				terms["kind"], terms["build"], terms["systems"] = "fresh", id, on
+				if anyone {
+					terms["anyone"] = true
+				}
 			default:
 				if len(on) > 0 {
 					return usage("--on is for a link to a build")
@@ -88,6 +95,7 @@ a link that opens brand new machines with it.`,
 		},
 	}
 	flags := command.Flags()
+	flags.BoolVar(&anyone, "anyone", false, "for a build: also people without an account may open it")
 	flags.BoolVar(&control, "control", false, "whoever has the link may use mouse and keyboard")
 	flags.BoolVar(&result, "result", false, "a link to the results, not to the live screens")
 	flags.StringSliceVar(&shows, "show", []string{"screenshots", "video", "logs", "changes", "sites"}, "what a link with --result shows")

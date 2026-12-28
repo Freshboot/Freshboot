@@ -100,6 +100,7 @@ them.`,
 	flags.StringVar(&f.version, "version", "", "which version of the app, or the version of a new file")
 	flags.BoolVar(&f.private, "private", false, "only you and admins can see it")
 	flags.BoolVar(&f.web, "web", false, "the link is a website to open, not a download")
+	f.ci.flags(flags)
 	flags.BoolVar(&f.record, "record", false, "record the screens")
 	flags.StringVar(&f.network, "network", "", "internet (usual) or off")
 	flags.StringVar(&f.install, "install", "", "auto, manual (you click through it) or none (only copy the file)")

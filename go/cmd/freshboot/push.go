@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 type build struct {
@@ -34,7 +35,15 @@ type build struct {
 		Done  int64  `json:"done"`
 		Total *int64 `json:"total"`
 	} `json:"progress"`
+	CI *struct {
+		PullRequest *int `json:"pullRequest"`
+	} `json:"ci"`
 	raw json.RawMessage
+}
+
+// ofPullRequest says if a CI job made it to try out a change.
+func (b *build) ofPullRequest() bool {
+	return b.CI != nil && b.CI.PullRequest != nil
 }
 
 func (b *build) UnmarshalJSON(data []byte) error {
@@ -47,6 +56,52 @@ func (b *build) UnmarshalJSON(data []byte) error {
 type adding struct {
 	app, version string
 	private, web bool
+	ci           ciRun
+}
+
+// ciRun is what a CI job says about the run that made the files.
+type ciRun struct {
+	repo, branch, commit, author, backLink string
+	pullRequest                            int
+}
+
+func (r ciRun) given() bool { return r != ciRun{} }
+
+func (r ciRun) check() error {
+	switch {
+	case !r.given():
+		return nil
+	case r.repo == "":
+		return usage("say with --repo which repository this is, like group/app")
+	case r.pullRequest < 0:
+		return usage("--pull-request is the number of the pull or merge request")
+	}
+	return nil
+}
+
+func (r ciRun) body() map[string]any {
+	body := map[string]any{"repo": r.repo}
+	if r.pullRequest > 0 {
+		body["pullRequest"] = r.pullRequest
+	}
+	for name, value := range map[string]string{
+		"branch": r.branch, "commit": r.commit, "author": r.author, "url": r.backLink,
+	} {
+		if value != "" {
+			body[name] = value
+		}
+	}
+	return body
+}
+
+// flags adds the flags that say where a new build came from.
+func (r *ciRun) flags(flags *pflag.FlagSet) {
+	flags.StringVar(&r.repo, "repo", "", "in CI: the repository the build is from, like group/app")
+	flags.IntVar(&r.pullRequest, "pull-request", 0, "in CI: the pull or merge request, only its newest build is kept")
+	flags.StringVar(&r.branch, "branch", "", "in CI: the branch")
+	flags.StringVar(&r.commit, "commit", "", "in CI: the commit, as hex")
+	flags.StringVar(&r.author, "author", "", "in CI: who wrote the change")
+	flags.StringVar(&r.backLink, "back-link", "", "in CI: the address of the pull request or the run")
 }
 
 func (o adding) fields(into map[string]any) map[string]any {
@@ -59,6 +114,9 @@ func (o adding) fields(into map[string]any) map[string]any {
 	if o.private {
 		into["private"] = true
 	}
+	if o.ci.given() {
+		into["ci"] = o.ci.body()
+	}
 	return into
 }
 
@@ -69,6 +127,9 @@ func isLink(text string) bool {
 // addBuild makes a build from files or from one link, and waits until the
 // server has it.
 func (a *app) addBuild(ctx context.Context, c *client, sources []string, o adding) (*build, error) {
+	if err := o.ci.check(); err != nil {
+		return nil, err
+	}
 	input := map[string]any{}
 	if len(sources) == 1 && isLink(sources[0]) {
 		input["link"] = sources[0]
@@ -218,17 +279,25 @@ repository. The server reads which app and version it is.`,
 	command.Flags().StringVar(&o.version, "version", "", "the version, when the file does not say it")
 	command.Flags().BoolVar(&o.private, "private", false, "only you and admins can see a new app")
 	command.Flags().BoolVar(&o.web, "web", false, "the link is a website to open, not a download")
+	o.ci.flags(command.Flags())
 	return command
 }
 
 // findBuild makes a build from what somebody wants to test: a build, a file, a
 // link or the name of an app.
 func (a *app) findBuild(ctx context.Context, c *client, target string, o adding) (*build, error) {
+	fresh := isLink(target)
+	if info, err := os.Stat(target); err == nil && info.Mode().IsRegular() {
+		fresh = true
+	}
+	if o.ci.given() && (!fresh || strings.HasPrefix(target, "b_")) {
+		return nil, usage("--repo and --pull-request say where a new file or link came from")
+	}
 	if strings.HasPrefix(target, "b_") {
 		found := &build{}
 		return found, c.get(ctx, "/api/v1/builds/"+url.PathEscape(target), nil, found)
 	}
-	if info, err := os.Stat(target); isLink(target) || err == nil && info.Mode().IsRegular() {
+	if fresh {
 		return a.addBuild(ctx, c, []string{target}, o)
 	}
 	if o.web {
@@ -261,10 +330,22 @@ func (a *app) findBuild(ctx context.Context, c *client, target string, o adding)
 	if err != nil {
 		return nil, err
 	}
+	// What a pull request tries out is only taken when its version is asked for,
+	// or when there is nothing else.
+	var tried *build
 	for _, one := range builds {
-		if one.State == "ready" && (o.version == "" || one.Version != nil && *one.Version == o.version) {
+		if one.State != "ready" || o.version != "" && (one.Version == nil || *one.Version != o.version) {
+			continue
+		}
+		if o.version != "" || !one.ofPullRequest() {
 			return one, nil
 		}
+		if tried == nil {
+			tried = one
+		}
+	}
+	if tried != nil {
+		return tried, nil
 	}
 	if o.version != "" {
 		return nil, fmt.Errorf("%s has no build with version %s", matches[0].Name, o.version)
