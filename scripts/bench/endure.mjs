@@ -5,7 +5,8 @@
 //
 // The file has {"username", "password"} of an admin. Options: --url, --systems
 // <ids> for some systems only, --at-once <n> machines, --out <file> keeps every
-// count. It ends with 1 when something grew or a machine did not work.
+// count. About a third installs an app when the server has builds of any. It
+// ends with 1 when something grew or a machine did not work.
 import fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
@@ -35,6 +36,9 @@ const api = await signIn(values.url, account);
 const end = Date.now() + Number(values.hours) * 3600_000;
 const failures = [];
 let opened = 0;
+
+/** Where a machine can be used, with or without an app. */
+const done = new Set(["ready", "opened", "no_window", "unverified"]);
 
 const say = (text) => console.log(new Date().toISOString(), text);
 const any = (list) => list[Math.floor(Math.random() * list.length)];
@@ -97,7 +101,7 @@ async function use(machine) {
     await any(things)();
     await until(
       "the machine is ready",
-      async () => (await api.state(id)) === "ready",
+      async () => done.has(await api.state(id)),
       120,
     );
   }
@@ -107,9 +111,14 @@ async function use(machine) {
 /** One test from the start to the end. Some are closed before they are open. */
 async function once(systems) {
   const system = any(systems);
+  const fitting = builds.filter(({ picks }) =>
+    picks.some((pick) => pick.system === system && pick.file),
+  );
+  const build = Math.random() < 0.3 ? any(fitting)?.id : undefined;
   const test = await api.open({
     name: "Endurance",
     systems: [{ system }],
+    ...(build && { build }),
     record: Math.random() < 0.7,
   });
   opened++;
@@ -121,7 +130,7 @@ async function once(systems) {
       async () => {
         const { state, failure } = await api.machine(machine.id);
         if (failure) throw new Error(failure.message);
-        return state.state === "ready";
+        return build ? done.has(state.state) : state.state === "ready";
       },
       300,
     );
@@ -145,7 +154,12 @@ const systems =
   items
     .filter(({ hosts }) => hosts.some(({ state }) => state === "ready"))
     .map(({ id }) => id);
-say(`with ${systems.join(", ")}`);
+const builds = [];
+for (const { id } of (await api.call("GET", "/apps")).items) {
+  const { items } = await api.call("GET", `/apps/${id}/builds`);
+  builds.push(...items.filter(({ state }) => state === "ready"));
+}
+say(`with ${builds.length} builds and ${systems.join(", ")}`);
 
 const counts = [];
 while (Date.now() < end) {
