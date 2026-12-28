@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,10 +46,29 @@ func look(t *testing.T, path string) (probe, float64) {
 	return about, length
 }
 
+// middlePicture is when the picture half way through a file begins. A slow
+// computer leaves long gaps, so a fixed time may have no picture after it.
+func middlePicture(t *testing.T, path string) string {
+	t.Helper()
+	out, err := exec.CommandContext(t.Context(), "ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "packet=pts_time", "-of", "default=nw=1:nk=1", path).Output()
+	times := strings.Fields(string(out))
+	if err != nil || len(times) == 0 {
+		t.Fatalf("ffprobe: %v, %q", err, out)
+	}
+	at, err := strconv.ParseFloat(times[len(times)/2], 64)
+	if err != nil {
+		t.Fatalf("ffprobe said %q", out)
+	}
+	// A moment before, so rounding can't skip past it.
+	return strconv.FormatFloat(max(0, at-0.001), 'f', 6, 64)
+}
+
 // watchFile decodes all of a recording.
 func watchFile(t *testing.T, path string, size image.Point) (pictures []*image.RGBA, sound []byte) {
 	t.Helper()
-	raw := ffmpeg(t, nil, "-loglevel", "error", "-xerror", "-i", path, "-map", "0:v", "-fps_mode", "passthrough",
+	// A slow computer records pictures very close together, which the coarse
+	// clock of a raw output would take for the same moment.
+	raw := ffmpeg(t, nil, "-loglevel", "error", "-xerror", "-i", path, "-map", "0:v", "-fps_mode", "passthrough", "-enc_time_base", "1/90000",
 		"-vf", "scale=in_color_matrix=bt709:in_range=tv", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1")
 	length := size.X * size.Y * 4
 	for ; len(raw) >= length; raw = raw[length:] {
@@ -118,7 +138,7 @@ func TestRecording(t *testing.T) {
 		if _, length := look(t, cutPath); length < 0.5 || length > 3 {
 			t.Errorf("%s: the repaired file takes %v seconds", name, length)
 		}
-		raw := ffmpeg(t, nil, "-loglevel", "error", "-xerror", "-ss", "0.5", "-i", cutPath, "-map", "0:v", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1")
+		raw := ffmpeg(t, nil, "-loglevel", "error", "-xerror", "-ss", middlePicture(t, cutPath), "-i", cutPath, "-map", "0:v", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1")
 		if len(raw) != size.X*size.Y {
 			t.Errorf("%s: the repaired file can't be started in the middle", name)
 		}
