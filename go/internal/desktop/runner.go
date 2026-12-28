@@ -263,6 +263,10 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 		if err := identify(ctx, link, time.Now()); err != nil {
 			return ended(fmt.Errorf("could not set the clock back: %w", err))
 		}
+		// Reading them loads much for the first time, and closing waits for it.
+		if err := link.Logs(ctx, started, func(protocol.LogEntry) bool { return true }); err != nil {
+			return ended(fmt.Errorf("could not read the logs: %w", err))
+		}
 		if err := clearLogs(ctx, link); err != nil {
 			return ended(fmt.Errorf("could not clear the logs: %w", err))
 		}
