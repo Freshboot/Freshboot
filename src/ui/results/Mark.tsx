@@ -102,6 +102,7 @@ export function MarkButton({
   mark,
   name,
   canChange,
+  compact = false,
 }: {
   /** Where the mark is saved, like /tests/t_1/mark. */
   path: string;
@@ -109,6 +110,8 @@ export function MarkButton({
   /** What is marked. */
   name: string;
   canChange: boolean;
+  /** Only the icon while nothing is marked, where there is no room. */
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -117,6 +120,7 @@ export function MarkButton({
   return (
     <>
       <Button
+        size={compact && verdict === "unchecked" ? "icon" : "normal"}
         aria-label={
           verdict === "unchecked"
             ? t("mark.setFor", { name })
@@ -130,7 +134,7 @@ export function MarkButton({
         {verdict === "unchecked" ? (
           <>
             <CheckIcon />
-            {t("mark.set")}
+            {!compact && t("mark.set")}
           </>
         ) : (
           <>

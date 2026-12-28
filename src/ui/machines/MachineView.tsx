@@ -216,6 +216,7 @@ export function MachineView({
             mark={machine.mark}
             name={name}
             canChange={canChange}
+            compact={isMobile}
           />
           {member && (
             <ShareButton test={test} machine={machine} canChange={canChange} />
