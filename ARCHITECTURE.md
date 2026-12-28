@@ -196,7 +196,7 @@ A machine closes when it is asked to, was idle for too long, reached its time li
 
 Without a server, machines go on for 10 minutes, or `FRESHBOOT_SERVER_LOST_AFTER`. After a new connection the server gets the full list with every state it missed. On SIGTERM the host closes its machines, saves their recordings and tells the server. After a crash the kernel ends every process of a machine. The next start deletes their folders and keeps what was recorded.
 
-When the server loses its power, files can have their size but not their content. So a saved system, a step of a build and a file from a person are on the disk (`process.ToDisk`) before anything says that they are complete, and the cache of files starts empty after each start of Linux. The database can lose the last seconds, so a test that was opened right before is gone. Tests from before that say that their host came back without the machine.
+When the server loses its power, files can have their size but not their content. So a saved system, a step of a build and a file from a person are on the disk (`process.ToDisk`) before anything says that they are complete, and the cache of files starts empty after each start of Linux. The database can lose about the last half minute, so a test that was opened right before is gone. Older ones say that their host came back without the machine.
 
 ### Walls around QEMU
 
