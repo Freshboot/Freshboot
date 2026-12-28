@@ -92,6 +92,7 @@ export const known: Record<string, Known> = {
   "ubuntu-26.04": linux(
     "demo-more.deb",
     "/usr/local/share/ca-certificates/freshboot-demo.crt",
+    "folders removed /usr/local/share/ca-certificates",
   ),
   "fedora-45": linux(
     "demo-more.rpm",

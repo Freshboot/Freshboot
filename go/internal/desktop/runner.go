@@ -20,6 +20,7 @@ import (
 
 	"github.com/Freshboot/Freshboot/go/internal/helper"
 	"github.com/Freshboot/Freshboot/go/internal/host"
+	"github.com/Freshboot/Freshboot/go/internal/inventory"
 	"github.com/Freshboot/Freshboot/go/internal/netwall"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 	"github.com/Freshboot/Freshboot/go/internal/screen"
@@ -284,6 +285,11 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 		}
 		if err := r.quiet(ctx, image, v); err != nil {
 			return ended(err)
+		}
+		// Then the tables of the disk are in the memory of every copy. Without
+		// them its first list of changes takes many times longer.
+		if err := link.Inventory(ctx, func(inventory.Item) error { return nil }); err != nil {
+			return ended(fmt.Errorf("could not read the list of files: %w", err))
 		}
 		if err := identify(ctx, link, time.Now()); err != nil {
 			return ended(fmt.Errorf("could not set the clock back: %w", err))
