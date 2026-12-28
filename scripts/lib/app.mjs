@@ -121,7 +121,7 @@ const fixtures = path.join(root, "src/backend/tests/apps/fixtures/files");
  * A build of the small packages the tests of the server use. A name can be
  * [fixture, other name], since the fake host does what the name says.
  */
-async function addBuild(context, url, names) {
+async function addBuild(context, url, names, input = {}) {
   const api = (method, route, data) => call(context, url, method, route, data);
   const uploads = [];
   for (const one of names) {
@@ -138,7 +138,7 @@ async function addBuild(context, url, names) {
     if (!piece.ok()) throw new Error(`upload answered ${piece.status()}`);
     uploads.push(id);
   }
-  return api("POST", "/builds", { uploads });
+  return api("POST", "/builds", { uploads, ...input });
 }
 
 /** A test that ran until its app opened and is closed again, so it is a result. */
@@ -280,6 +280,18 @@ async function seed(context, url) {
     "hello.apk",
     "hello.AppImage",
   ]);
+  await addBuild(context, url, ["hello.deb"], {
+    app: build.app.id,
+    version: "pr128-a1b2c3d",
+    ci: {
+      repo: "someone/hello",
+      pullRequest: 128,
+      branch: "fix-the-crash-when-saving-a-note",
+      commit: "a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0",
+      author: "someone",
+      url: "https://github.com/someone/hello/pull/128",
+    },
+  });
   const web = await api("POST", "/builds", {
     link: "https://app.example",
     as: "web",
@@ -707,6 +719,13 @@ export async function openApp(browser) {
             .getByRole("button", { name: /^1\.2\.3/ })
             .first()
             .click();
+        },
+      }),
+      signedIn("app-pull-request", `/apps/${ids.app}`, {
+        async prepare(page) {
+          await page.goto(`${own.url}/apps/${ids.app}`);
+          await page.getByRole("button", { name: /^#128/ }).click();
+          await page.getByRole("link", { name: "#128" }).waitFor();
         },
       }),
       signedIn("app-settings", `/apps/${ids.app}`, {

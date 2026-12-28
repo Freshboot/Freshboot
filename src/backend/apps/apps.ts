@@ -1,5 +1,16 @@
 /** Apps and their builds as they are in the database, and the news about them. */
-import { and, asc, count, desc, eq, isNull, like, lt, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  like,
+  lt,
+  or,
+} from "drizzle-orm";
 import type { z } from "zod";
 import type { PageQuery } from "../../types/api.ts";
 import type { InstallMode } from "../../types/host-protocol.ts";
@@ -14,6 +25,7 @@ import {
 } from "../../types/apps.ts";
 import type { UserCaller } from "../auth/caller.ts";
 import { can, type Caller } from "../auth/permissions.ts";
+import { DAY_MS } from "../auth/sessions.ts";
 import type { Db } from "../db/database.ts";
 import type { EventBus } from "../events/bus.ts";
 import type { Systems } from "../hosts/systems.ts";
@@ -140,6 +152,7 @@ export class Apps {
       progress: this.progress.get(build.id) ?? null,
       url: build.url,
       source: build.source,
+      ci: build.ci,
       files: files.map(fileView),
       picks: this.picks(app, build, files),
       createdAt: build.createdAt,
@@ -159,7 +172,8 @@ export class Apps {
       .where(eq(builds.appId, app.id))
       .orderBy(desc(builds.number))
       .all();
-    const [newest] = all;
+    // What a pull request tries out is not the newest of the app.
+    const newest = all.find((build) => !ofPullRequest(build)) ?? all[0];
     const sizes = new Map<string, number>();
     for (const build of all) {
       for (const { sha256, size } of this.files(build.id)) {
@@ -394,21 +408,73 @@ export class Apps {
     return open.some(({ setup }) => setup.build === build.id);
   }
 
-  /** Deletes what is older than the builds the app keeps. */
+  /**
+   * Deletes what is older than the builds the app keeps, and what a newer build
+   * of the same pull request replaced. Those of pull requests don't count for
+   * the number the app keeps.
+   */
   prune(app: AppRow): void {
-    if (app.keepBuilds === null) return;
-    const old = this.parts.db
-      .select()
-      .from(builds)
-      .where(eq(builds.appId, app.id))
-      .orderBy(desc(builds.number))
-      .all()
-      .slice(app.keepBuilds);
+    const all = this.newestFirst(app.id);
+    const ordinary = all.filter((build) => !ofPullRequest(build));
+    const old = app.keepBuilds === null ? [] : ordinary.slice(app.keepBuilds);
+    const ready = new Set<string>();
+    for (const build of all) {
+      const key = ofPullRequest(build);
+      if (!key) continue;
+      // Until the newer one is here, the one before is all there is.
+      if (ready.has(key)) old.push(build);
+      else if (build.state === "ready") ready.add(key);
+    }
     for (const build of old) {
       if (build.state !== "fetching" && !this.inUse(build)) {
         this.removeBuild(app, build);
       }
     }
+  }
+
+  /**
+   * Removes the builds of pull requests nothing was pushed to for some days,
+   * and what could not be removed while a test used it. Gives what expired.
+   */
+  expire(days: number, now = Date.now()): { app: AppRow; build: BuildRow }[] {
+    const appIds = this.parts.db
+      .selectDistinct({ id: builds.appId })
+      .from(builds)
+      .where(isNotNull(builds.ci))
+      .all();
+    const expired = [];
+    for (const { id } of appIds) {
+      const app = this.find(id);
+      if (!app) continue;
+      this.prune(app);
+      const all = this.newestFirst(app.id);
+      const pushed = new Map<string, number>();
+      for (const build of all) {
+        const key = ofPullRequest(build);
+        if (key && !pushed.has(key)) {
+          pushed.set(key, Date.parse(build.createdAt));
+        }
+      }
+      for (const build of all) {
+        const key = ofPullRequest(build);
+        const last = key ? pushed.get(key) : undefined;
+        if (last === undefined || last + days * DAY_MS > now) continue;
+        if (build.state !== "fetching" && !this.inUse(build)) {
+          this.removeBuild(app, build);
+          expired.push({ app, build });
+        }
+      }
+    }
+    return expired;
+  }
+
+  private newestFirst(appId: string): BuildRow[] {
+    return this.parts.db
+      .select()
+      .from(builds)
+      .where(eq(builds.appId, appId))
+      .orderBy(desc(builds.number))
+      .all();
   }
 
   buildCount(appId: string): number {
@@ -439,6 +505,10 @@ export class Apps {
     );
   }
 }
+
+/** Names the pull request a build is of, or gives null. */
+const ofPullRequest = ({ ci }: BuildRow) =>
+  ci?.pullRequest == null ? null : `${ci.repo.toLowerCase()}#${ci.pullRequest}`;
 
 const fileView = ({
   id,

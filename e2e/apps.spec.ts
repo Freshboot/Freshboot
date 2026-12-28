@@ -190,6 +190,55 @@ test("a web address opens in the browser", async ({ page, stack }) => {
   }
 });
 
+test("builds of pull requests are kept apart", async ({ page, stack }) => {
+  const api = client(stack.url);
+  const add = async (input: object) => {
+    const content = fixture("hello.deb");
+    const upload = await api.call<{ id: string }>("POST", "/app-uploads", {
+      name: "hello.deb",
+      size: content.length,
+    });
+    await api.call("PUT", `/app-uploads/${upload.id}?offset=0`, content);
+    return api.call<Build>("POST", "/builds", {
+      uploads: [upload.id],
+      name: "Hello",
+      ...input,
+    });
+  };
+  const own = await add({ version: "1.0.0" });
+  const pull = (commit: string) =>
+    add({
+      version: `pr7-${commit}`,
+      ci: {
+        repo: "someone/hello",
+        pullRequest: 7,
+        branch: "fix-crash",
+        commit,
+        author: "someone",
+        url: "https://github.com/someone/hello/pull/7",
+      },
+    });
+  await pull("abc1234");
+  await pull("def5678");
+
+  await page.goto(`/apps/${own.app.id}`);
+  // The app's own build stays the one that shows, not the newer ones.
+  await expect(
+    page.getByRole("heading", { name: "Build 1.0.0" }),
+  ).toBeVisible();
+  await expect(page.getByText("Pull requests")).toBeVisible();
+  await page.getByRole("button", { name: /^#7/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Build pr7-def5678" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "#7" })).toHaveAttribute(
+    "href",
+    "https://github.com/someone/hello/pull/7",
+  );
+  await expect(page.getByText("fix-crash").last()).toBeVisible();
+  await expect(page.getByText("abc1234")).toHaveCount(0);
+});
+
 /** A GitHub with one release, on this computer. */
 const withGithub = test.extend({
   // Playwright reads the fixtures a test needs from this pattern.

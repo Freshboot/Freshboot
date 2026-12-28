@@ -1,5 +1,6 @@
 import { blob, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type {
+  BuildCi,
   BuildFileState,
   BuildSource,
   BuildState,
@@ -46,6 +47,7 @@ export const builds = sqliteTable("builds", {
   chosen: text({ mode: "json" }).$type<Record<string, string>>().notNull(),
   byId: text("by_id"),
   createdAt: text("created_at").notNull(),
+  ci: text({ mode: "json" }).$type<BuildCi>(),
 });
 export type BuildRow = typeof builds.$inferSelect;
 

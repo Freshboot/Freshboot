@@ -123,6 +123,40 @@ export const BuildSource = z.object({
 });
 export type BuildSource = z.infer<typeof BuildSource>;
 
+/**
+ * A line of text from a CI run. A fork picks names of branches and people, so
+ * nothing that hides or reorders text gets in.
+ */
+const Label = z
+  .string()
+  .min(1)
+  .regex(/^[^\p{C}\p{Zl}\p{Zp}]+$/u);
+
+/** Where a build that a CI job made came from. */
+export const BuildCi = z.strictObject({
+  /** Like owner/name. */
+  repo: Label.max(200),
+  /**
+   * The number of a pull or merge request. The app keeps only the newest
+   * ready build of each, and removes it some days after the last one.
+   */
+  pullRequest: z.int().min(1).max(2_000_000_000).nullable().default(null),
+  branch: Label.max(255).nullable().default(null),
+  commit: z
+    .string()
+    .regex(/^[0-9a-f]{7,64}$/)
+    .nullable()
+    .default(null),
+  author: Label.max(100).nullable().default(null),
+  /** A link back to the pull request or the run. */
+  url: z
+    .url({ protocol: /^https?$/ })
+    .max(2048)
+    .nullable()
+    .default(null),
+});
+export type BuildCi = z.output<typeof BuildCi>;
+
 export const BuildState = z.enum(["fetching", "ready", "failed"]);
 export type BuildState = z.infer<typeof BuildState>;
 
@@ -141,6 +175,8 @@ export const Build = z.object({
   /** The address a web build opens. */
   url: z.string().nullable(),
   source: BuildSource,
+  /** Null when no CI job made it. */
+  ci: BuildCi.nullable(),
   files: z.array(BuildFile),
   picks: z.array(Pick),
   createdAt: Time,
@@ -231,6 +267,8 @@ export const NewBuild = z
     private: z.boolean().default(false),
     /** "web" opens the link in the browser of a machine, whatever it is. */
     as: z.literal("web").optional(),
+    /** Said by a CI job, about the run that made these files. */
+    ci: BuildCi.optional(),
   })
   .refine(({ link, uploads }) => (link === undefined) !== !uploads, {
     message: "Give a link or uploads",

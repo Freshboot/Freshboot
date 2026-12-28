@@ -5,7 +5,7 @@
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import { and, asc, eq, sql } from "drizzle-orm";
-import type { FileInfo, NewBuild } from "../../types/apps.ts";
+import type { BuildCi, FileInfo, NewBuild } from "../../types/apps.ts";
 import type { ErrorBody } from "../../types/common.ts";
 import type { UserCaller } from "../auth/caller.ts";
 import { newId } from "../crypto/tokens.ts";
@@ -90,7 +90,12 @@ interface Said {
   /** The name of a new app, when the person chose it. */
   named?: string | undefined;
   version?: string | undefined;
+  /** What a CI job said about its run. */
+  ci?: BuildCi | undefined;
 }
+
+/** Versions and names come out of files of strangers too. */
+const visible = (text: string) => text.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, "");
 
 interface NewApp extends Said {
   given: AppRow | null;
@@ -247,6 +252,7 @@ export class Builds {
       owner: caller.id,
       named: given ? undefined : input.name,
       version: input.version,
+      ci: input.ci,
     };
     if (input.uploads) return this.addUploads(input.uploads, to);
     if (!limitsFor(caller.role, this.parts.settings).links) {
@@ -309,7 +315,7 @@ export class Builds {
         .insert(appTable)
         .values({
           id: newId("p"),
-          name: (app.named ?? app.name).slice(0, 100),
+          name: visible(app.named ?? app.name).slice(0, 100),
           ownerId: app.owner,
           private: app.private,
           key: app.key ?? "",
@@ -325,11 +331,13 @@ export class Builds {
         .set({ lastNumber: number })
         .where(eq(appTable.id, row.id))
         .run();
+      const version = app.version ?? build.version;
       const made = db
         .insert(builds)
         .values({
           ...build,
-          ...(app.version !== undefined && { version: app.version }),
+          version: version === null ? null : visible(version).slice(0, 64),
+          ci: app.ci ?? null,
           id: newId("b"),
           appId: row.id,
           number,
@@ -421,7 +429,10 @@ export class Builds {
     );
     for (const { id } of read) uploads.drop(id);
     const icon = read.find((file) => file.icon)?.icon;
-    if (icon) this.setIcon(build.appId, icon, madeApp);
+    // A pull request does not give an app its face.
+    if (icon && (madeApp || to.ci?.pullRequest == null)) {
+      this.setIcon(build.appId, icon, madeApp);
+    }
     this.prune(build.appId);
     return this.announce(build);
   }
@@ -773,7 +784,9 @@ export class Builds {
       });
       const icon = result.found?.icon;
       const build = apps.findBuild(file.buildId);
-      if (icon && build) this.setIcon(build.appId, icon, job.madeApp);
+      if (icon && build && (job.madeApp || build.ci?.pullRequest == null)) {
+        this.setIcon(build.appId, icon, job.madeApp);
+      }
     } catch (error) {
       if (!this.stopped(job)) {
         this.writeFile(file.id, { state: "failed", error: bodyOf(error) });

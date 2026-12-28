@@ -685,6 +685,15 @@ A script can also give `name`, which adds to your app of that name or makes one,
 
 A build joins the app with the same repo, address or file name stem of the same person, or makes a new app. `keepBuilds` deletes the oldest.
 
+### Builds from CI
+
+A CI job can send `ci` with a new build: repository, pull request, branch, commit, author and a link back. It is only what the job says, so it is shown and never trusted. A fork chooses its branch and author names, so text with control or direction characters is refused, and they are stripped from the app name and version.
+
+- A build with a pull request number is for trying a change. Only the newest ready one of each repository and number is kept, unless a test with open machines uses an older one. Links to a removed build end with it.
+- These builds don't count for `keepBuilds`, are never the newest build of the app and don't change its icon.
+- They are removed `apps.pullRequestDays` (14) after the last one of the pull request was added, checked once an hour (`apps/expire.ts`). Nothing from GitHub is needed: no app and no webhook.
+- The [GitHub Action](https://github.com/Freshboot/Action) and the command line tool use this.
+
 ### Fetching links
 
 A server that fetches what a person typed is a way into its own network. `http/safe-fetch.ts` is the only way it does it: every address of a name is checked, the connection goes to the very address that was checked, and each redirect is checked again. Private addresses and the server itself are refused unless an admin allows them in `links.allow`. Some, like link local, stay closed always. Headers with a token are not sent to another server. Time and size have limits.

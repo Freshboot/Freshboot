@@ -93,6 +93,8 @@
 - An installer that waits for a click says so and shows its window
 - List of what was installed on a machine, with a button to open or uninstall each app, and to pick the one that is always opened
 - Keep only the newest builds of an app, limit the room for apps and keep an app private
+- Builds from CI show their pull request, branch, commit and author on the app page. Only the newest build of each pull request is kept, and it is removed 14 days after the last push
+- The `freshboot` tool can say which repository, pull request and commit a build is from, and `share --anyone` makes a link that works without an account when the server allows it
 - GitHub token for private repos and higher limits, stored sealed
 - Links to private addresses are refused unless an admin allows them
 - One Docker image with everything, started with one command and only `/dev/kvm`, never `--privileged`

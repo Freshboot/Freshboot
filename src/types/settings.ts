@@ -59,6 +59,8 @@ export const Settings = z.object({
   "apps.maxFileMb": z.int().min(1).max(102_400),
   /** Room for the files of all builds together. */
   "apps.maxStorageGb": z.int().min(1).max(102_400),
+  /** How long builds of a pull request stay after the last push to it. */
+  "apps.pullRequestDays": z.int().min(1).max(3650),
   /**
    * Private addresses and ranges the server may fetch links from, like an own
    * Gitea.
@@ -109,6 +111,7 @@ export const defaultSettings: Settings = {
   "network.block": [],
   "apps.maxFileMb": 4096,
   "apps.maxStorageGb": 50,
+  "apps.pullRequestDays": 14,
   "links.allow": [],
   "systems.monthlyUpdates": false,
   "results.record": true,

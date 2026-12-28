@@ -58,6 +58,12 @@ export function LimitsSettings() {
           label={t("settings.limits.maxStorageGb")}
           hint={t("settings.limits.maxStorageHint")}
         />
+        <NumberRow
+          {...row}
+          name="apps.pullRequestDays"
+          label={t("settings.limits.pullRequestDays")}
+          hint={t("settings.limits.pullRequestDaysHint")}
+        />
       </SectionCard>
       <SectionCard title={t("settings.members.title")}>
         <p className="text-fg-dim">{t("settings.members.hint")}</p>

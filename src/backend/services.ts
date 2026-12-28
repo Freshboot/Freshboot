@@ -4,6 +4,7 @@ import { Builds } from "./apps/builds.ts";
 import { Downloads } from "./server-info/downloads.ts";
 import { Opening } from "./apps/opening.ts";
 import { Outcomes } from "./apps/outcomes.ts";
+import { expireBuilds } from "./apps/expire.ts";
 import { AppStore } from "./apps/store.ts";
 import { AppUploads } from "./apps/uploads.ts";
 import { AuditLog } from "./audit/audit.ts";
@@ -224,6 +225,7 @@ export function createServices(config: Config): Services {
     shares.clean();
     const keepDays = settings.get("audit.keepDays");
     if (keepDays !== null) audit.trim(new Date(Date.now() - keepDays * DAY_MS));
+    expireBuilds({ apps, settings, audit });
   };
   clean();
   const cleaning = setInterval(clean, CLEAN_MS).unref();

@@ -242,6 +242,14 @@
     "deleteBuildTitle": "Delete build {{name}}?",
     "deleteBuildHint": "Its files go. Tests that used it stay",
     "buildDeleted": "Build deleted",
+    "ci": {
+      "group": "Pull requests",
+      "pullRequest": "Pull request",
+      "repo": "Repository",
+      "branch": "Branch",
+      "commit": "Commit",
+      "author": "Author"
+    },
     "add": {
       "title": "Add app",
       "buildTitle": "Add a build of {{name}}",
@@ -664,7 +672,9 @@
       "idleMinutesHint": "A machine nobody uses for this long is closed",
       "maxFileMb": "Largest app file in MB",
       "maxStorageGb": "Room for apps in GB",
-      "maxStorageHint": "New builds are refused when it is full"
+      "maxStorageHint": "New builds are refused when it is full",
+      "pullRequestDays": "Days to keep pull request builds",
+      "pullRequestDaysHint": "Counted from the last push. Only the newest build of each is kept"
     },
     "network": {
       "title": "Network defaults",

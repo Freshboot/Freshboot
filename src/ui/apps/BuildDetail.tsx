@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { buildLabel, newTestPath } from "@/apps/actions";
@@ -26,7 +27,12 @@ import { navigate } from "@/lib/router";
 import { dateTime } from "@/lib/time";
 import { ShareButton } from "@/share/ShareButton";
 import { attempt } from "@/settings/save";
-import { Build, type BuildFile, type BuildFileState } from "@/types/apps";
+import {
+  Build,
+  type BuildCi,
+  type BuildFile,
+  type BuildFileState,
+} from "@/types/apps";
 
 const FILE_TONES: Record<BuildFileState, StatusTone> = {
   remote: "idle",
@@ -191,6 +197,46 @@ function Files({ build }: { build: Build }) {
   );
 }
 
+/** Where a build a CI job made came from. */
+function ciFacts(t: TFunction, ci: BuildCi): Fact[] {
+  const link = (text: string) =>
+    ci.url === null ? (
+      text
+    ) : (
+      <a
+        className="text-link hover:underline"
+        href={ci.url}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {text}
+      </a>
+    );
+  const facts: Fact[] = [];
+  if (ci.pullRequest !== null) {
+    facts.push({
+      label: t("apps.ci.pullRequest"),
+      value: link(`#${ci.pullRequest}`),
+    });
+  }
+  facts.push({ label: t("apps.ci.repo"), value: ci.repo, mono: true });
+  if (ci.branch !== null) {
+    facts.push({ label: t("apps.ci.branch"), value: ci.branch, mono: true });
+  }
+  if (ci.commit !== null) {
+    const commit = ci.commit.slice(0, 12);
+    facts.push({
+      label: t("apps.ci.commit"),
+      value: ci.pullRequest === null ? link(commit) : commit,
+      mono: true,
+    });
+  }
+  if (ci.author !== null) {
+    facts.push({ label: t("apps.ci.author"), value: ci.author });
+  }
+  return facts;
+}
+
 export function BuildDetail({
   build,
   canChange,
@@ -241,6 +287,7 @@ export function BuildDetail({
     ...(build.url === null
       ? [{ label: t("apps.size"), value: formatSize(size) }]
       : []),
+    ...(build.ci ? ciFacts(t, build.ci) : []),
   ];
 
   return (

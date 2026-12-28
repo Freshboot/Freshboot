@@ -11,7 +11,7 @@ import { DropZone } from "@/components/drop-zone";
 import { EmptyState } from "@/components/empty-state";
 import { AppsIcon, GearIcon, PackageIcon, SyncIcon } from "@/components/icons";
 import { ListDetailLayout } from "@/components/layouts/layouts";
-import { List, ListRow } from "@/components/list";
+import { List, ListGroup, ListRow } from "@/components/list";
 import { useLoad } from "@/data/use-load";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { date } from "@/lib/time";
@@ -51,7 +51,11 @@ export function AppPage({ id }: { id: string }) {
   const one = app.data;
   const all = builds.data.items;
   const change = canChange(one);
-  const newest = all[0]?.id ?? null;
+  // What pull requests try out is kept apart from the app's own builds.
+  const own = all.filter((each) => each.ci?.pullRequest == null);
+  const tried = all.filter((each) => each.ci?.pullRequest != null);
+  const repos = new Set(tried.map((each) => each.ci?.repo.toLowerCase()));
+  const newest = (own[0] ?? all[0])?.id ?? null;
   // A build that was deleted shows the newest one again.
   const shown =
     chosen === SETTINGS || chosen === FOLLOW
@@ -61,7 +65,7 @@ export function AppPage({ id }: { id: string }) {
 
   const list = (
     <List label={t("apps.builds")} fill>
-      {all.map((each) => (
+      {own.map((each) => (
         <ListRow
           key={each.id}
           icon={<PackageIcon />}
@@ -75,6 +79,25 @@ export function AppPage({ id }: { id: string }) {
           onSelect={() => setChosen(each.id)}
         />
       ))}
+      {tried.length > 0 && (
+        <ListGroup title={t("apps.ci.group")} count={tried.length}>
+          {tried.map((each) => (
+            <ListRow
+              key={each.id}
+              icon={<PackageIcon />}
+              // With builds of two repositories the number alone says too little.
+              title={`${repos.size > 1 ? each.ci!.repo : ""}#${each.ci!.pullRequest}`}
+              detail={
+                each.state === "ready"
+                  ? (each.ci!.branch ?? buildLabel(t, each))
+                  : t(`apps.state.${each.state}`)
+              }
+              selected={!isMobile && shown === each.id}
+              onSelect={() => setChosen(each.id)}
+            />
+          ))}
+        </ListGroup>
+      )}
       {change && (
         <ListRow
           icon={<SyncIcon />}
