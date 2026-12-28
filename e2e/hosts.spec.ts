@@ -90,9 +90,16 @@ test("a second host joins, takes a test and is removed", async ({
   await page.getByRole("button", { name: /^Open/ }).click();
   await expect(page).toHaveURL(/\/tests\/[^/]+/);
   await expect(page.locator("main")).toContainText("Second");
+  // On the narrow card of a phone the name gets a line, not one letter of it.
+  await page.getByRole("button", { name: "Add system" }).click();
+  await page.getByRole("menuitem", { name: "Android 17 phone" }).click();
+  const phone = page.getByRole("group", { name: "Android 17 phone" });
+  await expect(phone).toContainText("Ready in");
+  const place = await phone.getByText("Second", { exact: true }).boundingBox();
+  expect(place!.width).toBeGreaterThan(90);
 
   await page.goto("/systems");
-  await expect(second).toContainText("2 machines open");
+  await expect(second).toContainText("3 machines open");
   await act(page, "Second", "Turn off");
   await expect(second).toContainText("Turned off");
   await act(page, "Second", "Turn on");
@@ -106,7 +113,7 @@ test("a second host joins, takes a test and is removed", async ({
 
   await act(page, "Third", "Remove");
   await expect(page.getByRole("alertdialog")).toContainText(
-    "2 open machines on it close",
+    "3 open machines on it close",
   );
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(rowOf(page, "Third")).toBeHidden();

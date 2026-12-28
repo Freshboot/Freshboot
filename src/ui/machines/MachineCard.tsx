@@ -143,7 +143,7 @@ export function MachineCard({
             <MachineStateLine machine={machine} />
             <NetworkMark machine={machine} />
             {manyHosts && machine.host && (
-              <span className="min-w-0 flex-1 truncate text-end text-small text-fg-dim">
+              <span className="min-w-[96px] flex-1 truncate text-end text-small text-fg-dim">
                 {machine.host.name}
               </span>
             )}
