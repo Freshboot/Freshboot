@@ -381,7 +381,7 @@
     "placeholderNoLinks": "App name",
     "dropNoLinks": "Drop a file here or pick an app. Leave it empty for clean machines",
     "noLinks": "Only admins can add apps from links here",
-    "networkHint": "With no network the app never has internet. Installing from a file still works",
+    "networkHint": "With no network the app never has internet. Installing from a file works when it needs no more packages",
     "networkInternet": "Internet",
     "connection": "Connection"
   },
