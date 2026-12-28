@@ -72,7 +72,13 @@ export function AppPage({ id }: { id: string }) {
           title={buildLabel(t, each)}
           detail={
             each.state === "ready"
-              ? date(each.createdAt)
+              ? [
+                  // Two builds of one version and day would look the same.
+                  ...(each.version === null
+                    ? []
+                    : [t("apps.buildNumber", { number: each.number })]),
+                  date(each.createdAt),
+                ].join(" | ")
               : t(`apps.state.${each.state}`)
           }
           selected={!isMobile && shown === each.id}

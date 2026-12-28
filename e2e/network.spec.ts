@@ -68,7 +68,7 @@ test("shows the sites and changes the connection while it runs", async ({
     .toMatchObject({ delayMs: 400 });
 
   await page.getByRole("button", { name: "Network of this machine" }).click();
-  await page.getByRole("menuitem", { name: "Own values..." }).click();
+  await page.getByRole("menuitem", { name: "Custom..." }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Delay in ms, there and back").fill("200");
   await dialog.getByLabel("Packets lost in %").fill("3");

@@ -281,14 +281,17 @@ test("uses tiles on plain HTTP and says what HTTPS would give", async ({
   await expect(page.getByRole("tooltip")).toContainText("HTTPS");
 });
 
-test("someone else can take over, and it is said", async ({ stack, page }) => {
+test("another window can take over, and it is said", async ({
+  stack,
+  page,
+}) => {
   const { api, id, screen, sent } = await show(stack, page);
   await isLive(screen);
   await hasControl(screen);
   const other = await api.watch(id, () => {});
   other.send({ type: "wantControl", take: true });
   await hasControl(screen, false);
-  await expect(page.getByText("took over")).toBeVisible();
+  await expect(page.getByText("You use it in another window")).toBeVisible();
   sent.length = 0;
   await screen.click();
   await page.keyboard.press("a");

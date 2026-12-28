@@ -143,7 +143,7 @@ export function LogView({
   }, [of, at, turn, log, shown, rows, machine]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
+    <div className="flex h-full min-h-side-list flex-col gap-2">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <SearchBox
           className="min-w-short-field flex-1"

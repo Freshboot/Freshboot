@@ -208,7 +208,7 @@ export function ResultsPage() {
                   id: "systems",
                   header: t("results.systems"),
                   cell: (test) => <Systems machines={test.machines} />,
-                  width: 220,
+                  width: 180,
                 },
                 {
                   id: "mark",
@@ -230,7 +230,7 @@ export function ResultsPage() {
                   cell: (test) => dateTime(test.endedAt ?? test.createdAt),
                   sortValue: (test) => test.endedAt ?? test.createdAt,
                   dim: true,
-                  width: 200,
+                  width: 180,
                 },
                 {
                   id: "kept",

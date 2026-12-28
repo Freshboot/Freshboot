@@ -219,9 +219,14 @@ export function TestTools({
       )}
       {canChange && isOpen && <AddSystem test={test} />}
       {!isOpen && (
-        <Button busy={doing === "again"} onClick={() => void again()}>
+        <Button
+          busy={doing === "again"}
+          size={isMobile ? "icon" : "normal"}
+          aria-label={t("tests.again")}
+          onClick={() => void again()}
+        >
           <SyncIcon />
-          {t("tests.again")}
+          {!isMobile && t("tests.again")}
         </Button>
       )}
       {canChange && isOpen && !isMobile && (

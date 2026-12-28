@@ -148,15 +148,28 @@ export function SharedMachineView({
       </div>
     );
   }
+  const { closingSoon, progress } = machine;
+  // The desktop alone does not say that the app is still on its way.
+  const tells = !["ready", "opened"].includes(machine.state.state);
+  const reason = machineReason(t, machine);
   return (
     <>
-      {machine.closingSoon && (
-        <div className="flex min-h-action-row shrink-0 flex-col justify-center px-3 py-1">
-          <ClosingSoon machine={machine} busy={false} />
+      {(closingSoon || tells) && (
+        <div className="flex min-h-action-row shrink-0 flex-col justify-center gap-1 px-3 py-1">
+          {closingSoon && <ClosingSoon machine={machine} busy={false} />}
+          {tells && <MachineStateLine machine={machine} />}
+          {tells && progress?.percent !== undefined && (
+            <Meter percent={progress.percent} fill="accent" />
+          )}
+          {tells && reason && (
+            <p className="line-clamp-2 break-words text-small text-fg-dim">
+              {reason}
+            </p>
+          )}
         </div>
       )}
       <Pane
-        edge={machine.closingSoon ? "top" : "none"}
+        edge={closingSoon || tells ? "top" : "none"}
         className="relative flex min-h-0 flex-1 flex-col"
       >
         <MachineScreen

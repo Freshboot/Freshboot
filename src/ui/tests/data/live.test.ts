@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { live, startLive } from "@/data/live";
 import { FakeEventSource, fakeServer } from "../lib/server";
-import type { Test } from "@/types/tests";
+import type { SystemOffer, Test } from "@/types/tests";
 
 const test: Test = {
   id: "t_1",
@@ -26,6 +26,19 @@ const test: Test = {
   machines: [],
 };
 
+const system = (id: string, buildMb: number): SystemOffer => ({
+  id,
+  name: id,
+  family: "linux",
+  version: "1",
+  form: "desktop",
+  sizes: [{ cpus: 2, memoryMb: 2048 }],
+  licenses: [],
+  buildMb,
+  available: true,
+  hosts: [],
+});
+
 afterEach(() => vi.unstubAllGlobals());
 
 it("keeps news that arrives while it is loading", async () => {
@@ -40,4 +53,24 @@ it("keeps news that arrives while it is loading", async () => {
   expect(live.get().tests).toEqual([]);
   stop();
   expect(live.get().tests).toBeNull();
+});
+
+it("keeps the order of the systems when one of them changes", async () => {
+  const systems = ["windows-11", "debian-13", "android-16-phone"].map(
+    (id, at) => system(id, (at + 1) * 1000),
+  );
+  fakeServer({ "/systems": { items: systems, next: null } });
+  const stop = startLive(false);
+  FakeEventSource.last.send("reset", {});
+  await vi.waitFor(() => expect(live.get().systems).toHaveLength(3));
+  FakeEventSource.last.send("system.changed", system("debian-13", 5000));
+  FakeEventSource.last.send("system.changed", system("fedora-45", 6000));
+  const now = live.get().systems!.map(({ id, buildMb }) => [id, buildMb]);
+  expect(now).toEqual([
+    ["windows-11", 1000],
+    ["debian-13", 5000],
+    ["android-16-phone", 3000],
+    ["fedora-45", 6000],
+  ]);
+  stop();
 });

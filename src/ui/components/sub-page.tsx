@@ -33,7 +33,6 @@ export function SubPageHeader({
     <ActionRow
       data-slot="sub-page-header"
       className={cn("gap-2 px-2", className)}
-      end={actions}
     >
       <Button variant="ghost" onClick={onBack} className="shrink-0 px-2">
         <ArrowLeftIcon />
@@ -55,6 +54,12 @@ export function SubPageHeader({
         </span>
       )}
       {children}
+      {actions && (
+        // The title and the status give way on a phone, the buttons don't.
+        <div className="ms-auto flex shrink-0 items-center gap-2">
+          {actions}
+        </div>
+      )}
     </ActionRow>
   );
 }

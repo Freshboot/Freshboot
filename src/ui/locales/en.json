@@ -1088,6 +1088,7 @@
     "watching": "You are only watching",
     "someone": "{{name}} is in control",
     "taken": "{{name}} took over",
+    "yourOther": "You use it in another window",
     "takeControl": "Take control",
     "takeOver": "Take over",
     "keys": "Keys",
@@ -1905,9 +1906,9 @@
       "badWifi": "Bad Wi-Fi",
       "satellite": "Satellite",
       "off": "No network",
-      "own": "Own values"
+      "own": "Custom"
     },
-    "own": "Own values...",
+    "own": "Custom...",
     "ownHint": "An empty field means no limit",
     "noLimit": "No limit",
     "fields": {

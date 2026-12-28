@@ -151,7 +151,8 @@ export function ScreenNote({
     );
   }
   if (control) return null;
-  const asked = people.some(({ asks, you }) => asks && you);
+  const me = people.find(({ you }) => you);
+  const asked = me?.asks;
   if (asked && by !== null) {
     return (
       <Note>
@@ -171,9 +172,11 @@ export function ScreenNote({
       <span role="status" className="min-w-0 truncate">
         {by === null
           ? t("screen.watching")
-          : taken
-            ? t("screen.taken", { name: by })
-            : t("screen.someone", { name: by })}
+          : me?.control
+            ? t("screen.yourOther")
+            : taken
+              ? t("screen.taken", { name: by })
+              : t("screen.someone", { name: by })}
       </span>
       {mayControl && (
         <Button

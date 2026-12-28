@@ -69,6 +69,11 @@ const without = <T extends { id: string }>(all: T[], id: string) =>
   all.filter((item) => item.id !== id);
 const newestFirst = <T extends { createdAt: string }>(all: T[]) =>
   all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+/** Keeps the order of the server, where a new one comes last. */
+const inPlace = <T extends { id: string }>(all: T[], one: T) =>
+  all.some(({ id }) => id === one.id)
+    ? all.map((old) => (old.id === one.id ? one : old))
+    : [...all, one];
 const sorted = <T extends { id: string }>(all: T[]) =>
   all.sort((a, b) => a.id.localeCompare(b.id));
 
@@ -157,7 +162,7 @@ const apply: {
     live.set(({ fetching }) => ({ fetching: without(fetching, id) })),
   "system.changed": (system) =>
     live.set(({ systems }) => ({
-      systems: systems && sorted(byId(systems, system)),
+      systems: systems && inPlace(systems, system),
     })),
   "system.removed": ({ id }) =>
     live.set(({ systems }) => ({ systems: systems && without(systems, id) })),
