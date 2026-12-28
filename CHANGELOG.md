@@ -34,6 +34,7 @@
 - `freshboot-host systems build` builds a system from the command line
 - `freshboot-host check` says in plain words if a server can run machines
 - A system is saved again on its own when the processor or QEMU changed, without installing it again
+- Windows is also saved again when its save is older than 6 days and nobody uses the host, so new machines stay fast
 - Machines reach the internet, but not the server, the host, private networks or other machines unless an admin allows it
 - Machines can be offline or on a slow 3G, 4G, bad Wi-Fi or satellite connection, or your own numbers, changed while they run for one machine or a whole test
 - Start a test without any network at all. Installing from a file still works

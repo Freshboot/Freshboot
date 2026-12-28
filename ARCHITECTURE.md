@@ -150,13 +150,20 @@ The number in the name goes up when the format changes. A system with an older o
 2. `Prepare` boots the installed system on a new layer, waits until it is ready, stops it and writes its memory and devices to files. Then it reads them, so the kernel has them in memory. The host does this for each system at the start.
 3. `Open` starts a new QEMU process with the saved state. That takes about 100 ms.
 
-`host` does the rest at the same time where it can. The rules of the network are there before the copy runs. As soon as it runs, viewers and the recording see its screen, and the helper gives it its identity. Then the machine is `ready`, and the first `ready` has the milliseconds from the start until each part was done: `copy`, `screen` and `identity`. A `queued` machine starts to count when it leaves the line.
+`host` does the rest at the same time where it can. The rules of the network are there before the copy runs. As soon as it runs, viewers and the recording see its screen, and the helper gives it its identity. The page connects to the screen while the machine still starts, so the first picture doesn't wait for the identity. Phones are the exception, since they are only on when they are ready. Then the machine is `ready`, and the first `ready` has the milliseconds from the start until each part was done: `copy`, `screen` and `identity`. A `queued` machine starts to count when it leaves the line.
 
-Before a system is saved it gets an identity once as a rehearsal. What it reads and starts for that is then in the memory of every copy, which saves about a quarter of the time. Windows also gets a clock that is 6 days ahead for a while. More than its scheduled tasks waits for a time, and a copy of a save from 10 minutes before was busy for 20 seconds, so the first app took 40 seconds instead of 10. Now all of it runs once before the save, and then the logs are emptied. After 7 days its search for updates turns itself on, so the clock goes no further. A copy of an older save still works for about 30 seconds of processor time after it opened.
+Before a system is saved it gets an identity once as a rehearsal. What it reads and starts for that is then in the memory of every copy, which saves about a quarter of the time. Windows also gets a clock that is 6 days ahead for a while. More than its scheduled tasks waits for a time, and a copy of a save from 10 minutes before was busy for 20 seconds, so the first app took 40 seconds instead of 10. Now all of it runs once before the save, and then the logs are emptied. After 7 days its search for updates turns itself on, so the clock goes no further. A copy of an older save still works for about 30 seconds of processor time after it opened. So the host looks once an hour for a Windows that was saved more than 6 days ago, and saves it again when nothing is open. The old save is used until the new one is complete, and when somebody opens a machine meanwhile, the host stops and tries again later.
 
 The memory of a copy is a private map of the saved file. All copies share its pages in the memory of the host, and the kernel makes an own page for a copy when it writes to one. The disk is a new layer over the saved one, over the installed one. QEMU gets the saved files already open and only for reading, so no copy can change them or see another one.
 
-The first write to such a page is slow, because the kernel stops all processors of the machine to change the map. The first second has thousands of them, on nearly the same pages in every copy. So after a save one copy is opened, gets a name and the time like a real one, runs for 15 seconds, and `touched` keeps the list of pages it wrote to. Every later copy gets its own of these pages before it runs, which takes about 5 ms for each 1000. On the nested test server Windows 11 has 37,000 of them (145 MB), and this made it ready in 0.4 to 0.6 seconds instead of 1.4 to 8. When it does not work, machines only open slower, and the host says so in its log.
+The first write to such a page is slow, because the kernel stops all processors of the machine to change the map. The first read of one costs less, but there are many more. The first second has thousands of both, on nearly the same pages in every copy. So after a save one copy is opened and tried out: it gets a name and the time like a real one, somebody watches it, drags the mouse over the desktop, opens a menu and reads the logs. Then we look at what it touched (`touched.go`):
+
+- `busy` has the parts of 2 MB in which it used at least 32 pages, at most a third of the memory. Every later copy gets these as its own memory in huge pages. Our QEMU copies them with up to 8 threads while it makes the devices, see [Our QEMU](#our-qemu).
+- `touched` has the other pages it wrote to. The host gives the copy its own of them before it runs, which takes about 5 ms for each 1000.
+
+On the nested test server this took the first answer of Windows 11 to the mouse from 1.1 seconds to 0.6. When it does not work, machines only open slower, and the host says so in its log.
+
+A huge page only helps when the memory of the machine and of QEMU both start on one, so QEMU gets `align=2M`. And Linux only gives one at once while it has some free. When it first has to move other memory out of the way, the copy took 1.5 seconds longer. So the host looks every 15 seconds if there are enough for one copy of each system, at most an eighth of the memory, and lets Linux make them while nothing opens (`huge.go`). When there are too few anyway, QEMU goes on with small pages after about 20 ms.
 
 When the server is a virtual machine itself, each new page also costs work in the server around it. On most that is little. On one with a Ryzen 5 3600 and Linux 7.0 around it, about every second copy got new memory 15 times slower for as long as it was open, while opening and computing stayed fast. The runners of GitHub don't do this. The time goes into the page tables of the outer server, so nothing in Freshboot changes it. The test with real machines prints how long 16 MB take.
 
@@ -199,7 +206,7 @@ Without a server, machines go on for 10 minutes, or `FRESHBOOT_SERVER_LOST_AFTER
 
 ### Our QEMU
 
-`docker/qemu` builds QEMU with only the devices a machine has, without the emulator, VNC and SPICE. The image is `ghcr.io/freshboot/qemu`. Its tag is the version and a hash of the folder, so CI only builds it when something changes. `scripts/test-machines.sh` tests the engine in it with real machines.
+`docker/qemu` builds QEMU with only the devices a machine has, without the emulator, VNC and SPICE. The image is `ghcr.io/freshboot/qemu`. Its tag is the version and a hash of the folder, so CI only builds it when something changes. `busy.patch` is our only change to its code: the option `busy` of `memory-backend-file` is a file with the numbers of the parts of 2 MB to copy before the machine runs. `scripts/test-machines.sh` tests the engine in it with real machines.
 
 `/data/systems/<id>` has `system.json`, which names the build that is used, the `build.log` of the last build and `screen.png` with what its test copy showed. The folder of a build has:
 
@@ -211,6 +218,7 @@ Without a server, machines go on for 10 minutes, or `FRESHBOOT_SERVER_LOST_AFTER
 | `saved/<cpus>x<MB>/`            | A saved state, for machines of this size                   |
 | `saved/…/saved.json`            | What the state fits. Written last, so half a state is none |
 | `saved/…/memory`, `devices`     | The memory, with holes where it is empty, and the devices  |
+| `saved/…/busy`, `touched`       | What a new copy uses first, see above                      |
 | `saved/…/disk.qcow2`, `vars.fd` | What changed on the disk since the installation            |
 | `saved/…/empty.qcow2`           | The empty layer each machine gets a copy of                |
 
@@ -465,7 +473,7 @@ While it is written it is a fragmented MP4: a piece is added every second and is
 
 ### Input
 
-All input takes one path, from viewers and from the API. Keys and buttons that somebody still holds when they leave are let go. QEMU's USB keyboard loses keys that come less than 8 ms apart, so keys wait in line and go out 10 ms apart. Its queue holds 16 changes, so a machine that stops for more than 0.15 seconds while keys come can still lose one. That happens on a slow nested server while an app starts, so wait until the app is ready before you type through the API. A very long text is faster through the clipboard. A new screen size is an offer to the machine, like a new monitor. Its desktop or the helper has to switch to it, and then the new size comes back.
+All input takes one path, from viewers and from the API. Keys and buttons that somebody still holds when they leave are let go. QEMU's USB keyboard loses keys that come less than 8 ms apart, so keys wait in line and go out 10 ms apart. Its queue holds 16 changes, so a machine that stops for more than 0.15 seconds while keys come can still lose one. That happens on a slow nested server while an app starts, so wait until the app is ready before you type through the API. A very long text is faster through the clipboard. A new screen size is an offer to the machine, like a new monitor. Its desktop or the helper has to switch to it, and then the new size comes back. A size that is there already is not offered again, since a desktop starts over even then and forgets a button that was down.
 
 ### How fast it is
 

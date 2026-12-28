@@ -167,7 +167,7 @@ jobs:
       - name: Test the host program with real machines
         env:
           IMAGE: ${{ steps.qemu.outputs.image }}
-          FRESHBOOT_TEST_P95: 3000
+          FRESHBOOT_TEST_P95: 1500
         run: scripts/test-host.sh "$IMAGE"
 
       - name: Save the new QEMU image
@@ -240,7 +240,14 @@ jobs:
       - name: Install genisoimage
         run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends genisoimage
 
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      # The first pictures came after TODO ms on 2026-12-28. The limit is far
+      # above that, since some runners are slower than others.
       - name: Use it with a real machine
+        env:
+          FRESHBOOT_TEST_PICTURE: 2000
         run: scripts/test-image.sh freshboot:test
 
       - name: Upload it for the next jobs
