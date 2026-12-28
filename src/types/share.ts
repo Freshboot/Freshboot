@@ -5,7 +5,13 @@ import { SystemId } from "./systems.ts";
 import { KeptFile, Machine, Person, Test } from "./tests.ts";
 
 /** What a result can show. The owner picks for each link. */
-export const shareParts = ["screenshots", "video", "logs", "changes"] as const;
+export const shareParts = [
+  "screenshots",
+  "video",
+  "logs",
+  "changes",
+  "sites",
+] as const;
 export const SharePart = z.enum(shareParts);
 export type SharePart = z.infer<typeof SharePart>;
 

@@ -32,7 +32,7 @@ it("sends every option the way the server takes it", () => {
   const body = newTestOf("x".repeat(300), undefined, systems, {
     ...noOptions,
     sizes: { "debian-13": 1 },
-    network: "slow3g",
+    connection: "slow3g",
     minutes: 30,
     record: false,
     private: true,
@@ -51,6 +51,17 @@ it("sends every option the way the server takes it", () => {
     network: "off",
   });
   expect(off.network).toEqual({ mode: "off" });
+  const own = newTestOf("a", undefined, systems, {
+    ...noOptions,
+    network: "internet",
+    connection: "own",
+    own: { ...noOptions.own, delayMs: "250", lossPercent: "0.5" },
+  });
+  expect(own.network).toEqual({
+    mode: "internet",
+    conditions: { delayMs: 250, lossPercent: 0.5 },
+  });
+  expect(NewTest.safeParse(own).success).toBe(true);
 });
 
 it("only offers and sends a host where every system is built", () => {

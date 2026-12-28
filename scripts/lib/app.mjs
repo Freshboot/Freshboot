@@ -142,7 +142,7 @@ async function addBuild(context, url, names) {
 }
 
 /** A test that ran until its app opened and is closed again, so it is a result. */
-async function finishedTest(api, name, build, system) {
+async function finishedTest(api, name, build, system, command) {
   const made = await api("POST", "/tests", {
     name,
     build,
@@ -157,9 +157,100 @@ async function finishedTest(api, name, build, system) {
     }
   };
   await until(({ machines }) => machines[0].state.state === "opened");
+  if (command) {
+    const { machines } = await api("GET", `/tests/${made.id}`);
+    await api("POST", `/machines/${machines[0].id}/command?wait=60`, {
+      command,
+    });
+  }
   await api("POST", `/tests/${made.id}/close`);
   const test = await until(({ state }) => state === "finished");
   return { id: made.id, machine: test.machines[0].id };
+}
+
+/**
+ * A test on a slow line whose app made connections, on a server where private
+ * addresses are allowed for everyone and for one app. It needs a server with
+ * room, or its machines would wait in line.
+ */
+async function networkTest(context, url) {
+  const api = (method, route, data) => call(context, url, method, route, data);
+  const { items } = await api("GET", "/systems");
+  const systems = ["linux", "windows"].map(
+    (family) => items.find((system) => system.family === family).id,
+  );
+  const web = await api("POST", "/builds", {
+    link: "https://app.example",
+    as: "web",
+  });
+  await api("PATCH", "/settings", {
+    "network.allow": [
+      { address: "192.168.1.10", ports: [443] },
+      { address: "10.0.0.0/24", ports: [], app: web.app.id },
+    ],
+  });
+  const { id } = await api("POST", "/tests", {
+    name: "Slow line",
+    build: web.id,
+    systems: systems.map((system) => ({ system })),
+    record: false,
+    network: { mode: "internet", conditions: {} },
+  });
+  let machines;
+  for (let tries = 0; ; tries++) {
+    if (tries > 200) throw new Error("the slow line test did not open");
+    ({ machines } = await api("GET", `/tests/${id}`));
+    if (machines.every(({ state }) => state.state === "opened")) break;
+    await new Promise((next) => setTimeout(next, 100));
+  }
+  const [{ id: machine }] = machines;
+  await api("POST", `/machines/${machine}/command?wait=60`, {
+    command: "connect 30",
+  });
+  await api("PUT", `/machines/${machine}/network`, {
+    mode: "internet",
+    conditions: { delayMs: 400, lossPercent: 1, downKbps: 400, upKbps: 400 },
+  });
+  return { id, machine };
+}
+
+/** The network controls and lists. */
+function networkViews(url, { id, machine }) {
+  const view = (screen, more) => ({
+    screen,
+    url,
+    ready: "main h1",
+    ...more,
+  });
+  const open = async (page) => {
+    await page.goto(`${url}/tests/${id}/${machine}`);
+  };
+  const tab = async (page, name) => {
+    await open(page);
+    await page.getByRole("button", { name: "Machine details" }).click();
+    await page.getByRole("tab", { name: "Network" }).click();
+    await page.getByRole("tab", { name, exact: true }).click();
+    await page.getByRole("list", { name: "Network" }).waitFor();
+  };
+  const menu = async (page) => {
+    await open(page);
+    await page.getByRole("button", { name: "Network of this machine" }).click();
+    await page.getByRole("menu").waitFor();
+  };
+  return [
+    view("network-wall", { url: `${url}/tests/${id}` }),
+    view("network-settings", { url: `${url}/settings/network` }),
+    view("network-sites", { prepare: (page) => tab(page, "Sites") }),
+    view("network-all", { prepare: (page) => tab(page, "All") }),
+    view("network-menu", { prepare: menu }),
+    view("network-own", {
+      async prepare(page) {
+        await menu(page);
+        await page.getByRole("menuitem", { name: "Own values..." }).click();
+        await page.getByRole("dialog").waitFor();
+      },
+    }),
+  ];
 }
 
 /** Something to show: apps, an open test, a closed one, an invite and a key. */
@@ -210,7 +301,13 @@ async function seed(context, url) {
     (family) => items.find((system) => system.family === family).id,
   );
   const first = await finishedTest(api, "First try", web.id, debian);
-  const second = await finishedTest(api, "Second try", web.id, debian);
+  const second = await finishedTest(
+    api,
+    "Second try",
+    web.id,
+    debian,
+    "connect 12",
+  );
   const mark = { verdict: "problem", comment: "The window stayed white" };
   await api("PUT", `/tests/${first.id}/mark`, mark);
   await api("PUT", `/machines/${first.machine}/mark`, mark);
@@ -360,7 +457,7 @@ async function seedLinks(context, url) {
     const made = await api("POST", "/shares", terms);
     return new URL(made.link, url).href;
   };
-  const shows = ["screenshots", "video", "logs", "changes"];
+  const shows = ["screenshots", "video", "logs", "changes", "sites"];
   const fresh = { kind: "fresh", build: web.id, anyone: true };
   return {
     test: `/tests/${one.id}`,
@@ -447,6 +544,9 @@ export async function openApp(browser) {
     const seeded = await browser.newContext();
     const ids = await seed(seeded, own.url);
     await seeded.close();
+    const slow = await browser.newContext();
+    const network = await networkTest(slow, several.url);
+    await slow.close();
 
     const account = await browser.newContext();
     await call(account, fresh.url, "POST", "/auth/setup", {
@@ -566,6 +666,7 @@ export async function openApp(browser) {
           await page.getByRole("button", { name: /^Uninstall/ }).waitFor();
         },
       }),
+      ...networkViews(several.url, network),
       signedIn("apps", "/apps"),
       signedIn("app-add", "/apps", {
         async prepare(page) {
@@ -632,7 +733,7 @@ export async function openApp(browser) {
           },
         }),
       ),
-      ...["Activity", "Notes", "About"].map((tab) =>
+      ...["Activity", "Network", "Notes", "About"].map((tab) =>
         signedIn(`result-details-${tab.toLowerCase()}`, "", {
           async prepare(page) {
             await result(page);

@@ -18,6 +18,7 @@ import {
 } from "@/components/dropdown-menu";
 import { ErrorLine, FormRow } from "@/components/form-row";
 import {
+  BroadcastIcon,
   KebabHorizontalIcon,
   PencilIcon,
   PlusIcon,
@@ -33,6 +34,8 @@ import { useCan } from "@/data/session";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ask, send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
+import { choiceOf, type Network } from "@/network/conditions";
+import { NetworkMenu } from "@/network/NetworkMenu";
 import { navigate } from "@/lib/router";
 import { ShareButton } from "@/share/ShareButton";
 import { Test } from "@/types/tests";
@@ -127,6 +130,20 @@ function RenameForm({ test, onClose }: { test: Test; onClose: () => void }) {
   );
 }
 
+/** The network that every open machine has, null when they differ. */
+function sharedNetwork(test: Test): Network | null {
+  const [first, ...others] = test.machines
+    .filter(({ endedAt }) => endedAt === null)
+    .map(({ network }) => network);
+  if (!first) return null;
+  const same = others.every(
+    (other) =>
+      choiceOf(other) === choiceOf(first) &&
+      JSON.stringify(other.conditions) === JSON.stringify(first.conditions),
+  );
+  return same ? first : null;
+}
+
 /** What can be done with a whole test, for the tool row of its wall. */
 export function TestTools({
   test,
@@ -189,6 +206,17 @@ export function TestTools({
   return (
     <>
       <ShareButton test={test} canChange={canChange} />
+      {canChange && isOpen && (
+        <NetworkMenu
+          path={`/tests/${test.id}`}
+          network={sharedNetwork(test)}
+          title={t("network.menuAll")}
+        >
+          <IconButton label={t("network.menuAll")}>
+            <BroadcastIcon />
+          </IconButton>
+        </NetworkMenu>
+      )}
       {canChange && isOpen && <AddSystem test={test} />}
       {!isOpen && (
         <Button busy={doing === "again"} onClick={() => void again()}>

@@ -29,6 +29,7 @@ import { HostStreams } from "./hosts/streams.ts";
 import { Systems } from "./hosts/systems.ts";
 import { SystemUpdates } from "./hosts/updates.ts";
 import { AddressList } from "./http/addresses.ts";
+import { Connections } from "./machines/connections.ts";
 import { Machines } from "./machines/machines.ts";
 import { NetworkRules } from "./machines/network.ts";
 import { Operations } from "./machines/operations.ts";
@@ -71,6 +72,7 @@ export interface Services {
   rules: NetworkRules;
   records: Records;
   machines: Machines;
+  connections: Connections;
   queue: Queue;
   tests: Tests;
   artifacts: Artifacts;
@@ -146,6 +148,7 @@ export function createServices(config: Config): Services {
   const rules = new NetworkRules(settings);
   const records = new Records({ db, events, hosts, users });
   const machines = new Machines({ records, hosts, settings, rules });
+  const connections = new Connections({ records, hosts, events });
   const metrics = new Metrics({ db, hosts, records });
   const queue = new Queue({ records, machines, hosts, settings, users });
   const appStore = new AppStore(dirs.apps, db, settings);
@@ -287,6 +290,7 @@ export function createServices(config: Config): Services {
     rules,
     records,
     machines,
+    connections,
     queue,
     tests,
     artifacts,
@@ -312,6 +316,7 @@ export function createServices(config: Config): Services {
       queue.close();
       screens.close();
       operations.close();
+      connections.close();
       cleanup.close();
       artifacts.close();
       hosts.close();

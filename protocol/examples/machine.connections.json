@@ -19,7 +19,8 @@
             "name": "example.com",
             "bytesUp": 512,
             "bytesDown": 20480,
-            "allowed": true
+            "allowed": true,
+            "system": false
           },
           {
             "id": 2,

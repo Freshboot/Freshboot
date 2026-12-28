@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PageQuery, pageOf } from "../../../types/api.ts";
 import { Id } from "../../../types/common.ts";
+import { Sites } from "../../../types/network.ts";
 import {
   KeptFile,
   Machine,
@@ -27,7 +28,7 @@ const target = ({ id, name }: Pick<TestRow, "id" | "name">) => ({
 });
 
 export function testRoutes(services: Services): Route[] {
-  const { artifacts, audit, records, tests } = services;
+  const { artifacts, audit, connections, records, tests } = services;
   const systemsOf = ({ setup }: Test) => ({
     systems: setup.systems.map(({ system }) => system),
   });
@@ -197,6 +198,40 @@ export function testRoutes(services: Services): Route[] {
       response: pageOf(TimelineEntry),
       handle: ({ params, query, caller }) =>
         records.timeline(tests.get(params.id, caller, "see").id, query),
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/tests/:id/sites",
+      tag,
+      summary: "What the machines of a test connected to, grouped by name",
+      params,
+      response: Sites,
+      handle: ({ params, caller }) =>
+        connections.sites(
+          records.ofTest(tests.get(params.id, caller, "see").id),
+        ),
+    }),
+    defineRoute({
+      method: "PUT",
+      path: "/api/v1/tests/:id/network",
+      tag,
+      summary: "Changes the network of every machine of a test at once",
+      params,
+      body: Machine.shape.network,
+      response: Test,
+      handle: async ({ params, body, caller, client }) => {
+        const test = tests.get(params.id, caller, "change");
+        await tests.setNetwork(test, body, userOf(caller).id);
+        audit.write(
+          { caller, client },
+          {
+            action: "test.network_changed",
+            target: target(test),
+            details: body,
+          },
+        );
+        return tests.view(test);
+      },
     }),
     defineRoute({
       method: "GET",

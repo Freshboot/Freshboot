@@ -198,6 +198,7 @@ export class Records {
       closeAsked: row.closeAsked,
       failure: row.failure,
       network: row.network,
+      privateAccess: row.about?.privateAccess ?? [],
       createdAt: row.createdAt,
       closesAt: row.closesAt,
       endedAt: row.endedAt,

@@ -1,6 +1,10 @@
 import { z } from "zod";
-import { Id } from "../../../types/common.ts";
-import { NetworkConditions } from "../../../types/network.ts";
+import {
+  MachineConnection,
+  NetworkConditions,
+  Sites,
+} from "../../../types/network.ts";
+import { Count, Id } from "../../../types/common.ts";
 import { Machine } from "../../../types/tests.ts";
 import type { AuditAction } from "../../../types/audit.ts";
 import type { Actor } from "../../audit/audit.ts";
@@ -15,7 +19,7 @@ const params = z.object({ id: Id });
 const tag = "Machines";
 
 export function machineRoutes(services: Services): Route[] {
-  const { audit, machines, records, settings } = services;
+  const { audit, connections, machines, records, settings } = services;
   const write = (
     actor: Actor,
     action: AuditAction,
@@ -94,6 +98,37 @@ export function machineRoutes(services: Services): Route[] {
         write({ caller, client }, "machine.extended", row, { seconds });
         return records.view(after);
       },
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/machines/:id/sites",
+      tag,
+      summary: "What a machine connected to, grouped by name",
+      description:
+        "Content is never read. A name is missing when the machine hid it, like with encrypted DNS.",
+      params,
+      response: Sites,
+      handle: ({ params, caller }) =>
+        connections.sites([records.get(params.id, caller, "see")]),
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/machines/:id/connections",
+      tag,
+      summary: "Every connection a machine made or tried",
+      params,
+      query: z.object({
+        /** The `next` of the last answer, to get only what changed since. */
+        after: z.coerce.number().int().min(0).optional(),
+      }),
+      response: z.object({
+        connections: z.array(MachineConnection),
+        next: Count,
+        /** Not kept since there were too many. */
+        dropped: Count,
+      }),
+      handle: ({ params, query, caller }) =>
+        connections.list(records.get(params.id, caller, "see"), query.after),
     }),
     defineRoute({
       method: "PUT",

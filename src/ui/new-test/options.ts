@@ -1,11 +1,19 @@
+import {
+  networkOf,
+  ownValuesOf,
+  parseOwn,
+  type NetworkChoice,
+  type OwnValues,
+} from "@/network/conditions";
 import type { Limits } from "@/types/accounts";
 import type { InstallMode } from "@/types/host-protocol";
-import { networkPresets } from "@/types/network";
 import type { NewTest, SystemOffer } from "@/types/tests";
 import type { z } from "zod";
 
-export type NetworkChoice =
-  "default" | "off" | Exclude<keyof typeof networkPresets, "offline">;
+/** What a machine may reach from the start. */
+export type StartNetwork = "default" | "internet" | "off";
+/** How good the connection is from the start. */
+export type StartConnection = Exclude<NetworkChoice, "off" | "offline">;
 
 /** What few people change about a test. */
 export interface Options {
@@ -13,7 +21,9 @@ export interface Options {
   name: string;
   /** Which size by system. Missing is the default. */
   sizes: Record<string, number>;
-  network: NetworkChoice;
+  network: StartNetwork;
+  connection: StartConnection;
+  own: OwnValues;
   /** Off asks the server not to record, on leaves it to the server. */
   record: boolean;
   /** Null is as set in the app. */
@@ -29,6 +39,8 @@ export const noOptions: Options = {
   name: "",
   sizes: {},
   network: "default",
+  connection: "normal",
+  own: ownValuesOf({}),
   record: true,
   install: null,
   minutes: 0,
@@ -55,6 +67,23 @@ export const hostsFor = (systems: SystemOffer[]) =>
     ),
   );
 
+/** Missing leaves the network to the settings of the server. */
+function startNetwork({
+  network,
+  connection,
+  own,
+}: Options): z.input<typeof NewTest>["network"] {
+  if (network === "off") return { mode: "off" };
+  const mode = network === "default" ? undefined : network;
+  const conditions =
+    connection === "normal"
+      ? undefined
+      : connection === "own"
+        ? (parseOwn(own) ?? undefined)
+        : networkOf(connection).conditions;
+  return mode || conditions ? { mode, conditions } : undefined;
+}
+
 const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
 
 /** The request that opens the test. */
@@ -64,7 +93,7 @@ export function newTestOf(
   systems: SystemOffer[],
   options: Options,
 ): z.input<typeof NewTest> {
-  const { network, minutes, sizes, record, install } = options;
+  const { minutes, sizes, record, install } = options;
   const { language } = navigator;
   return {
     name: (options.name.trim() || name).slice(0, 100).trim(),
@@ -73,12 +102,7 @@ export function newTestOf(
       system: id,
       size: offered[sizes[id] ?? 0],
     })),
-    network:
-      network === "default"
-        ? undefined
-        : network === "off"
-          ? { mode: "off" }
-          : { conditions: networkPresets[network] },
+    network: startNetwork(options),
     record: record ? undefined : false,
     install: install && build ? install : undefined,
     lifetimeSeconds: minutes ? minutes * 60 : undefined,

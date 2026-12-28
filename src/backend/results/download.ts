@@ -4,7 +4,9 @@ import readline from "node:readline";
 import { LogEntry } from "../../types/host-protocol.ts";
 import type { KeptFile, Test, TimelineEntry } from "../../types/tests.ts";
 import { visible } from "../../types/text.ts";
+import type { Connections } from "../machines/connections.ts";
 import type { Records } from "../machines/records.ts";
+import type { MachineRow } from "../machines/tables.ts";
 import type { Artifacts } from "./artifacts.ts";
 import { report, time, type ReportMachine } from "./report.ts";
 import type { ZipEntry } from "./zip.ts";
@@ -63,6 +65,8 @@ function wholeTimeline(records: Records, testId: string): TimelineEntry[] {
   return all;
 }
 
+const noSites = { sites: [], dropped: 0, separated: false };
+
 const endings: Record<KeptFile["kind"], [string, string]> = {
   screenshot: ["screenshots/", "png"],
   recording: ["recording-", "mp4"],
@@ -70,10 +74,29 @@ const endings: Record<KeptFile["kind"], [string, string]> = {
   changes: ["changes-", "jsonl"],
 };
 
+/** Every connection of a machine, one on a line. */
+function connectionLines(
+  name: string,
+  connections: Connections,
+  row: MachineRow,
+): ZipEntry {
+  return {
+    name,
+    content: () =>
+      connections
+        .list(row)
+        .connections.map((one) => Buffer.from(`${JSON.stringify(one)}\n`)),
+  };
+}
+
 /** What goes into the zip of a test. */
 export function bundle(
   test: Test,
-  parts: { records: Records; artifacts: Artifacts },
+  parts: {
+    records: Records;
+    artifacts: Artifacts;
+    connections: Connections;
+  },
   { onlyScreenshots = false } = {},
 ): ZipEntry[] {
   const files = parts.artifacts
@@ -107,10 +130,19 @@ export function bundle(
         entries.push({ name: text, content: () => asText(path) });
         return { kept, name, text };
       });
+    const row = onlyScreenshots ? undefined : parts.records.find(machine.id);
+    const sites = row ? parts.connections.sites([row]) : noSites;
+    let connections: string | undefined;
+    if (row && sites.sites.length > 0) {
+      connections = `${folder}/connections.jsonl`;
+      entries.push(connectionLines(connections, parts.connections, row));
+    }
     return {
       machine,
       files: listed,
       timeline: timeline.filter((entry) => entry.machine === machine.id),
+      sites,
+      connections,
     };
   });
   if (onlyScreenshots) return entries;
@@ -119,7 +151,15 @@ export function bundle(
     textEntry(
       "data.json",
       JSON.stringify(
-        { test, timeline, files: machines.flatMap((m) => m.files) },
+        {
+          test,
+          timeline,
+          files: machines.flatMap((m) => m.files),
+          sites: machines.map(({ machine, sites }) => ({
+            machine: machine.id,
+            ...sites,
+          })),
+        },
         null,
         2,
       ),

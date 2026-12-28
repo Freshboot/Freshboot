@@ -57,8 +57,17 @@ async function readPng(body: AsyncIterable<Buffer>): Promise<Buffer> {
 }
 
 export function resultRoutes(services: Services): Route[] {
-  const { artifacts, audit, config, dirs, machines, records, settings, tests } =
-    services;
+  const {
+    artifacts,
+    audit,
+    connections,
+    config,
+    dirs,
+    machines,
+    records,
+    settings,
+    tests,
+  } = services;
 
   /** A file of a test the caller may see, or change. */
   const fileFor = (id: string, caller: Caller, action: "see" | "change") => {
@@ -235,7 +244,7 @@ export function resultRoutes(services: Services): Route[] {
         const only = query.only === "screenshots";
         const entries = bundle(
           test,
-          { records, artifacts },
+          { records, artifacts, connections },
           { onlyScreenshots: only },
         );
         audit.write(

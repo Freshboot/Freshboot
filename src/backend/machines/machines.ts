@@ -1,6 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import type { HostEventData, HostParams } from "../../types/host-protocol.ts";
 import type { MachineState } from "../../types/machines.ts";
+import {
+  networkPresets,
+  type NetworkPolicy,
+  type NetworkPreset,
+} from "../../types/network.ts";
 import type { Machine } from "../../types/tests.ts";
 import { atomic } from "../db/database.ts";
 import type { HostRegistry } from "../hosts/registry.ts";
@@ -15,6 +20,64 @@ import { timeline, type MachineRow } from "./tables.ts";
 /** What a desktop starts with. The viewer asks for its own size later. */
 const DISPLAY = { width: 1280, height: 800 };
 const WIPE_MS = 60_000;
+
+const presetNames: Record<NetworkPreset, string> = {
+  offline: "offline",
+  slow3g: "slow 3G",
+  "4g": "4G",
+  badWifi: "bad Wi-Fi",
+  satellite: "satellite",
+};
+
+/** What the timeline says about a network. */
+export function networkMessage({
+  mode,
+  conditions,
+}: Machine["network"]): string {
+  if (mode === "off") return "The network was turned off";
+  const { offline, delayMs, jitterMs, lossPercent, downKbps, upKbps } =
+    conditions;
+  const own = [
+    offline && "offline",
+    delayMs && `${delayMs} ms delay`,
+    jitterMs && `${jitterMs} ms jitter`,
+    lossPercent && `${lossPercent}% loss`,
+    downKbps && `${downKbps} kbps down`,
+    upKbps && `${upKbps} kbps up`,
+  ].filter(Boolean);
+  if (own.length === 0) return "The network works normally";
+  const same = (preset: object) =>
+    JSON.stringify(Object.entries(preset).sort()) ===
+    JSON.stringify(
+      Object.entries(conditions)
+        .filter(([, value]) => value !== undefined)
+        .sort(),
+    );
+  const preset = (Object.keys(networkPresets) as NetworkPreset[]).find((name) =>
+    same(networkPresets[name]),
+  );
+  return `The connection was changed to ${preset ? presetNames[preset] : own.join(", ")}`;
+}
+
+/** Adds the private addresses a machine can reach with these rules. */
+function withAccess(
+  { about }: MachineRow,
+  { mode, allow }: NetworkPolicy,
+): MachineRow["about"] {
+  const before = about?.privateAccess ?? [];
+  if (mode === "off" || allow.length === 0) return about;
+  const all = new Map(
+    [...before, ...allow].map((entry) => [JSON.stringify(entry), entry]),
+  );
+  if (all.size === before.length) return about;
+  return {
+    app: null,
+    hostName: null,
+    systemBuiltAt: null,
+    ...about,
+    privateAccess: [...all.values()],
+  };
+}
 
 const now = () => new Date().toISOString();
 const later = (a: string, b: string) => (a > b ? a : b);
@@ -304,7 +367,7 @@ export class Machines {
    */
   async open(row: MachineRow, host: RemoteHost): Promise<boolean> {
     const { records } = this;
-    const policy = this.rules.policyFor(row.network);
+    const policy = this.rules.policyFor(row.network, row.about?.app?.id);
     const test = records.findTest(row.testId);
     if (!test) return true;
     this.opening.add(row.id);
@@ -316,6 +379,7 @@ export class Machines {
     records.update(row, {
       hostId: host.id,
       about: {
+        ...withAccess(row, policy),
         app: row.about?.app ?? null,
         hostName: host.name,
         systemBuiltAt: built ? host.ourTime(built) : null,
@@ -348,6 +412,11 @@ export class Machines {
     const after = records.find(row.id);
     if (!after || after.endedAt !== null) return true;
     if (!problem) {
+      const { mode, conditions } = row.network;
+      // So the video of a machine shows why something does not load.
+      if (mode === "off" || Object.values(conditions).some(Boolean)) {
+        this.noteNetwork(after, row.network, null);
+      }
       if (after.closeAsked) void this.shut(after);
       return true;
     }
@@ -531,7 +600,7 @@ export class Machines {
     byId: string,
   ): Promise<MachineRow> {
     const host = this.usable(row);
-    const policy = this.rules.policyFor(network);
+    const policy = this.rules.policyFor(network, row.about?.app?.id);
     const { conditions } = policy;
     await host.request("machine.network", {
       machine: row.id,
@@ -539,15 +608,54 @@ export class Machines {
       conditions,
     });
     this.policies.set(row.id, JSON.stringify(policy));
+    this.noteNetwork(row, network, byId);
+    return this.records.update(row, {
+      network,
+      about: withAccess(row, policy),
+    });
+  }
+
+  /**
+   * The same for every machine of a test. One that still waits for room opens
+   * with it. Throws when one of them did not take it, after trying the others.
+   */
+  async setNetworkOfAll(
+    rows: MachineRow[],
+    network: Machine["network"],
+    byId: string,
+  ): Promise<void> {
+    let failed: unknown;
+    for (const { id } of rows) {
+      // The one before took a while.
+      const row = this.records.find(id);
+      if (!row || row.endedAt !== null) continue;
+      if (row.hostId === null || this.opening.has(row.id)) {
+        this.noteNetwork(row, network, byId);
+        this.records.update(row, { network });
+        continue;
+      }
+      try {
+        await this.setNetwork(row, network, byId);
+      } catch (error) {
+        failed ??= error;
+      }
+    }
+    if (failed !== undefined) throw failed;
+  }
+
+  private noteNetwork(
+    row: MachineRow,
+    network: Machine["network"],
+    byId: string | null,
+  ): void {
     const at = now();
-    const message =
-      network.mode === "off"
-        ? "The network was turned off"
-        : Object.keys(conditions).length > 0
-          ? "The connection was made worse"
-          : "The network works normally";
-    this.records.note(row, { what: "network", at, endedAt: at, byId, message });
-    return this.records.update(row, { network });
+    this.records.note(row, {
+      what: "network",
+      at,
+      endedAt: at,
+      byId,
+      message: networkMessage(network),
+    });
   }
 
   /** Gives a machine the rules of now, if it has others. */
@@ -555,12 +663,15 @@ export class Machines {
     const host = this.hostOf(row);
     // Without one it gets them with the request to open or the next list.
     if (!host?.connected || this.opening.has(row.id)) return;
-    const policy = this.rules.policyFor(row.network);
+    const policy = this.rules.policyFor(row.network, row.about?.app?.id);
     const text = JSON.stringify(policy);
     if (this.policies.get(row.id) === text) return;
     this.policies.set(row.id, text);
     try {
       await host.request("machine.network", { machine: row.id, policy });
+      const now = this.records.find(row.id);
+      const about = now && withAccess(now, policy);
+      if (now && about !== now.about) this.records.update(now, { about });
     } catch (error) {
       // It is tried again when the machine is ready.
       if (this.policies.get(row.id) === text) this.policies.delete(row.id);

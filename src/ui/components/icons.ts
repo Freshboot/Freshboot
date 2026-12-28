@@ -10,6 +10,7 @@ export {
   BeakerIcon,
   BellIcon,
   BookIcon,
+  BroadcastIcon,
   CheckIcon,
   ChecklistIcon,
   ChevronDownIcon,

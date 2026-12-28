@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Id } from "../../../types/common.ts";
 import { GuestName, OpenShare, Shared } from "../../../types/share.ts";
 import { SystemId } from "../../../types/systems.ts";
+import { Sites } from "../../../types/network.ts";
 import { guestOf } from "../../auth/caller.ts";
 import { setGuestCookie } from "../../auth/cookie.ts";
 import { Problem } from "../../http/errors.ts";
@@ -21,7 +22,8 @@ const MAX_STREAMS = 6;
 
 /** What a browser with a shared link can do. */
 export function guestRoutes(services: Services): Route[] {
-  const { artifacts, audit, gate, records, screens, shares } = services;
+  const { artifacts, audit, connections, gate, records, screens, shares } =
+    services;
   const params = z.object({ share: Id });
   const streams = new Map<string, number>();
   return [
@@ -147,6 +149,16 @@ export function guestRoutes(services: Services): Route[] {
         if (!found) throw new Problem("not_found", "There is no such file");
         sendArtifact(res, found);
       },
+    }),
+    defineRoute({
+      method: "GET",
+      path: "/api/v1/shared/:share/machines/:id/sites",
+      tag,
+      summary: "What a machine of the link connected to",
+      params: params.extend({ id: Id }),
+      response: Sites,
+      handle: ({ params, caller }) =>
+        connections.sites([shares.sitesOf(guestOf(caller), params.id)]),
     }),
     defineRoute({
       method: "POST",

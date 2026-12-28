@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { FormRow } from "@/components/form-row";
+import { ErrorLine, FormRow } from "@/components/form-row";
 import { Input } from "@/components/input";
 import { AdvancedBlock } from "@/components/section-card";
 import { Select } from "@/components/select";
@@ -8,11 +8,25 @@ import { useLoad } from "@/data/use-load";
 import { formatSize } from "@/lib/format";
 import type { Build } from "@/types/apps";
 import type { SystemOffer } from "@/types/tests";
+import { parseOwn } from "@/network/conditions";
+import { ConditionFields } from "@/network/ConditionFields";
 import { InstallChoice } from "./InstallChoice";
-import { hostsFor, type NetworkChoice, type Options } from "./options";
+import {
+  hostsFor,
+  type Options,
+  type StartConnection,
+  type StartNetwork,
+} from "./options";
 import { ResultOptions } from "@/types/results";
 
-const NETWORKS = ["slow3g", "4g", "badWifi", "satellite"] as const;
+const CONNECTIONS = [
+  "normal",
+  "slow3g",
+  "4g",
+  "badWifi",
+  "satellite",
+  "own",
+] as const;
 /** A Select has no empty value. */
 const ANY_HOST = "any";
 const MINUTES = [10, 30, 60];
@@ -78,20 +92,42 @@ export function OptionsBlock({
           onChange={(install) => set({ install })}
         />
       )}
-      <FormRow label={t("newTest.network")}>
+      <FormRow label={t("newTest.network")} hint={t("newTest.networkHint")}>
         <Select
           value={options.network}
-          onValueChange={(next) => set({ network: next as NetworkChoice })}
+          onValueChange={(next) => set({ network: next as StartNetwork })}
           options={[
             { value: "default", label: t("newTest.networkDefault") },
+            { value: "internet", label: t("newTest.networkInternet") },
             { value: "off", label: t("newTest.networkOff") },
-            ...NETWORKS.map((preset) => ({
-              value: preset,
-              label: t(`newTest.presets.${preset}`),
-            })),
           ]}
         />
       </FormRow>
+      {options.network !== "off" && (
+        <FormRow label={t("newTest.connection")}>
+          <Select
+            value={options.connection}
+            onValueChange={(next) =>
+              set({ connection: next as StartConnection })
+            }
+            options={CONNECTIONS.map((name) => ({
+              value: name,
+              label: t(`network.choices.${name}`),
+            }))}
+          />
+        </FormRow>
+      )}
+      {options.network !== "off" && options.connection === "own" && (
+        <>
+          <ConditionFields
+            values={options.own}
+            onChange={(own) => set({ own })}
+          />
+          {!parseOwn(options.own) && (
+            <ErrorLine>{t("network.badValues")}</ErrorLine>
+          )}
+        </>
+      )}
       {hosts.length > 1 && (
         <FormRow label={t("newTest.host")} hint={t("newTest.hostHint")}>
           <Select

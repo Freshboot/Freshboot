@@ -2,6 +2,7 @@ package host
 
 import (
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -21,6 +22,8 @@ const (
 type connectionLog struct {
 	machine protocol.ID
 	run     int
+	// own is the computer name of the machine.
+	own string
 	// ended is behind the lock of the host.
 	ended bool
 
@@ -30,6 +33,11 @@ type connectionLog struct {
 
 // add takes a connection, or newer news about one that still waits.
 func (l *connectionLog) add(connection protocol.Connection) {
+	// A machine that looks up its own name is its system, not the app. Without
+	// a list of the system nothing is marked.
+	if connection.System != nil && strings.EqualFold(connection.Name, l.own) {
+		connection.System = new(true)
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for i := range l.waiting {

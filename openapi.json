@@ -4040,6 +4040,10 @@
                               "minimum": 1,
                               "maximum": 65535
                             }
+                          },
+                          "app": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,64}$"
                           }
                         },
                         "required": [
@@ -4310,6 +4314,10 @@
                             "minimum": 1,
                             "maximum": 65535
                           }
+                        },
+                        "app": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]{1,64}$"
                         }
                       },
                       "required": [
@@ -4523,6 +4531,10 @@
                               "minimum": 1,
                               "maximum": 65535
                             }
+                          },
+                          "app": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,64}$"
                           }
                         },
                         "required": [
@@ -4734,6 +4746,7 @@
                 "test.created",
                 "test.changed",
                 "test.closed",
+                "test.network_changed",
                 "test.deleted",
                 "results.removed",
                 "test.downloaded",
@@ -4903,6 +4916,7 @@
                 "test.created",
                 "test.changed",
                 "test.closed",
+                "test.network_changed",
                 "test.deleted",
                 "results.removed",
                 "test.downloaded",
@@ -7327,6 +7341,249 @@
         }
       }
     },
+    "/api/v1/tests/{id}/sites": {
+      "get": {
+        "operationId": "getTestsIdSites",
+        "tags": [
+          "Tests"
+        ],
+        "summary": "What the machines of a test connected to, grouped by name",
+        "description": "Needs an account.\n\nYour own or public tests.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sites": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "site": {
+                            "type": "string"
+                          },
+                          "named": {
+                            "type": "boolean"
+                          },
+                          "system": {
+                            "type": "boolean"
+                          },
+                          "allowed": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "blocked": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "bytesUp": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "bytesDown": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "first": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "last": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "ports": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "machines": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                            }
+                          }
+                        },
+                        "required": [
+                          "site",
+                          "named",
+                          "system",
+                          "allowed",
+                          "blocked",
+                          "bytesUp",
+                          "bytesDown",
+                          "first",
+                          "last",
+                          "ports",
+                          "reason",
+                          "machines"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "dropped": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "separated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "sites",
+                    "dropped",
+                    "separated"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/tests/{id}/network": {
+      "put": {
+        "operationId": "putTestsIdNetwork",
+        "tags": [
+          "Tests"
+        ],
+        "summary": "Changes the network of every machine of a test at once",
+        "description": "Needs the role member or admin.\n\nYour own tests. An admin can also use those of others.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "internet",
+                      "off"
+                    ]
+                  },
+                  "conditions": {
+                    "type": "object",
+                    "properties": {
+                      "offline": {
+                        "type": "boolean"
+                      },
+                      "delayMs": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 60000
+                      },
+                      "jitterMs": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 60000
+                      },
+                      "lossPercent": {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 100
+                      },
+                      "downKbps": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "upKbps": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "mode",
+                  "conditions"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Test"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/tests/{id}/artifacts": {
       "get": {
         "operationId": "getTestsIdArtifacts",
@@ -7566,6 +7823,307 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Machine"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{id}/sites": {
+      "get": {
+        "operationId": "getMachinesIdSites",
+        "tags": [
+          "Machines"
+        ],
+        "summary": "What a machine connected to, grouped by name",
+        "description": "Content is never read. A name is missing when the machine hid it, like with encrypted DNS.\n\nNeeds an account.\n\nYour own or public tests.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sites": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "site": {
+                            "type": "string"
+                          },
+                          "named": {
+                            "type": "boolean"
+                          },
+                          "system": {
+                            "type": "boolean"
+                          },
+                          "allowed": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "blocked": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "bytesUp": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "bytesDown": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "first": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "last": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "ports": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "machines": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                            }
+                          }
+                        },
+                        "required": [
+                          "site",
+                          "named",
+                          "system",
+                          "allowed",
+                          "blocked",
+                          "bytesUp",
+                          "bytesDown",
+                          "first",
+                          "last",
+                          "ports",
+                          "reason",
+                          "machines"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "dropped": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "separated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "sites",
+                    "dropped",
+                    "separated"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{id}/connections": {
+      "get": {
+        "operationId": "getMachinesIdConnections",
+        "tags": [
+          "Machines"
+        ],
+        "summary": "Every connection a machine made or tried",
+        "description": "Needs an account.\n\nYour own or public tests.",
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "endedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "protocol": {
+                            "type": "string",
+                            "enum": [
+                              "tcp",
+                              "udp",
+                              "icmp"
+                            ]
+                          },
+                          "address": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "port": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 65535
+                          },
+                          "name": {
+                            "type": "string",
+                            "maxLength": 253
+                          },
+                          "bytesUp": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "bytesDown": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "allowed": {
+                            "type": "boolean"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 2000
+                          },
+                          "system": {
+                            "type": "boolean"
+                          },
+                          "machine": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                          },
+                          "run": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "protocol",
+                          "address",
+                          "port",
+                          "bytesUp",
+                          "bytesDown",
+                          "allowed",
+                          "machine",
+                          "run"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "next": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "dropped": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "connections",
+                    "next",
+                    "dropped"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -16061,7 +16619,7 @@
                         "default": null,
                         "anyOf": [
                           {
-                            "maxItems": 4,
+                            "maxItems": 5,
                             "type": "array",
                             "items": {
                               "type": "string",
@@ -16069,7 +16627,8 @@
                                 "screenshots",
                                 "video",
                                 "logs",
-                                "changes"
+                                "changes",
+                                "sites"
                               ]
                             }
                           },
@@ -16111,7 +16670,7 @@
                         "pattern": "^[A-Za-z0-9_-]{1,64}$"
                       },
                       "shows": {
-                        "maxItems": 4,
+                        "maxItems": 5,
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -16119,7 +16678,8 @@
                             "screenshots",
                             "video",
                             "logs",
-                            "changes"
+                            "changes",
+                            "sites"
                           ]
                         }
                       },
@@ -16467,7 +17027,8 @@
                           "screenshots",
                           "video",
                           "logs",
-                          "changes"
+                          "changes",
+                          "sites"
                         ]
                       }
                     },
@@ -16793,7 +17354,8 @@
                           "screenshots",
                           "video",
                           "logs",
-                          "changes"
+                          "changes",
+                          "sites"
                         ]
                       }
                     },
@@ -17040,6 +17602,155 @@
         }
       }
     },
+    "/api/v1/shared/{share}/machines/{id}/sites": {
+      "get": {
+        "operationId": "getSharedShareMachinesIdSites",
+        "tags": [
+          "Shared links"
+        ],
+        "summary": "What a machine of the link connected to",
+        "description": "Only for a browser that opened this shared link.\n\nOnly when the link shows sites, and only while the person who made it has the right to it.",
+        "security": [
+          {
+            "guest": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "share",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "It worked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sites": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "site": {
+                            "type": "string"
+                          },
+                          "named": {
+                            "type": "boolean"
+                          },
+                          "system": {
+                            "type": "boolean"
+                          },
+                          "allowed": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "blocked": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "bytesUp": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "bytesDown": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "first": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "last": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "ports": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "reason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "machines": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                            }
+                          }
+                        },
+                        "required": [
+                          "site",
+                          "named",
+                          "system",
+                          "allowed",
+                          "blocked",
+                          "bytesUp",
+                          "bytesDown",
+                          "first",
+                          "last",
+                          "ports",
+                          "reason",
+                          "machines"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "dropped": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "separated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "sites",
+                    "dropped",
+                    "separated"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/shared/{share}/machines": {
       "post": {
         "operationId": "postSharedShareMachines",
@@ -17128,7 +17839,8 @@
                           "screenshots",
                           "video",
                           "logs",
-                          "changes"
+                          "changes",
+                          "sites"
                         ]
                       }
                     },
@@ -17391,7 +18103,8 @@
                           "screenshots",
                           "video",
                           "logs",
-                          "changes"
+                          "changes",
+                          "sites"
                         ]
                       }
                     },
@@ -19171,6 +19884,32 @@
             ],
             "additionalProperties": false
           },
+          "privateAccess": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "address": {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                "ports": {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  }
+                }
+              },
+              "required": [
+                "address",
+                "ports"
+              ],
+              "additionalProperties": false
+            }
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -19417,6 +20156,7 @@
           "failure",
           "progress",
           "network",
+          "privateAccess",
           "createdAt",
           "closesAt",
           "closingSoon",
@@ -21423,7 +22163,7 @@
                     "default": null,
                     "anyOf": [
                       {
-                        "maxItems": 4,
+                        "maxItems": 5,
                         "type": "array",
                         "items": {
                           "type": "string",
@@ -21431,7 +22171,8 @@
                             "screenshots",
                             "video",
                             "logs",
-                            "changes"
+                            "changes",
+                            "sites"
                           ]
                         }
                       },
@@ -21465,7 +22206,7 @@
                     "pattern": "^[A-Za-z0-9_-]{1,64}$"
                   },
                   "shows": {
-                    "maxItems": 4,
+                    "maxItems": 5,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -21473,7 +22214,8 @@
                         "screenshots",
                         "video",
                         "logs",
-                        "changes"
+                        "changes",
+                        "sites"
                       ]
                     }
                   }

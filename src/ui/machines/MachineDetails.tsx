@@ -5,6 +5,7 @@ import { Pane } from "@/components/pane";
 import { ViewTabs } from "@/components/view-tabs";
 import { About } from "@/results/About";
 import { pick } from "@/results/moment";
+import { MachineNetwork } from "@/network/MachineNetwork";
 import { Notes } from "@/results/Notes";
 import type { Machine, Test } from "@/types/tests";
 import { Activity } from "./Activity";
@@ -14,7 +15,8 @@ import { MachineFiles } from "./MachineFiles";
 import { MachineLogs } from "./MachineLogs";
 
 /**
- * The list beside the screen: what happened, files, logs, the app and notes.
+ * The list beside the screen: what happened, files, logs, the app, the network
+ * and notes.
  * A closed machine has its facts there instead of what needed it to run.
  */
 export function MachineDetails({
@@ -36,10 +38,10 @@ export function MachineDetails({
   const closed = machine.state.state === "closed";
   // Who only watches sees what is kept, not what is on the machine.
   const tabs: DetailsTab[] = closed
-    ? ["activity", "notes", "about"]
+    ? ["activity", "network", "notes", "about"]
     : canChange
-      ? ["activity", "files", "logs", "app", "notes", "about"]
-      : ["activity", "logs", "notes", "about"];
+      ? ["activity", "files", "logs", "app", "network", "notes", "about"]
+      : ["activity", "logs", "network", "notes", "about"];
   const shown = tabs.includes(tab) ? tab : "activity";
   const body = {
     activity: () => (
@@ -51,6 +53,9 @@ export function MachineDetails({
     logs: () => <MachineLogs machine={machine} canCollect={usable} />,
     files: () => <MachineFiles machine={machine} onFiles={onFiles} />,
     app: () => <MachineApp test={test} machine={machine} onFiles={onFiles} />,
+    network: () => (
+      <MachineNetwork test={test} machine={machine} canChange={canChange} />
+    ),
     notes: () => <Notes machine={machine} canChange={canChange} />,
     about: () => <About test={test} machine={machine} />,
   }[shown];

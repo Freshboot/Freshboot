@@ -14,6 +14,7 @@ import { momentName, useFiles, type ShownFile } from "./files";
 import { MarkBadge } from "./Mark";
 import { appOf } from "./app-of";
 import { rowsOf } from "./rows";
+import { SiteDiff } from "./SiteDiff";
 
 function useSide(id: string) {
   const { data, error } = useLoad(`/tests/${id}`, Test, ["test.changed"]);
@@ -192,6 +193,7 @@ export function ComparePage({ a, b }: { a: string; b: string }) {
             </section>
           );
         })}
+        <SiteDiff tests={[sides[0]!.test, sides[1]!.test]} />
       </div>
     </Page>
   );

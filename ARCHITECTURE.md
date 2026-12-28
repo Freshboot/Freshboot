@@ -376,9 +376,17 @@ In a container the host only sees the addresses of the container. The server put
 
 Conditions work on frames, below TCP, so apps see what they would see on a real bad line. Delay and jitter are for the way there and back, half in each direction. Loss is for each direction. Offline drops everything, and the cable stays plugged in. A change is in effect right away, also for open connections. The presets are in `src/types/network.ts`.
 
+Offline is a condition: the machine had a network and it stopped. The mode `off` means it never has one. It is chosen when a test starts, and installing from a file still works then, since files reach a machine through the helper and not the network.
+
+A change can be made for one machine or for a whole test. Both write a line in the timeline, so a recording shows why something broke. A test keeps what was chosen at its start. A machine added later gets the network the open ones share.
+
 ### The connection log
 
 Every connection is an event with its time, address, port, protocol, bytes and if it was allowed. It comes when it starts, every 5 seconds while data moves, and when it ends. The name is from DNS or the start of a TLS connection. The content is never kept. The same blocked target is logged once in 10 seconds, and there is a limit on how many blocked ones are logged in a second.
+
+A system also does things on its own, like looking for updates. When a system is built, its test copy sits idle for 2 minutes and the host writes what it contacted to `traffic.txt` beside the system. A connection of a machine to one of these names or addresses is marked `system`. It is an exact match, so this can miss things. A system built without this list marks nothing, and the UI says that both are mixed in. Which program made a connection is not known and not shown.
+
+The server keeps the connections of each machine, at most 20,000, and counts the ones it left out (`src/backend/machines/connections.ts`). It only takes them from the host that runs the machine. Sites are these connections grouped by name, or by address when the name is not known. Open pages are told at most once a second that there is something new, and ask for what came after the last one they have.
 
 ## The screen of a machine
 
@@ -594,7 +602,7 @@ A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fe
 
 ### Rules for the network
 
-`NetworkRules` makes the policy of each machine from the settings and what was chosen for the test. The list of blocked addresses always has the public address of the server, looked up again every minute, and blocked wins over allowed. In a container it also has the gateway, which is the computer under Docker. When an admin signs in by an address like `192.168.1.5` instead of a name, that address is this server too, so it is added to the `network.block` setting. A change goes to all open machines at once. What an admin allows is checked when it is saved: only real addresses and ranges, and none that always stay closed, like this computer itself.
+`NetworkRules` makes the policy of each machine from the settings and what was chosen for the test. The list of blocked addresses always has the public address of the server, looked up again every minute, and blocked wins over allowed. In a container it also has the gateway, which is the computer under Docker. When an admin signs in by an address like `192.168.1.5` instead of a name, that address is this server too, so it is added to the `network.block` setting. A change goes to all open machines at once. What an admin allows is checked when it is saved: only real addresses and ranges, and none that always stay closed, like this computer itself. An entry is for every machine or for the machines of one app. A machine that was ever allowed private addresses says which, while it runs and in its result.
 
 ## Results
 
@@ -607,7 +615,8 @@ A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fe
 - Recording is on unless the person turns it off for a test or an admin for the server (`results.record`). It can be started and stopped while a machine runs.
 - A clip is a part of a recording copied into a new MP4 without encoding it again, so it begins at the key frame before the chosen start. The arm64 server image has no ffmpeg and answers `not_supported`.
 - An edited screenshot is a new file that says which one it was made from.
-- A download is a zip made while it is sent. `report.html` in it has no scripts and needs no server. Logs are in it as readable text.
+- A download is a zip made while it is sent. `report.html` in it has no scripts and needs no server. Logs are in it as readable text. The sites a machine contacted are in the report and in `data.json`, and every connection is in its `connections.jsonl`.
+- A share link shows the sites only when that part was chosen. It is off unless somebody turns it on.
 - Once an hour, finished tests older than `results.keepDays` are removed, then the oldest until all files fit in `results.maxStorageGb`. Pinned tests and tests with open machines stay. Each removal is in the audit log.
 - A file is served to whoever may see its test, always as a download, with the type its kind has and a policy under which nothing can run. Its name came from a machine, so it picks neither type nor path.
 - Text from a machine is shown as plain text with control characters spelled out (`src/types/text.ts`).

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Count, Message, Time } from "./common.ts";
+import { Count, Id, Message, Time } from "./common.ts";
 
 /**
  * How a machine's connection behaves. A missing value means no limit. Delay and
@@ -38,6 +38,13 @@ export const NetworkAllow = z.object({
   ports: z.array(z.int().min(1).max(65_535)).max(100),
 });
 
+/** A private address that machines may reach, for everyone or for one app. */
+export const AllowEntry = NetworkAllow.extend({
+  /** Missing means every machine. */
+  app: Id.optional(),
+});
+export type AllowEntry = z.infer<typeof AllowEntry>;
+
 /**
  * What a machine may reach. "internet" is public addresses only. Private
  * addresses need an entry in allow, and block always wins.
@@ -66,5 +73,49 @@ export const Connection = z.object({
   allowed: z.boolean(),
   /** Why it was blocked, or why an allowed one did not work. */
   reason: Message.optional(),
+  /**
+   * An idle copy of the system contacts this too. Missing when the system was
+   * built without such a list.
+   */
+  system: z.boolean().optional(),
 });
 export type Connection = z.infer<typeof Connection>;
+
+export const MachineConnection = Connection.extend({
+  machine: Id,
+  /** A wiped machine counts up. Ids start again with each one. */
+  run: z.int().min(1),
+});
+export type MachineConnection = z.infer<typeof MachineConnection>;
+
+/** Everything machines did at one name or address. */
+export const Site = z.object({
+  /** The name, or the address when the name is not known. */
+  site: z.string(),
+  named: z.boolean(),
+  /** An idle copy of the system contacts it too. */
+  system: z.boolean(),
+  /** Connections that got through, and ones that were blocked. */
+  allowed: Count,
+  blocked: Count,
+  bytesUp: Count,
+  bytesDown: Count,
+  first: Time,
+  last: Time,
+  /** The first few. */
+  ports: z.array(z.int()),
+  /** Why it was blocked, or why it did not work. */
+  reason: z.string().nullable(),
+  machines: z.array(Id),
+});
+export type Site = z.infer<typeof Site>;
+
+export const Sites = z.object({
+  /** The ones that were contacted last come first. */
+  sites: z.array(Site),
+  /** Connections that were not kept since there were too many. */
+  dropped: Count,
+  /** The system's own traffic can be told apart. */
+  separated: z.boolean(),
+});
+export type Sites = z.infer<typeof Sites>;

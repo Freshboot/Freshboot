@@ -35,8 +35,11 @@
 - `freshboot-host check` says in plain words if a server can run machines
 - A system is saved again on its own when the processor or QEMU changed, without installing it again
 - Machines reach the internet, but not the server, the host, private networks or other machines unless an admin allows it
-- Machines can be offline or on a slow 3G, 4G, bad Wi-Fi or satellite connection, changed while they run
-- List of every connection a machine made or tried, with its name, size and why it was blocked
+- Machines can be offline or on a slow 3G, 4G, bad Wi-Fi or satellite connection, or your own numbers, changed while they run for one machine or a whole test
+- Start a test without any network at all. Installing from a file still works
+- See which sites a machine contacted, and every connection it made or tried, with its name, size and why it was blocked. What the system does on its own is kept apart
+- Compare two versions to see which sites the new one contacts
+- Admins can allow private addresses for everyone or for one app, and tests that could reach one say so
 - Accounts with the roles admin, member and viewer. The first account is the admin, others join with an invite link
 - One time links to set a new password, also from the command line when nobody can sign in
 - List of where you are signed in, with a way to end each session

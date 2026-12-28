@@ -12,6 +12,7 @@ import { useManyHosts } from "@/lib/systems";
 import { MachineThumbnail } from "@/machine-screen/MachineThumbnail";
 import { hasKept } from "@/results/files";
 import { MarkBadge } from "@/results/Mark";
+import { NetworkMark } from "@/network/NetworkMark";
 import type { KeptFile, Machine } from "@/types/tests";
 import { showDetails } from "./details";
 import { ClosingSoon, MachineStateLine } from "./MachineState";
@@ -138,8 +139,9 @@ export function MachineCard({
           edge="top"
           className="flex shrink-0 flex-col gap-1 px-3 py-1"
         >
-          <div className="flex min-w-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <MachineStateLine machine={machine} />
+            <NetworkMark machine={machine} />
             {manyHosts && machine.host && (
               <span className="min-w-0 flex-1 truncate text-end text-small text-fg-dim">
                 {machine.host.name}

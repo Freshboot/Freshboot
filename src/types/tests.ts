@@ -3,7 +3,7 @@ import { z } from "zod";
 import { Count, Details, ErrorBody, Id, Message, Time } from "./common.ts";
 import { hostEvents, hostMethods, InstallMode } from "./host-protocol.ts";
 import { MachineState } from "./machines.ts";
-import { NetworkConditions } from "./network.ts";
+import { NetworkAllow, NetworkConditions } from "./network.ts";
 import { MachineSize, System, SystemId } from "./systems.ts";
 
 /** An account as others see it. Null where the account is gone. */
@@ -173,6 +173,8 @@ export const Machine = z.object({
     .omit({ machine: true, run: true })
     .nullable(),
   network: Network,
+  /** The private addresses it was allowed to reach. */
+  privateAccess: z.array(NetworkAllow),
   createdAt: Time,
   /** When its time is up. Null before it is ready. */
   closesAt: Time.nullable(),

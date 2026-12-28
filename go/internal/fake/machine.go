@@ -21,6 +21,10 @@ const (
 	openTime    = 200 * time.Millisecond
 	androidTime = 3 * time.Second
 	slowTimes   = 10
+
+	maxPretend   = 15_000
+	pretendBatch = 4000
+	pretendPause = 1500 * time.Millisecond
 )
 
 // runner opens machines that are nothing but a screen and some notes.
@@ -233,11 +237,23 @@ func (m *machine) Launch(ctx context.Context, options protocol.LaunchParams) (se
 	at := protocol.Now()
 	m.spec.Log(protocol.Connection{
 		ID: 1, At: at, EndedAt: at, Protocol: "tcp", Address: "203.0.113.80", Port: 443,
-		Name: "example.com", BytesUp: 512, BytesDown: 20480, Allowed: true,
+		Name: "example.com", BytesUp: 512, BytesDown: 20480, Allowed: true, System: new(false),
 	})
 	m.spec.Log(protocol.Connection{
 		ID: 2, At: at, EndedAt: at, Protocol: "tcp", Address: "192.168.1.1", Port: 80, Reason: "Private addresses are blocked",
+		System: new(false),
 	})
+	m.spec.Log(protocol.Connection{
+		ID: 3, At: at, EndedAt: at, Protocol: "tcp", Address: "203.0.113.90", Port: 443,
+		Name: "updates.fake.example", BytesUp: 90, BytesDown: 700, Allowed: true, System: new(true),
+	})
+	// An app for two versions of a test: what only this one contacts.
+	if strings.Contains(name, "telemetry") {
+		m.spec.Log(protocol.Connection{
+			ID: 4, At: at, EndedAt: at, Protocol: "tcp", Address: "203.0.113.81", Port: 443,
+			Name: "telemetry.example.com", BytesUp: 2048, BytesDown: 128, Allowed: true, System: new(false),
+		})
+	}
 	if strings.Contains(name, "no-window") {
 		return host.Seen{
 			Outcome: protocol.NoWindow,
@@ -267,7 +283,31 @@ func (m *machine) after(name string) func(context.Context, func(protocol.Window)
 func (m *machine) Run(_ context.Context, command protocol.ExecParams) (protocol.ExecResult, error) {
 	code, output := pretend(command.Command)
 	m.note("command", command.Command)
+	var many int
+	if _, err := fmt.Sscanf(command.Command, "connect %d", &many); err == nil {
+		m.connectMany(min(many, maxPretend))
+	}
 	return protocol.ExecResult{ExitCode: code, Stdout: output}, nil
+}
+
+// connectMany says it made many connections, to try long lists. The host only
+// holds so many until the server has them.
+func (m *machine) connectMany(count int) {
+	at := protocol.Now()
+	for i := range count {
+		if i > 0 && i%pretendBatch == 0 {
+			time.Sleep(pretendPause)
+		}
+		connection := protocol.Connection{
+			ID: uint64(100 + i), At: at, EndedAt: at, Protocol: "tcp", Address: "203.0.113.7", Port: 443,
+			Name: fmt.Sprintf("site-%d.example.com", i), BytesUp: 100, BytesDown: 1000, Allowed: true,
+			System: new(false),
+		}
+		if i%10 == 9 {
+			connection.Allowed, connection.Reason = false, "Blocked for this test"
+		}
+		m.spec.Log(connection)
+	}
 }
 
 // pretend runs a command. "exit 3" ends with code 3, everything else works.

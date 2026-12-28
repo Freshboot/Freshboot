@@ -1,5 +1,11 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+} from "drizzle-orm/sqlite-core";
 import type { MachineState } from "../../types/machines.ts";
+import type { Connection } from "../../types/network.ts";
 import type {
   Machine,
   Mark,
@@ -18,6 +24,8 @@ export interface About {
   app: TestedApp | null;
   hostName: string | null;
   systemBuiltAt: string | null;
+  /** Private addresses it was allowed to reach. */
+  privateAccess?: Machine["privateAccess"];
 }
 
 export const tests = sqliteTable("tests", {
@@ -62,6 +70,7 @@ export const machines = sqliteTable("machines", {
   buildFile: text("build_file"),
   mark: text({ mode: "json" }).$type<KeptMark>(),
   about: text({ mode: "json" }).$type<About>(),
+  droppedConnections: integer("dropped_connections").notNull().default(0),
 });
 export type MachineRow = typeof machines.$inferSelect;
 
@@ -96,3 +105,25 @@ export const timeline = sqliteTable("timeline", {
   operationId: text("operation_id"),
 });
 export type TimelineRow = typeof timeline.$inferSelect;
+
+export const connections = sqliteTable(
+  "connections",
+  {
+    machineId: text("machine_id").notNull(),
+    run: integer().notNull(),
+    id: integer().notNull(),
+    seq: integer().notNull(),
+    at: text().notNull(),
+    endedAt: text("ended_at"),
+    protocol: text().$type<Connection["protocol"]>().notNull(),
+    address: text().notNull(),
+    port: integer().notNull(),
+    name: text(),
+    bytesUp: integer("bytes_up").notNull(),
+    bytesDown: integer("bytes_down").notNull(),
+    allowed: integer({ mode: "boolean" }).notNull(),
+    reason: text(),
+    system: integer({ mode: "boolean" }),
+  },
+  (table) => [primaryKey({ columns: [table.machineId, table.run, table.id] })],
+);

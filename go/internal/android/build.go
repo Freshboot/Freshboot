@@ -36,6 +36,9 @@ const (
 	// calmTime is how long a new phone is watched for windows that nobody asked
 	// for.
 	calmTime = 10 * time.Second
+	// idleTime is how long a test copy does nothing, to see what a system
+	// contacts by itself.
+	idleTime = 2 * time.Minute
 	// maxUnpacked is the largest file of the emulator and of Android.
 	maxUnpacked = 16 << 30
 	// setupPath is where the script for the setup is in the phone.
@@ -376,9 +379,10 @@ func (b *build) test(ctx context.Context) (err error) {
 		return err
 	}
 	started := time.Now()
+	var traffic systems.Traffic
 	m, err := b.runner.copy(ctx, i, host.Spec{
 		Name: protocol.ID("test-" + string(b.job.Definition.ID)), System: b.job.Definition.System(), Size: b.job.Definition.Sizes[0],
-		Network: protocol.NetworkPolicy{Mode: protocol.NetworkInternet}, Log: func(protocol.Connection) {},
+		Network: protocol.NetworkPolicy{Mode: protocol.NetworkInternet}, Log: traffic.Add,
 	})
 	if err != nil {
 		return err
@@ -424,6 +428,16 @@ func (b *build) test(ctx context.Context) (err error) {
 	} else if strings.TrimSpace(icons) == "0" {
 		return errors.New("the home screen of a new phone is empty")
 	}
+	b.job.Progress(-1, "Noting what it contacts by itself")
+	if err := m.phone.pause(ctx, time.Until(started.Add(idleTime))); err != nil {
+		return err
+	}
+	// Before the checks, which may use the network.
+	count, err := traffic.Save(b.job.Dir)
+	if err != nil {
+		return err
+	}
+	b.job.Logf("An idle copy contacted %d places", count)
 	if err := b.job.Check(ctx, 0, try(m)); err != nil {
 		return err
 	}

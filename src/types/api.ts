@@ -162,6 +162,8 @@ export const serverEvents = {
   "machine.progress": Machine.pick({ id: true, test: true, progress: true }),
   "operation.changed": OperationNews,
   "timeline.changed": TimelineEntry,
+  /** A machine has new or changed connections to get. At most once a second. */
+  "connections.changed": z.object({ test: Id, machine: Id }),
   /** A machine left a file behind and it is on the server now. */
   "artifact.added": KeptFile,
   /** For admins and the person themselves. */

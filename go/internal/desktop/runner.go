@@ -170,6 +170,9 @@ func (r *Runner) Open(ctx context.Context, spec host.Spec) (host.Machine, error)
 	}
 	// The machine has every file open once it runs.
 	defer done()
+	if spec.Log, err = systems.MarkTraffic(image.Dir, spec.Log); err != nil {
+		return nil, err
+	}
 	m, err := r.open(ctx, image, spec)
 	if err != nil {
 		return nil, err

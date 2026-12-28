@@ -356,12 +356,6 @@
     "network": "Network",
     "networkDefault": "Server default",
     "networkOff": "No network",
-    "presets": {
-      "slow3g": "Slow 3G",
-      "4g": "4G",
-      "badWifi": "Bad Wi-Fi",
-      "satellite": "Satellite"
-    },
     "record": "Record the screens",
     "time": "Close after",
     "timeLongest": "The longest the server allows",
@@ -377,7 +371,10 @@
     "tooLarge": "Its machines are larger than you may open",
     "placeholderNoLinks": "App name",
     "dropNoLinks": "Drop a file here or pick an app. Leave it empty for clean machines",
-    "noLinks": "Only admins can add apps from links here"
+    "noLinks": "Only admins can add apps from links here",
+    "networkHint": "With no network the app never has internet. Installing from a file still works",
+    "networkInternet": "Internet",
+    "connection": "Connection"
   },
   "missing": {
     "title": "Page not found",
@@ -674,13 +671,18 @@
       "modeHint": "What a machine may reach when a test does not say",
       "internet": "The internet",
       "off": "Nothing",
-      "allow": "Allowed private addresses",
+      "allow": "Private addresses for every machine",
       "allowHint": "One per line, like 10.0.0.5 or 10.0.0.0/24 80,443",
       "block": "Blocked addresses",
       "blockHint": "One per line, on top of private addresses",
       "badLine": "Each line is an address, then ports like 80,443",
       "links": "Private addresses links may use",
-      "linksHint": "One per line, like 10.0.0.5. Lets people add apps from links there, like an own Gitea"
+      "linksHint": "One per line, like 10.0.0.5. Lets people add apps from links there, like an own Gitea",
+      "allowWarning": "Anything inside a machine, also the app you test, can reach the private addresses you allow",
+      "allowFor": "Private addresses for {{app}}",
+      "goneApp": "an app that is gone",
+      "addApp": "Allow addresses for one app",
+      "pickApp": "Choose an app"
     },
     "server": {
       "address": "Address",
@@ -1127,6 +1129,7 @@
       "files": "Files",
       "logs": "Logs",
       "app": "App",
+      "network": "Network",
       "notes": "Notes",
       "about": "About"
     }
@@ -1276,7 +1279,14 @@
     "title": "Compare",
     "open": "Open machine",
     "notTested": "Not tested",
-    "noPicture": "No screenshot"
+    "noPicture": "No screenshot",
+    "sites": "Sites contacted",
+    "noSites": "No connections are kept for {{name}}, so the sites can't be compared",
+    "noNewSites": "The newer test contacts no new sites",
+    "newSites": "Only {{name}} contacts",
+    "goneSites": "No longer contacted, only in {{name}}",
+    "moreSites_one": "{{count}} more site",
+    "moreSites_other": "{{count}} more sites"
   },
   "mark": {
     "title": "Mark",
@@ -1379,15 +1389,12 @@
       "internet": "Internet",
       "off": "No network"
     },
-    "delay": "{{ms}} ms delay",
-    "down": "{{kbps}} kbit/s down",
-    "up": "{{kbps}} kbit/s up",
-    "loss": "{{percent}}% loss",
     "person": "Person",
     "opened": "Opened",
     "closed": "Closed",
     "comment": "Comment",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "privateAccess": "Private addresses it could reach"
   },
   "share": {
     "share": "Share",
@@ -1421,9 +1428,10 @@
       "screenshots": "Screenshots",
       "video": "Video",
       "logs": "Logs",
-      "changes": "Changes"
+      "changes": "Changes",
+      "sites": "Sites"
     },
-    "logsHint": "Logs can hold private data. Look at them first",
+    "logsHint": "Logs and sites can hold private data. Look at them first",
     "noChanges": "No changes were kept",
     "anyone": "Without an account",
     "anyoneHint": "Anyone with the link can open machines here",
@@ -1710,5 +1718,62 @@
     "newHint": "The one Prometheus uses now stops working",
     "secretTitle": "Your token for metrics",
     "secretHint": "Copy it now. It is not shown again"
+  },
+  "network": {
+    "title": "Network",
+    "menu": "Network of this machine",
+    "menuAll": "Network of every machine",
+    "choices": {
+      "normal": "Normal",
+      "offline": "Offline",
+      "slow3g": "Slow 3G",
+      "4g": "4G",
+      "badWifi": "Bad Wi-Fi",
+      "satellite": "Satellite",
+      "off": "No network",
+      "own": "Own values"
+    },
+    "own": "Own values...",
+    "ownHint": "An empty field means no limit",
+    "noLimit": "No limit",
+    "fields": {
+      "delayMs": "Delay in ms, there and back",
+      "jitterMs": "Jitter in ms",
+      "lossPercent": "Packets lost in %",
+      "downKbps": "Download in kbit/s",
+      "upKbps": "Upload in kbit/s"
+    },
+    "badValues": "Use whole numbers, delay and jitter up to 60000 and loss up to 100",
+    "apply": "Apply",
+    "words": {
+      "offline": "offline",
+      "delay": "{{ms}} ms delay",
+      "jitter": "{{ms}} ms jitter",
+      "loss": "{{percent}}% loss",
+      "down": "{{kbps}} kbit/s down",
+      "up": "{{kbps}} kbit/s up"
+    },
+    "every": "Same for every machine",
+    "everyDone": "Every machine of this test has this connection now",
+    "privateAccess": "Can reach these private addresses: {{list}}",
+    "privateMark": "Private access",
+    "views": "Show connections",
+    "sites": "Sites",
+    "all": "All",
+    "unseen": "What is sent is never read. Encrypted DNS and hidden server names can leave only an address",
+    "blocked": "Blocked",
+    "partlyBlocked": "Partly blocked",
+    "noName": "Name not known",
+    "times_one": "{{count}} connection",
+    "times_other": "{{count}} connections",
+    "received": "{{size}} down",
+    "sent": "{{size}} up",
+    "fromTo": "{{first}} to {{last}}",
+    "own_traffic_one": "{{count}} site the system contacts by itself",
+    "own_traffic_other": "{{count}} sites the system contacts by itself",
+    "notSeparated": "This system was built without a list of what it contacts by itself, so that is mixed in here",
+    "empty": "No connections yet",
+    "dropped_one": "{{count}} more connection was not kept",
+    "dropped_other": "{{count}} more connections were not kept"
   }
 }

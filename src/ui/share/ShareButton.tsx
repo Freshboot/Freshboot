@@ -63,7 +63,11 @@ function PartsRow({
   return (
     <FormRow
       label={t("share.shows")}
-      hint={shows.includes("logs") ? t("share.logsHint") : undefined}
+      hint={
+        shows.includes("logs") || shows.includes("sites")
+          ? t("share.logsHint")
+          : undefined
+      }
     >
       <div role="group" aria-label={t("share.shows")}>
         {shareParts.map((part) => (

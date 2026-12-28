@@ -50,4 +50,7 @@ type Connection struct {
 	Allowed   bool   `json:"allowed"`
 	// Reason is why it was blocked, or why an allowed one did not work.
 	Reason string `json:"reason,omitzero"`
+	// System says that an idle copy of the system contacts this too. It is nil
+	// when the system was built without such a list.
+	System *bool `json:"system,omitzero"`
 }

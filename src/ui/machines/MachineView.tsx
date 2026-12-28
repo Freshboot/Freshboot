@@ -9,6 +9,7 @@ import {
 } from "@/components/dropdown-menu";
 import { EmptyState } from "@/components/empty-state";
 import {
+  BroadcastIcon,
   BeakerIcon,
   ChevronDownIcon,
   DeviceCameraIcon,
@@ -36,6 +37,8 @@ import { Page } from "@/shell/Page";
 import { ShareButton } from "@/share/ShareButton";
 import { ClosedMachine } from "@/results/ClosedMachine";
 import { MarkButton } from "@/results/Mark";
+import { NetworkMark } from "@/network/NetworkMark";
+import { NetworkMenu } from "@/network/NetworkMenu";
 import type { Machine, Test } from "@/types/tests";
 import { details, showDetails } from "./details";
 import { MachineDetails } from "./MachineDetails";
@@ -182,6 +185,17 @@ export function MachineView({
   const needsWords =
     machine.lost || wentWrong || (state.state === "ready" && !!state.message);
   const band = screen && (needsWords || machine.closingSoon || isMobile);
+  const networkMenu = canChange && !over && screen && (
+    <NetworkMenu
+      path={`/machines/${machine.id}`}
+      network={machine.network}
+      title={t("network.menu")}
+    >
+      <IconButton label={t("network.menu")}>
+        <BroadcastIcon />
+      </IconButton>
+    </NetworkMenu>
+  );
 
   return (
     <Page
@@ -196,6 +210,7 @@ export function MachineView({
       tools={
         <>
           {!band && screen && <MachineStateLine machine={machine} />}
+          {!band && screen && <NetworkMark machine={machine} />}
           <MarkButton
             path={`/machines/${machine.id}/mark`}
             mark={machine.mark}
@@ -205,6 +220,8 @@ export function MachineView({
           {member && (
             <ShareButton test={test} machine={machine} canChange={canChange} />
           )}
+          {/* A phone has no room up here, it is in the line below. */}
+          {!isMobile && networkMenu}
           <Switcher test={test} machine={machine} />
           <IconButton
             label={t("machine.details")}
@@ -236,6 +253,7 @@ export function MachineView({
             {(needsWords || isMobile) && (
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                 <MachineStateLine machine={machine} />
+                <NetworkMark machine={machine} />
                 {reason && (
                   <span
                     className="line-clamp-2 min-w-0 flex-1 break-words text-fg-dim"
@@ -251,6 +269,7 @@ export function MachineView({
                     {t("machine.seeLog")}
                   </Button>
                 )}
+                {isMobile && <span className="ms-auto">{networkMenu}</span>}
               </div>
             )}
             <ClosingSoon

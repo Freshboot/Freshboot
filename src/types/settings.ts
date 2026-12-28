@@ -1,7 +1,7 @@
 /** Settings an admin can change while the server runs. */
 import { z } from "zod";
 import { Role } from "./accounts.ts";
-import { NetworkAllow } from "./network.ts";
+import { AllowEntry } from "./network.ts";
 
 /**
  * Every setting with its type. A new one needs a line here and one in
@@ -45,8 +45,8 @@ export const Settings = z.object({
   "members.shareOutside": z.boolean(),
   /** What machines may reach when a test does not say it. */
   "network.mode": z.enum(["internet", "off"]),
-  /** Private addresses every machine may reach. */
-  "network.allow": z.array(NetworkAllow).max(200),
+  /** Private addresses that machines may reach. */
+  "network.allow": z.array(AllowEntry).max(200),
   /**
    * Addresses no machine may reach, on top of private ones and those the
    * server finds itself. A server under Docker can't see the public address of

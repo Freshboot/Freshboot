@@ -180,6 +180,9 @@ func (r *Runner) Open(ctx context.Context, spec host.Spec) (host.Machine, error)
 	}
 	// The emulator has every file open once it answers.
 	defer done()
+	if spec.Log, err = systems.MarkTraffic(i.dir, spec.Log); err != nil {
+		return nil, err
+	}
 	m, err := r.copy(ctx, i, spec)
 	if err != nil {
 		return nil, err

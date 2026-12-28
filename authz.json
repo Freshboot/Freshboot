@@ -196,6 +196,14 @@
       "access": "viewer",
       "note": "Your own or public tests."
     },
+    "GET /api/v1/tests/:id/sites": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
+    "PUT /api/v1/tests/:id/network": {
+      "access": "member",
+      "note": "Your own tests. An admin can also use those of others."
+    },
     "GET /api/v1/tests/:id/artifacts": {
       "access": "viewer",
       "note": "Your own or public tests."
@@ -250,6 +258,14 @@
     "POST /api/v1/machines/:id/extend": {
       "access": "member",
       "note": "Your own tests. An admin can also use those of others."
+    },
+    "GET /api/v1/machines/:id/sites": {
+      "access": "viewer",
+      "note": "Your own or public tests."
+    },
+    "GET /api/v1/machines/:id/connections": {
+      "access": "viewer",
+      "note": "Your own or public tests."
     },
     "PUT /api/v1/machines/:id/network": {
       "access": "member",
@@ -509,6 +525,10 @@
     "GET /api/v1/shared/:share/artifacts/:id": {
       "access": "guest",
       "note": "Only what the link gives, and only while the person who made it has the right to it."
+    },
+    "GET /api/v1/shared/:share/machines/:id/sites": {
+      "access": "guest",
+      "note": "Only when the link shows sites, and only while the person who made it has the right to it."
     },
     "PATCH /api/v1/shared/:share/me": {
       "access": "guest"

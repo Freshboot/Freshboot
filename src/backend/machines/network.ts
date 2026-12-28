@@ -127,7 +127,7 @@ export class NetworkRules {
 
   constructor(settings: Settings) {
     this.settings = settings;
-    this.last = JSON.stringify(this.shared());
+    this.last = this.shared();
     this.timer = setInterval(() => void this.refresh(), REFRESH_MS).unref();
   }
 
@@ -158,17 +158,24 @@ export class NetworkRules {
     this.listeners.push(listener);
   }
 
-  /** The part that is the same for every machine. */
-  private shared(): Pick<NetworkPolicy, "allow" | "block"> {
+  /** The addresses no machine may reach. */
+  private blocked(): string[] {
     const block = [...this.own(), ...this.settings.get("network.block")];
-    return {
-      allow: this.settings.get("network.allow"),
-      block: [...new Set(block)].sort(),
-    };
+    return [...new Set(block)].sort();
   }
 
-  policyFor(network: Machine["network"]): NetworkPolicy {
-    return { ...network, ...this.shared() };
+  /** All that can change the rules of a machine. */
+  private shared(): string {
+    return JSON.stringify([this.settings.get("network.allow"), this.blocked()]);
+  }
+
+  /** The rules of a machine that tests this app, or no app. */
+  policyFor(network: Machine["network"], app?: string): NetworkPolicy {
+    const allow = this.settings
+      .get("network.allow")
+      .filter((entry) => entry.app === undefined || entry.app === app)
+      .map(({ address, ports }) => ({ address, ports }));
+    return { ...network, allow, block: this.blocked() };
   }
 
   /** Looks up the addresses again. Call it after a change of the settings. */
@@ -192,7 +199,7 @@ export class NetworkRules {
         log.warn("the public address could not be looked up", { name, error });
       }
     }
-    const now = JSON.stringify(this.shared());
+    const now = this.shared();
     if (now === this.last) return;
     this.last = now;
     for (const listener of this.listeners) listener();

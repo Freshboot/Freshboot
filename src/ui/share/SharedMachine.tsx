@@ -18,6 +18,7 @@ import { KeptPicture } from "@/machines/KeptPicture";
 import { ClosingSoon, MachineStateLine } from "@/machines/MachineState";
 import { WhatHappened } from "@/machines/WhatHappened";
 import { download } from "@/machines/use-machine-actions";
+import { SharedSites } from "@/network/SharedSites";
 import { useFileUrl } from "@/results/file-url";
 import { filesOf } from "@/results/files";
 import { LogView } from "@/results/LogView";
@@ -69,6 +70,8 @@ function Kept({ shared, machine }: { shared: Shared; machine: SharedMachine }) {
     video: of("recording").length,
     logs: of("log").length,
     changes: of("changes").length,
+    // Not a file, it is asked for when it is shown.
+    sites: 0,
   };
   const [chosen, setChosen] = useState<SharePart | null>(null);
   const shown = chosen ?? shows.find((part) => count[part]) ?? shows[0];
@@ -134,6 +137,9 @@ function Kept({ shared, machine }: { shared: Shared; machine: SharedMachine }) {
             <EmptyState title={t("logs.none")} />
           ))}
         {shown === "changes" && <Changes files={of("changes")} />}
+        {shown === "sites" && (
+          <SharedSites share={shared.id} machine={machine.id} />
+        )}
       </Pane>
     </>
   );

@@ -16,6 +16,7 @@ import type { z } from "zod";
 import type { PageQuery } from "../../types/api.ts";
 import type { InstallMode } from "../../types/host-protocol.ts";
 import type {
+  Machine,
   NewTest,
   Test,
   TestChange,
@@ -453,6 +454,7 @@ export class Tests {
     const { windows, maxMemoryMb } = limitsFor(by.role, settings);
     this.assertNotTooMany(test, wanted.length);
     const { host } = test.setup;
+    const network = this.networkFor(test);
     for (const { system: id, size: asked, file } of wanted) {
       const offer = systems.get(id);
       if (offer.family === "windows" && !windows) {
@@ -510,7 +512,7 @@ export class Tests {
             reason: "opening",
             message: "",
           },
-          network: test.setup.network,
+          network,
           lifetimeSeconds: test.setup.lifetimeSeconds,
           closeAsked: false,
           createdAt: at,
@@ -609,6 +611,29 @@ export class Tests {
   give(row: TestRow, ownerId: string): void {
     this.write(row, { ownerId });
     this.follow(row.id);
+  }
+
+  /** The same network for every machine of a test that is open or waits. */
+  async setNetwork(
+    row: TestRow,
+    network: Machine["network"],
+    byId: string,
+  ): Promise<void> {
+    const { records, machines } = this.parts;
+    await machines.setNetworkOfAll(records.ofTest(row.id), network, byId);
+  }
+
+  /** A machine added later gets the network that all the open ones share. */
+  private networkFor(test: TestRow): Machine["network"] {
+    const open = this.parts.records
+      .ofTest(test.id)
+      .filter(({ endedAt }) => endedAt === null);
+    const [first, ...others] = open.map(({ network }) => network);
+    if (!first) return test.setup.network;
+    const text = JSON.stringify(first);
+    return others.every((other) => JSON.stringify(other) === text)
+      ? first
+      : test.setup.network;
   }
 
   /** Closes every machine that is still open. */

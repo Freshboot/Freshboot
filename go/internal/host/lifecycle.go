@@ -126,10 +126,11 @@ func (h *Host) OpenMachine(_ context.Context, params protocol.OpenParams) (none 
 
 // enter puts a new run in line. The caller holds the lock.
 func (h *Host) enter(m *machine, number int, room *claim) {
+	name := h.newName()
 	r := &run{
-		machine: m, number: number, claim: room, name: h.newName(),
+		machine: m, number: number, claim: room, name: name,
 		shown: make(chan struct{}), opened: make(chan struct{}),
-		logs: &connectionLog{machine: m.params.Machine, run: number},
+		logs: &connectionLog{machine: m.params.Machine, run: number, own: name},
 	}
 	r.ctx, r.stop = context.WithCancel(h.ctx)
 	m.run = r

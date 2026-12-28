@@ -580,6 +580,25 @@ export class Shares {
     return { ...machine, mayControl: control };
   }
 
+  /**
+   * The machine whose sites the link shows. Like its files, those of a live
+   * one show once it is closed.
+   */
+  sitesOf(guest: GuestCaller, machineId: string): MachineRow {
+    const row = this.get(guest);
+    const test = this.testFor(row, guest);
+    const found =
+      test && this.partsOf(row.terms).includes("sites")
+        ? this.machinesOf(row, test).find(
+            ({ id, endedAt }) =>
+              id === machineId &&
+              (row.terms.kind === "result" || endedAt !== null),
+          )
+        : undefined;
+    if (!found) throw new Problem("not_found", "There is no such machine");
+    return found;
+  }
+
   /** The kept files a link shows. A live one shows them once it is closed. */
   private filesOf(row: ShareRow, test: TestRow): KeptFile[] {
     const shows = new Set(this.partsOf(row.terms));

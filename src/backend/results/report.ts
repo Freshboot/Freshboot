@@ -1,4 +1,5 @@
 /** The report in the download of a test. It needs no server and no scripts. */
+import type { Site, Sites } from "../../types/network.ts";
 import type {
   KeptFile,
   Machine,
@@ -20,6 +21,9 @@ export interface ReportMachine {
   machine: Machine;
   timeline: TimelineEntry[];
   files: ReportFile[];
+  sites: Sites;
+  /** The file with every connection, when there is one. */
+  connections?: string;
 }
 
 const STYLE = `
@@ -125,7 +129,43 @@ function network({ mode, conditions }: Machine["network"]): string {
   );
 }
 
-function section({ machine, timeline, files }: ReportMachine): string {
+/** More rows than this make a page slow, the file has all of them. */
+const MOST_SITES = 500;
+
+function siteTable(sites: Site[]): string {
+  const rows = sites.slice(0, MOST_SITES).map((site) => {
+    const result =
+      site.blocked === 0
+        ? "Allowed"
+        : site.allowed === 0
+          ? "Blocked"
+          : "Partly blocked";
+    return `<tr><td class="wrap">${escape(site.site)}${site.named ? "" : " (name not known)"}</td><td>${site.allowed + site.blocked}</td><td>${result}</td><td>${site.bytesDown}</td><td>${site.bytesUp}</td><td>${time(site.first)}</td><td class="wrap">${escape(site.reason ?? "")}</td></tr>`;
+  });
+  const more =
+    sites.length > MOST_SITES
+      ? `<p>${sites.length - MOST_SITES} more are in the file with every connection.</p>`
+      : "";
+  return `<table><tr><th>Site</th><th>Times</th><th>Result</th><th>Bytes down</th><th>Bytes up</th><th>First</th><th>Why</th></tr>${rows.join("")}</table>${more}`;
+}
+
+function contacted({ sites, connections }: ReportMachine): string {
+  if (sites.sites.length === 0) return "";
+  const app = sites.sites.filter(({ system }) => !system);
+  const own = sites.sites.filter(({ system }) => system);
+  const file = connections
+    ? `<p><a href="${link(connections)}">Every connection</a></p>`
+    : "";
+  return `<h3>Sites contacted</h3>
+<p>What is sent is never read. Encrypted DNS and hidden server names can leave only an address.${sites.separated ? "" : " What the system does by itself is mixed in."}</p>
+${siteTable(app)}
+${own.length ? `<details><summary>${own.length} the system contacts by itself</summary>${siteTable(own)}</details>` : ""}
+${sites.dropped ? `<p>${sites.dropped} more connections were not kept.</p>` : ""}
+${file}`;
+}
+
+function section(one: ReportMachine): string {
+  const { machine, timeline, files } = one;
   const { system, app, state, failure } = machine;
   // Most names say the version already, like Debian 13.
   const title = system.name.includes(system.version)
@@ -179,6 +219,7 @@ ${notes.length ? `<h3>Notes</h3><table>${notes.map(happened).join("")}</table>` 
 ${videos.length ? `<h3>Recording</h3>${videos.join("")}` : ""}
 ${pictures.length ? `<h3>Screenshots</h3>${pictures.join("")}` : ""}
 ${logs.length ? `<h3>Logs</h3><ul>${logs.join("")}</ul>` : ""}
+${contacted(one)}
 <h3>Timeline</h3>
 <table><tr><th>Time</th><th>What</th><th>By</th></tr>${timeline.map(happened).join("")}</table>
 </section>`;

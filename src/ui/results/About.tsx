@@ -2,24 +2,13 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { formatSize } from "@/lib/format";
 import { dateTime } from "@/lib/time";
+import { conditionWords } from "@/network/conditions";
 import type { Machine, Test } from "@/types/tests";
 
 function networkText(t: TFunction, { mode, conditions }: Machine["network"]) {
-  const parts = [t(`about.network.${mode}`)];
-  if (conditions.offline) parts.push(t("about.network.off"));
-  if (conditions.delayMs) {
-    parts.push(t("about.delay", { ms: conditions.delayMs }));
-  }
-  if (conditions.downKbps) {
-    parts.push(t("about.down", { kbps: conditions.downKbps }));
-  }
-  if (conditions.upKbps) {
-    parts.push(t("about.up", { kbps: conditions.upKbps }));
-  }
-  if (conditions.lossPercent) {
-    parts.push(t("about.loss", { percent: conditions.lossPercent }));
-  }
-  return parts.join(", ");
+  return [t(`about.network.${mode}`), ...conditionWords(t, conditions)].join(
+    ", ",
+  );
 }
 
 /** What was tested, on what, by whom and when. It stays after the machine. */
@@ -50,6 +39,10 @@ export function About({ test, machine }: { test: Test; machine: Machine }) {
       }),
     ],
     [t("about.networkTitle"), networkText(t, machine.network)],
+    [
+      t("about.privateAccess"),
+      machine.privateAccess.map(({ address }) => address).join(", ") || null,
+    ],
     [t("about.person"), test.ownerName ?? unknown],
     [t("about.opened"), dateTime(machine.createdAt)],
     [t("about.closed"), machine.endedAt && dateTime(machine.endedAt)],

@@ -41,6 +41,9 @@ const (
 	// calmTime is how long a new desktop is watched for windows that nobody
 	// asked for.
 	calmTime = 15 * time.Second
+	// idleTime is how long a test copy does nothing, to see what a system
+	// contacts by itself.
+	idleTime = 2 * time.Minute
 	// seedImage is the CD that a system is installed with.
 	seedImage = "seed.iso"
 )
@@ -434,9 +437,10 @@ func (b *build) test(ctx context.Context) (err error) {
 	}
 	name := protocol.ID("test-" + string(b.job.Definition.ID))
 	started := time.Now()
+	var traffic systems.Traffic
 	m, err := b.runner.open(ctx, image, host.Spec{
 		Name: name, System: b.job.Definition.System(), Size: b.job.Definition.Sizes[0], Display: savedDisplay,
-		Network: internet, Log: func(protocol.Connection) {},
+		Network: internet, Log: traffic.Add,
 	})
 	if err != nil {
 		return err
@@ -477,6 +481,16 @@ func (b *build) test(ctx context.Context) (err error) {
 			return fmt.Errorf("a new machine has an open window: %s (%s)", window.Title, window.Program)
 		}
 	}
+	b.job.Progress(-1, "Noting what it contacts by itself")
+	if err := pause(ctx, time.Until(started.Add(idleTime))); err != nil {
+		return err
+	}
+	// Before the checks, which may use the network.
+	count, err := traffic.Save(b.job.Dir)
+	if err != nil {
+		return err
+	}
+	b.job.Logf("An idle copy contacted %d places", count)
 	if err := b.job.Check(ctx, 0, attempt(m.helper)); err != nil {
 		return err
 	}
