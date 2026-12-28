@@ -86,6 +86,8 @@ type run struct {
 	early *early
 	// unwatch ends the watch over the app that was opened last.
 	unwatch context.CancelFunc
+	// drawing is closed when the picture of the app that opened last is taken.
+	drawing chan struct{}
 	// changes has a lock of its own.
 	changes looks
 }
@@ -423,7 +425,13 @@ func (r *run) close(reason string) *claim {
 	if at >= 0 {
 		h.queue = slices.Delete(h.queue, at, at+1)
 	}
+	drawing := r.drawing
 	h.mu.Unlock()
+	// An app that just opened is still drawing itself, and that picture is the
+	// proof. Somebody who asks to close waits the few seconds it takes.
+	if drawing != nil && reason == protocol.CloseAsked {
+		<-drawing
+	}
 	r.stop()
 	if at < 0 {
 		<-r.opened

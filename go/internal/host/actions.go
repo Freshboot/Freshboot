@@ -303,10 +303,13 @@ func (h *Host) Launch(_ context.Context, params protocol.LaunchParams) (none pro
 	if err != nil {
 		return none, r.stepFailed(protocol.Opening, err)
 	}
+	// Before anybody hears of it, so that a quick close waits for the picture.
+	h.mu.Lock()
+	r.shootOnceThere(seen.Outcome, before)
+	h.mu.Unlock()
 	if err := r.step(protocol.State{State: seen.Outcome, Window: seen.Window, Message: seen.Message, Details: seen.Details}); err != nil {
 		return none, err
 	}
-	r.shootOnceThere(seen.Outcome, before)
 	r.watchApp(seen.After, stateCount(r))
 	return protocol.LaunchResult{Outcome: seen.Outcome}, nil
 }
@@ -532,10 +535,14 @@ func (r *run) painted() float64 {
 
 // shootOnceThere keeps the screen once the window that just opened has drawn
 // itself. Before is what was painted when the app was started. On a slow server
-// a window is there seconds before anybody can see it.
+// a window is there seconds before anybody can see it. The caller holds the
+// lock of the host.
 func (r *run) shootOnceThere(moment protocol.StateName, before float64) {
 	h := r.machine.host
+	drawn := make(chan struct{})
+	r.drawing = drawn
 	h.work.Go(func() {
+		defer close(drawn)
 		began := time.Now()
 		look := time.NewTicker(drawTime / 4)
 		defer look.Stop()
@@ -546,9 +553,9 @@ func (r *run) shootOnceThere(moment protocol.StateName, before float64) {
 			case <-look.C:
 			}
 			h.mu.Lock()
-			session, ending := r.session, r.ending
+			session := r.session
 			h.mu.Unlock()
-			if ending || session == nil {
+			if session == nil {
 				return
 			}
 			painted, quiet := session.Painted()

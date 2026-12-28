@@ -128,6 +128,30 @@ func TestAnAppIsWatchedAfterItOpened(t *testing.T) {
 	})
 }
 
+func TestClosingRightAfterAnAppOpenedKeepsItsPicture(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := newLab(t, nil)
+		l.start("a")
+		time.Sleep(time.Second)
+		l.of("a").seen = Seen{Outcome: protocol.Opened, Window: &protocol.Window{Title: "App", Program: "app"}}
+		if _, err := l.Launch(t.Context(), protocol.LaunchParams{Machine: "a", TimeoutSeconds: 60}); err != nil {
+			t.Fatal(err)
+		}
+		l.close("a")
+		synctest.Wait()
+		var moments []string
+		for _, one := range l.artifacts.list() {
+			if one.Kind == protocol.ArtifactScreenshot {
+				moments = append(moments, one.Moment)
+			}
+		}
+		slices.Sort(moments)
+		if want := []string{protocol.MomentClosing, string(protocol.Opened)}; !slices.Equal(moments, want) {
+			t.Errorf("the pictures are %v, want %v", moments, want)
+		}
+	})
+}
+
 func TestUninstallThatFailsChangesNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		l := newLab(t, nil)
