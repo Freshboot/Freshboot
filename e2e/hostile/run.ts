@@ -70,10 +70,10 @@ async function build(dir: string, goos: string): Promise<string> {
 /** Waits until the machine can take a command. */
 async function ready(id: string): Promise<MachineState> {
   for (const end = Date.now() + 5 * 60_000; Date.now() < end;) {
-    const { state } = await api.machine(id);
+    const { state, failure } = await api.machine(id);
     if (state.state === "ready") return state;
-    if (["failed", "no_window", "unverified"].includes(state.state)) {
-      throw new Error(`the machine is ${state.state}`);
+    if (failure || state.state === "closed") {
+      throw new Error(`no machine: ${failure?.message ?? state.state}`);
     }
     await sleep(500);
   }
