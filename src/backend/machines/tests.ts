@@ -84,7 +84,7 @@ function testedApp(
   return {
     id: app.id,
     name: app.name,
-    version: file?.version ?? build.version,
+    version: build.version,
     build: build.number,
     file: file?.name ?? null,
     sha256: file?.sha256 ?? null,

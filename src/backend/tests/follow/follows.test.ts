@@ -350,6 +350,7 @@ describe("a follow with a test", () => {
     expect(items).toHaveLength(1);
     const test = await me.must(`GET /tests/${items[0].id}`);
     expect(test).toMatchObject({ name: "Hello Tool 1.0.0" });
+    expect(test.machines[0].app).toMatchObject({ version: "1.0.0" });
     expect(sent[1]?.body).toMatchObject({ test: test.id, app: { id: app } });
     const hook = (await me.must(`GET /apps/${app}/webhook`)).webhook;
     expect(hook).toMatchObject({ format: "json", error: null });
