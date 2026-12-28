@@ -24,6 +24,7 @@ import { Switch } from "@/components/switch";
 import { live } from "@/data/live";
 import { useLoad } from "@/data/use-load";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { addressProblem } from "@/hosts/add-host";
 import { ask } from "@/lib/api";
 import { copyToClipboard } from "@/lib/clipboard";
 import { errorText } from "@/lib/errors";
@@ -377,6 +378,9 @@ function ShareDialog({ target }: { target: ShareTarget }) {
       {link ? (
         <>
           <CopyLine value={link} wrap />
+          {addressProblem(link) === "loopback" && (
+            <ErrorLine>{t("share.loopback")}</ErrorLine>
+          )}
           <QrCode
             value={link}
             label={t("share.qr")}

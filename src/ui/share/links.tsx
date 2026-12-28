@@ -66,9 +66,16 @@ export function ShareLinks({
             ...(named ? [allows(t, share)] : []),
             ...(named && share.by ? [share.by.name] : []),
             t("share.ends", { time: dateTime(share.expiresAt) }),
-            share.lastUsedAt
-              ? t("share.used", { time: dateTime(share.lastUsedAt) })
-              : t("share.unused"),
+            // The dialog has no room for the time.
+            ...(share.lastUsedAt
+              ? [
+                  named
+                    ? t("share.used", { time: dateTime(share.lastUsedAt) })
+                    : t("share.wasUsed"),
+                ]
+              : named
+                ? [t("share.unused")]
+                : []),
           ].join(" | ")}
           actions={
             <ListRowAction

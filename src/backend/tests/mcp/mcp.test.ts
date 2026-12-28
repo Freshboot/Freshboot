@@ -185,6 +185,41 @@ it("opens a machine, uses it and closes it", async () => {
     /<machine_content id="(\w+)" what="standard output">\necho hello\n<\/machine_content id="\1">/,
   );
 
+  const connection = {
+    at: "2026-09-13T12:00:00Z",
+    protocol: "tcp" as const,
+    port: 443,
+    bytesUp: 1,
+    bytesDown: 2,
+    allowed: true,
+  };
+  expect(textOf(await me.call("list_sites", { machine }))).toContain("nothing");
+  host.event("machine.connections", {
+    machine,
+    run: 1,
+    connections: [
+      { ...connection, id: 1, address: "198.51.100.7", name: "example.com" },
+      {
+        ...connection,
+        id: 2,
+        address: "198.51.100.8",
+        name: "updates.example.com",
+        system: true,
+      },
+      { ...connection, id: 3, address: "192.168.1.1", allowed: false },
+    ],
+  });
+  await expect
+    .poll(async () => textOf(await me.call("list_sites", { machine })))
+    .toContain('"example.com", ports 443, 1 connections, 2 bytes down');
+  const sites = textOf(await me.call("list_sites", { machine }));
+  expect(sites).toContain('"192.168.1.1", ports 443, 0 connections, 1 blocked');
+  expect(sites).toContain("1 more that the system contacts by itself");
+  expect(sites).not.toContain("updates.example.com");
+  expect(
+    textOf(await me.call("list_sites", { machine, system: true })),
+  ).toContain("updates.example.com");
+
   await me.me.must("POST /builds", {
     link: "https://demo.example.com",
     as: "web",
@@ -238,6 +273,7 @@ it("lets a viewer look but not act", async () => {
     ["wait", { machine }],
     ["test_status", { test }],
     ["get_results", { test }],
+    ["list_sites", { machine }],
   ] as const) {
     const result = await viewer.call(name, args);
     expect(result.isError ?? false, `${name}: ${textOf(result)}`).toBe(false);

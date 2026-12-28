@@ -88,6 +88,8 @@ test("a guest watches, asks for control, gets it and is cut off", async ({
   await page.getByRole("option", { name: "Watch and control" }).click();
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
+  // The address of the test server is no use to anybody else.
+  await expect(page.getByRole("alert")).toContainText("Only this computer");
   const link = await page.evaluate(() => navigator.clipboard.readText());
   const token = new URL(link).hash.slice(1);
   expect(token.length).toBeGreaterThan(40);

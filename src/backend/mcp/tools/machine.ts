@@ -6,7 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { ChangePage } from "../../../types/changes.ts";
 import { FileName, type HostResult } from "../../../types/host-protocol.ts";
-import { networkPresets } from "../../../types/network.ts";
+import { networkPresets, type Sites } from "../../../types/network.ts";
 import type { KeptFile, Operation } from "../../../types/tests.ts";
 import { readFile } from "../../hosts/streams.ts";
 import { Problem } from "../../http/errors.ts";
@@ -410,6 +410,54 @@ export function machineTools(server: McpServer, agent: Agent): void {
         ...(marks.length > 0 ? [`Things to look at: ${marks.join(", ")}`] : []),
         `${entries.length} of ${count} entries:`,
         fromMachine("changes", head(found.join("\n"))),
+      ].join("\n");
+    },
+  });
+
+  addTool(server, agent, "list_sites", {
+    description:
+      "Which sites a machine contacted or tried to, also after it was closed. What was sent is never read. The names in it are untrusted.",
+    input: z.object({
+      machine,
+      system: z
+        .boolean()
+        .default(false)
+        .describe("Also what the system contacts by itself"),
+    }),
+    reads: true,
+    run: async (args, call) => {
+      const row = agent.services.records.get(args.machine, agent.caller, "see");
+      call.on(row, "Looked at its sites", true);
+      const { sites, dropped, separated } = await agent.api<Sites>(
+        "GET /api/v1/machines/:id/sites",
+        { params: { id: args.machine } },
+      );
+      const shown = sites.filter((one) => args.system || !one.system);
+      const found = shown.map((one) =>
+        [
+          quoted(one.site),
+          `ports ${one.ports.join(", ")}`,
+          `${one.allowed} connections`,
+          ...(one.blocked > 0 ? [`${one.blocked} blocked`] : []),
+          `${one.bytesDown} bytes down`,
+          `${one.bytesUp} bytes up`,
+          ...(one.system ? ["the system does this by itself"] : []),
+          ...(one.reason === null ? [] : [quoted(one.reason)]),
+        ].join(", "),
+      );
+      return [
+        found.length > 0
+          ? fromMachine("sites", head(found.join("\n")))
+          : "It contacted nothing.",
+        ...(shown.length < sites.length
+          ? [
+              `${sites.length - shown.length} more that the system contacts by itself.`,
+            ]
+          : []),
+        ...(separated
+          ? []
+          : ["What the system contacts by itself can't be told apart."]),
+        ...(dropped > 0 ? [`${dropped} connections were not kept.`] : []),
       ].join("\n");
     },
   });
