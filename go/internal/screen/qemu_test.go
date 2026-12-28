@@ -251,3 +251,24 @@ func TestQEMUKeysWait(t *testing.T) {
 		t.Errorf("10 changes took %v", took)
 	}
 }
+
+func TestInputAfterTheEnd(t *testing.T) {
+	near, _ := net.Pipe()
+	bus, err := dbus.NewConn(near)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = bus.Close()
+	done := make(chan error)
+	go func() {
+		done <- (&QEMU{bus: bus}).Input(protocol.KeyInput{Code: protocol.KeyCodes["Escape"], Down: true})
+	}()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("the input went to a QEMU that is gone")
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the input waits for a QEMU that is gone")
+	}
+}

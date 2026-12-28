@@ -32,7 +32,8 @@ var qemuButtons = []uint32{0, 1, 2, 5, 6}
 const wheelNotch = 120
 
 func (q *QEMU) call(method string, arguments ...any) error {
-	return q.bus.Object("", qemuRoot+"/Console_0").Call(method, dbus.FlagNoReplyExpected, arguments...).Err
+	// Call would wait forever when QEMU is gone.
+	return q.bus.Object("", qemuRoot+"/Console_0").Go(method, dbus.FlagNoReplyExpected, nil, arguments...).Err
 }
 
 // SetSize implements Source. The system in the machine decides if it follows.
