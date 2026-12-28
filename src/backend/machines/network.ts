@@ -6,6 +6,7 @@ import type { NetworkPolicy } from "../../types/network.ts";
 import type { SettingsChange } from "../../types/settings.ts";
 import type { Machine } from "../../types/tests.ts";
 import { AddressList, plainAddress } from "../http/addresses.ts";
+import type { HostRegistry } from "../hosts/registry.ts";
 import { Problem } from "../http/errors.ts";
 import { log } from "../log.ts";
 import type { Settings } from "../settings/settings.ts";
@@ -56,9 +57,14 @@ function assertAddress(entry: string): void {
   }
 }
 
+/** A name like freshboot.example.com, in the spelling of a browser. */
+const NAME = /^(?=.{1,253}$)([a-z0-9_-]{1,63}\.)+[a-z][a-z0-9-]{0,62}$/;
+
 /** Checks what an admin wants to save about networks. */
 export function assertNetworkSettings(change: SettingsChange): void {
-  for (const entry of change["network.block"] ?? []) assertAddress(entry);
+  for (const entry of change["network.block"] ?? []) {
+    if (!NAME.test(entry)) assertAddress(entry);
+  }
   for (const entry of change["links.allow"] ?? []) assertAddress(entry);
   for (const { address: entry } of change["network.allow"] ?? []) {
     assertAddress(entry);
@@ -104,11 +110,26 @@ function computerAddresses(): string[] {
   }
 }
 
-/** The address in "203.0.113.5:8400" or "[2a00::1]:8400", null for a name. */
-function addressIn(host: string | undefined): string | null {
+const nameIn = (url: string) => new URL(url).hostname.replace(/^\[|\]$/g, "");
+
+/**
+ * The address or name in "203.0.113.5:8400", "[2a00::1]:8400" or
+ * "freshboot.example.com". Null for what only leads to this computer.
+ */
+function placeIn(host: string | undefined): string | null {
   if (host === undefined || !URL.canParse(`http://${host}`)) return null;
-  const name = new URL(`http://${host}`).hostname.replace(/^\[|\]$/g, "");
-  return isIP(name) ? plainAddress(name) : null;
+  const name = nameIn(`http://${host}`);
+  if (isIP(name)) return isNever(name) ? null : plainAddress(name);
+  return NAME.test(name) && !name.endsWith(".localhost") ? name : null;
+}
+
+/** Where a name leads. Fails when that takes too long. */
+async function addressesOf(name: string): Promise<string[]> {
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error("no answer")), LOOKUP_MS).unref(),
+  );
+  const found = await Promise.race([lookup(name, { all: true }), timeout]);
+  return found.map(({ address }) => address);
 }
 
 const MAX_BLOCK = 200;
@@ -121,33 +142,44 @@ export class NetworkRules {
   private readonly settings: Settings;
   private readonly listeners: (() => void)[] = [];
   private readonly timer: NodeJS.Timeout;
-  /** Where the public address of this server leads. */
-  private publicAddresses: string[] = [];
+  private readonly hosts: HostRegistry;
+  /** Where the names of this server and the blocked names lead. */
+  private found = new Map<string, string[]>();
   private last = "";
 
-  constructor(settings: Settings) {
+  constructor(settings: Settings, hosts: HostRegistry) {
     this.settings = settings;
+    this.hosts = hosts;
     this.last = this.shared();
     this.timer = setInterval(() => void this.refresh(), REFRESH_MS).unref();
+    // A host in a container can't see its own public address, but we do.
+    hosts.news.on("settled", () => this.tellChange());
+  }
+
+  private publicName(): string | null {
+    const url = this.settings.get("server.publicUrl");
+    return url === null ? null : nameIn(url);
   }
 
   /** The addresses of this server, as far as it knows them. */
   own(): string[] {
-    return [...ownAddresses(), ...computerAddresses(), ...this.publicAddresses];
+    const name = this.publicName();
+    const open = name === null ? [] : (this.found.get(name) ?? []);
+    return [...ownAddresses(), ...computerAddresses(), ...open];
   }
 
   /**
-   * Blocks the address an admin opened this server by. In a container that is
-   * the only way to learn the address of the computer under it. Gives the new
-   * setting when there is one.
+   * Blocks the address or name an admin opened this server by. In a container
+   * that is the only way to learn the address of the computer under it. Gives
+   * the new setting when there is one.
    */
   openedBy(host: string | undefined): SettingsChange | null {
-    const address = addressIn(host);
-    if (address === null || isNever(address)) return null;
+    const place = placeIn(host);
+    if (place === null || place === this.publicName()) return null;
     const block = this.settings.get("network.block");
-    const known = [...this.own(), ...block].includes(address);
+    const known = [...this.own(), ...block].includes(place);
     if (known || block.length >= MAX_BLOCK) return null;
-    const change = { "network.block": [...block, address] };
+    const change = { "network.block": [...block, place] };
     this.settings.change(change);
     void this.refresh();
     return change;
@@ -158,10 +190,19 @@ export class NetworkRules {
     this.listeners.push(listener);
   }
 
-  /** The addresses no machine may reach. */
+  /** The addresses no machine may reach. The hosts don't take names. */
   private blocked(): string[] {
-    const block = [...this.own(), ...this.settings.get("network.block")];
-    return [...new Set(block)].sort();
+    const block = this.settings
+      .get("network.block")
+      .flatMap((entry) =>
+        NAME.test(entry) ? (this.found.get(entry) ?? []) : [entry],
+      );
+    const hosts = this.hosts
+      .list()
+      .flatMap(({ address }) =>
+        address === null || isNever(address) ? [] : [address],
+      );
+    return [...new Set([...this.own(), ...block, ...hosts])].sort();
   }
 
   /** All that can change the rules of a machine. */
@@ -180,25 +221,30 @@ export class NetworkRules {
 
   /** Looks up the addresses again. Call it after a change of the settings. */
   async refresh(): Promise<void> {
-    const url = this.settings.get("server.publicUrl");
-    if (url === null) {
-      this.publicAddresses = [];
-    } else {
-      const name = new URL(url).hostname.replace(/^\[|\]$/g, "");
-      try {
-        const timeout = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("no answer")), LOOKUP_MS).unref(),
-        );
-        const found = await Promise.race([
-          lookup(name, { all: true }),
-          timeout,
-        ]);
-        this.publicAddresses = found.map(({ address }) => address);
-      } catch (error) {
-        // The old ones stay blocked until there is an answer.
-        log.warn("the public address could not be looked up", { name, error });
-      }
-    }
+    const names = this.settings
+      .get("network.block")
+      .filter((entry) => NAME.test(entry));
+    const name = this.publicName();
+    if (name !== null) names.push(name);
+    const found = await Promise.all(
+      [...new Set(names)].map(async (name) => {
+        try {
+          return [name, await addressesOf(name)] as const;
+        } catch (error) {
+          // The old ones stay blocked until there is an answer.
+          log.warn("an own or blocked name could not be looked up", {
+            name,
+            error,
+          });
+          return [name, this.found.get(name) ?? []] as const;
+        }
+      }),
+    );
+    this.found = new Map(found);
+    this.tellChange();
+  }
+
+  private tellChange(): void {
     const now = this.shared();
     if (now === this.last) return;
     this.last = now;

@@ -4,6 +4,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { log } from "../log.ts";
 import type { Gate } from "../auth/gate.ts";
 import type { Caller } from "../auth/permissions.ts";
+import type { Client } from "./addresses.ts";
 import { assertAccess, ruleFor, type Rules } from "./authz.ts";
 import { Problem } from "./errors.ts";
 
@@ -20,6 +21,7 @@ export interface SocketRoute {
     socket: WebSocket;
     params: Record<string, string>;
     caller: Caller;
+    client: Client;
     req: IncomingMessage;
   }): void;
 }
@@ -110,6 +112,7 @@ export function serveSockets(
             socket: ws,
             params,
             caller,
+            client: gate.client(req),
             req,
           });
         });

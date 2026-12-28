@@ -59,7 +59,7 @@ export const Settings = z.object({
    * server finds itself. A server under Docker can't see the public address of
    * its computer, for example.
    */
-  "network.block": z.array(z.string().max(64)).max(200),
+  "network.block": z.array(z.string().max(253)).max(200),
   /** The largest file a build can have, uploaded or downloaded. */
   "apps.maxFileMb": z.int().min(1).max(102_400),
   /** Room for the files of all builds together. */

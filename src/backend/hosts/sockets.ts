@@ -18,7 +18,12 @@ function hostIdOf(caller: Caller): string {
   return caller.hostId;
 }
 
-function controlSocket({ hosts }: Services, hostId: string, socket: WebSocket) {
+function controlSocket(
+  { hosts }: Services,
+  hostId: string,
+  socket: WebSocket,
+  address: string,
+) {
   const host = hosts.get(hostId);
   const late = setTimeout(() => socket.terminate(), HELLO_MS);
   socket.on("close", () => clearTimeout(late));
@@ -46,7 +51,7 @@ function controlSocket({ hosts }: Services, hostId: string, socket: WebSocket) {
     answer({
       result: { protocol, version, host: { id: host.id, name: host.name } },
     });
-    hosts.connect(host, socket, hello.data, protocol);
+    hosts.connect(host, socket, hello.data, protocol, address);
   });
 }
 
@@ -56,8 +61,8 @@ export function hostSockets(services: Services): SocketRoute[] {
       method: "WS",
       path: "/host/v1/control",
       maxMessage: MAX_CONTROL_MESSAGE,
-      handle: ({ caller, socket }) =>
-        controlSocket(services, hostIdOf(caller), socket),
+      handle: ({ caller, client, socket }) =>
+        controlSocket(services, hostIdOf(caller), socket, client.address),
     },
     {
       method: "WS",

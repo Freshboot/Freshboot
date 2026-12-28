@@ -152,7 +152,7 @@ export function createServices(config: Config): Services {
   const systems = new Systems(hosts, events);
   const licenses = new Licenses(db);
   const updates = new SystemUpdates(hosts, settings);
-  const rules = new NetworkRules(settings);
+  const rules = new NetworkRules(settings, hosts);
   const records = new Records({ db, events, hosts, users });
   const machines = new Machines({ records, hosts, settings, rules });
   const connections = new Connections({ records, hosts, events });

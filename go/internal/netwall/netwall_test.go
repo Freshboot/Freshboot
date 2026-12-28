@@ -359,6 +359,39 @@ func TestDNS(t *testing.T) {
 	}
 }
 
+func TestOddDNSQuestions(t *testing.T) {
+	w := newWorld(t)
+	var asked atomic.Int32
+	w.dns(func(string) []string {
+		asked.Add(1)
+		return []string{public}
+	})
+	g := w.guest(internet)
+	const chaos = 3
+	for _, q := range []dnsmessage.Question{
+		{Name: dnsmessage.MustNewName("version.example.com."), Type: dnsmessage.TypeTXT, Class: chaos},
+		{Name: dnsmessage.MustNewName("example.com."), Type: dnsmessage.TypeA, Class: dnsmessage.ClassANY},
+		{Name: dnsmessage.MustNewName("example.com."), Type: dnsmessage.TypeAXFR, Class: dnsmessage.ClassINET},
+		{Name: dnsmessage.MustNewName("example.com."), Type: 251, Class: dnsmessage.ClassINET},
+		{Name: dnsmessage.MustNewName("example.com."), Type: dnsmessage.TypeALL, Class: dnsmessage.ClassINET},
+	} {
+		m := dnsmessage.Message{Header: dnsmessage.Header{ID: 77}, Questions: []dnsmessage.Question{q}}
+		b, err := m.Pack()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b, err = g.exchange(gatewayIP.String()+":53", b); err != nil {
+			t.Fatal(err)
+		}
+		if code, _ := readAnswer(t, b); code != dnsmessage.RCodeRefused {
+			t.Errorf("%v gave %v", q, code)
+		}
+	}
+	if n := asked.Load(); n != 0 {
+		t.Errorf("%d of them were asked outside", n)
+	}
+}
+
 func TestAllowList(t *testing.T) {
 	w := newWorld(t)
 	w.tcp("192.168.50.1:80", hello200)

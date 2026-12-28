@@ -1,8 +1,20 @@
-import { expect, it } from "vitest";
+import { isIP } from "node:net";
+import { expect, it, vi } from "vitest";
 import type { NetworkPolicy } from "../../../types/network.ts";
 import { readGateways } from "../../machines/network.ts";
 import { person, playHost } from "../lib/machines.ts";
-import { PASSWORD, testServer } from "../lib/server.ts";
+import { PASSWORD, testHost, testServer } from "../lib/server.ts";
+
+const names = vi.hoisted(
+  () => new Map([["freshboot.example.com", "203.0.113.40"]]),
+);
+vi.mock("node:dns/promises", () => ({
+  lookup: async (name: string) => {
+    const address = isIP(name) ? name : names.get(name);
+    if (!address) throw new Error("no such name");
+    return [{ address, family: 4 }];
+  },
+}));
 
 it("blocks the addresses of the server and tells open machines", async () => {
   const server = await testServer();
@@ -91,7 +103,8 @@ it("blocks the address an admin opened it by", async () => {
       headers: { "X-Forwarded-Host": host },
     });
   const { settings } = server.services;
-  for (const host of ["localhost:8400", "127.0.0.1:8400", "example.com"]) {
+  const useless = ["localhost:8400", "a.localhost", "127.0.0.1:8400", "nas"];
+  for (const host of useless) {
     expect((await signIn("admin", host)).status).toBe(200);
   }
   expect((await signIn("member", "8.8.8.8")).status).toBe(200);
@@ -102,6 +115,56 @@ it("blocks the address an admin opened it by", async () => {
   }
   expect(settings.get("network.block")).toEqual(["192.0.2.7", "2a00::1"]);
 });
+
+it("blocks where the name leads an admin opened it by", async () => {
+  const server = await testServer({ dev: false, trustProxy: ["127.0.0.1"] });
+  await server.account("admin");
+  const { rules, settings } = server.services;
+  const answer = await server.ask("POST /auth/sign-in", {
+    body: { username: "admin", password: PASSWORD },
+    headers: { "X-Forwarded-Host": "FreshBoot.example.com:8443" },
+  });
+  expect(answer.status).toBe(200);
+  expect(settings.get("network.block")).toEqual(["freshboot.example.com"]);
+  const block = () =>
+    rules.policyFor({ mode: "internet", conditions: {} }).block;
+  await expect.poll(block).toContain("203.0.113.40");
+  // Hosts only take addresses.
+  expect(block()).not.toContain("freshboot.example.com");
+
+  // Without an answer the old one stays blocked.
+  names.delete("freshboot.example.com");
+  await rules.refresh();
+  expect(block()).toContain("203.0.113.40");
+  names.set("freshboot.example.com", "203.0.113.41");
+  await rules.refresh();
+  expect(block()).toContain("203.0.113.41");
+});
+
+it("blocks the address an extra host connects from", async () => {
+  const server = await testServer({ trustProxy: ["127.0.0.1"] });
+  const { hosts, rules } = server.services;
+  const told = vi.fn();
+  rules.onChange(told);
+  const block = () =>
+    rules.policyFor({ mode: "internet", conditions: {} }).block;
+  expect(block()).not.toContain("203.0.113.9");
+  await testHost(server, { from: "203.0.113.9" });
+  expect(hosts.list()[0]?.address).toBe("203.0.113.9");
+  expect(block()).toContain("203.0.113.9");
+  expect(told).toHaveBeenCalledOnce();
+});
+
+it.each(["exa mple.com", "http://example.com", "10.0.0.0/33", "08.1.1.1", ""])(
+  "does not take %j as something to block",
+  async (entry) => {
+    const me = person(await testServer());
+    const answer = await me.ask("PATCH /settings", {
+      "network.block": [entry],
+    });
+    expect(answer.status).toBe(400);
+  },
+);
 
 it("reads the gateway of a container", () => {
   const routes = `Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT

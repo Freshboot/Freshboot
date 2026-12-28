@@ -688,7 +688,7 @@
       "allow": "Private addresses for every machine",
       "allowHint": "One per line, like 10.0.0.5 or 10.0.0.0/24 80,443",
       "block": "Blocked addresses",
-      "blockHint": "One per line, on top of private addresses",
+      "blockHint": "Addresses, ranges or names, one per line, on top of private addresses",
       "badLine": "Each line is an address, then ports like 80,443",
       "links": "Private addresses links may use",
       "linksHint": "One per line, like 10.0.0.5. Lets people add apps from links there, like an own Gitea",

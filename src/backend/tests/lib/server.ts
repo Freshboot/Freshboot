@@ -141,6 +141,8 @@ export async function testHost(
     answers?: Record<string, (params: never, id: string) => unknown>;
     hello?: object;
     token?: string;
+    /** The address a trusted proxy says it comes from. */
+    from?: string;
     /** False when the test wants to see what happens before that. */
     settle?: boolean;
   } = {},
@@ -152,7 +154,10 @@ export async function testHost(
     "artifact.list": () => ({ artifacts: [] }),
     ...options.answers,
   };
-  const headers = { Authorization: `Bearer ${options.token ?? hostToken}` };
+  const headers = {
+    Authorization: `Bearer ${options.token ?? hostToken}`,
+    ...(options.from && { "X-Forwarded-For": options.from }),
+  };
   const socket = new WebSocket(`${server.ws}/host/v1/control`, { headers });
   const sent: Extract<Envelope, { type: "request" }>[] = [];
   const welcome = Promise.withResolvers<unknown>();

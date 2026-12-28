@@ -172,6 +172,12 @@ func (q question) isLocal(r *rules, own func() ([]netip.Addr, error)) bool {
 	return false
 }
 
+// isPlain says if this is a question every resolver gets. The rest asks a
+// resolver about itself, like its version, or for whole zones.
+func (q question) isPlain() bool {
+	return q.Class == dnsmessage.ClassINET && (q.Type < 128 || q.Type > 255)
+}
+
 // answerDNS answers one question of the machine, or gives nil for nonsense.
 func (l *link) answerDNS(ctx context.Context, network string, message []byte) []byte {
 	q, err := parseQuestion(message)
@@ -185,6 +191,9 @@ func (l *link) answerDNS(ctx context.Context, network string, message []byte) []
 	}
 	if rules.off {
 		return refuse(dnsmessage.RCodeRefused, reasonOff)
+	}
+	if !q.isPlain() {
+		return refuse(dnsmessage.RCodeRefused, "Only plain questions about names are passed on")
 	}
 	if q.isLocal(rules, own) {
 		return refuse(dnsmessage.RCodeNameError, "Names of local networks are not looked up")

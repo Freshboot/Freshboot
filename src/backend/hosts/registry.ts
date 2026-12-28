@@ -201,8 +201,9 @@ export class HostRegistry {
     socket: WebSocket,
     hello: Hello,
     protocol: number,
+    address: string,
   ): void {
-    host.attach(socket, hello, protocol);
+    host.attach(socket, hello, protocol, address);
     this.save(host);
     let over = false;
     socket.on("close", () => (over = true));

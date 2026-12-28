@@ -85,6 +85,8 @@ export class RemoteHost {
   settled = false;
   /** Goes up with every connection, to tell news of an old one apart. */
   connection = 0;
+  /** Where it connected from last. Null for the one in this container. */
+  address: string | null;
   private choices: Choices;
   private readonly hooks: Hooks;
   private readonly waiting = new Map<string, Waiting>();
@@ -96,6 +98,7 @@ export class RemoteHost {
 
   constructor(row: HostRow, hooks: Hooks) {
     this.id = row.id;
+    this.address = row.joinedFrom;
     this.choices = {
       name: row.name,
       enabled: row.enabled,
@@ -144,7 +147,13 @@ export class RemoteHost {
   }
 
   /** Takes a connection that said hello. It replaces an older one. */
-  attach(socket: WebSocket, hello: Hello, protocol: number): void {
+  attach(
+    socket: WebSocket,
+    hello: Hello,
+    protocol: number,
+    address: string,
+  ): void {
+    this.address = address;
     const old = this.socket;
     this.socket = socket;
     this.settled = false;
