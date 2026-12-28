@@ -3,16 +3,18 @@
 // ../run.ts puts it in, runs it and knows what has to come out.
 //
 //	hostile wall <targets>     tries to reach things in the usual ways
-//	hostile raw <targets>      sends packets that no normal program makes
+//	hostile raw <targets>      sends frames that no normal program makes, not on Windows
 //	hostile flood <targets>    does as much as it can at once, for some seconds
 //	hostile serve              waits for other machines
 //	hostile leave <secret>     fills a file and memory with a secret
 //	hostile find <hash>        looks for that secret on the whole disk and in memory
 //
-// It prints one JSON object in each line.
+// Targets are JSON in base64, which no shell changes. It prints one JSON object in
+// each line.
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -69,7 +71,11 @@ func main() {
 	var targets Targets
 	switch os.Args[1] {
 	case "wall", "raw", "flood":
-		if err := json.Unmarshal([]byte(argument), &targets); err != nil {
+		text, err := base64.StdEncoding.DecodeString(argument)
+		if err == nil {
+			err = json.Unmarshal(text, &targets)
+		}
+		if err != nil {
 			fail(err)
 		}
 	}

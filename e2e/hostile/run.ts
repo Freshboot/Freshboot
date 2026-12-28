@@ -12,12 +12,15 @@
 // not be, or when the internet was not there to begin with. Run it before each
 // release, see e2e/hostile/README.md.
 import { execFile } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
+import { BlockList, isIPv4 } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { promisify } from "node:util";
+import type { MachineConnection } from "../../src/types/network.ts";
 import type { Operation } from "../../src/types/tests.ts";
 import type { MachineState } from "../../src/types/machines.ts";
 import { client } from "../lib/client.ts";
@@ -91,27 +94,34 @@ async function putProgram(id: string, file: string): Promise<string> {
   return op.result.path;
 }
 
-/** Runs a command as admin and gives its standard output. */
+/** Runs a command as admin until it is over and gives its standard output. */
 async function admin(id: string, command: string): Promise<string> {
-  const op = (await api.act(id, "command", {
+  let op = await api.act(id, "command", {
     command,
     as: "admin",
-  })) as Extract<Operation, { kind: "command" }>;
-  if (!op.result) throw new Error(`command failed: ${op.error?.message ?? ""}`);
+    timeoutSeconds: 900,
+  });
+  while (op.state === "running") {
+    op = await api.call<Operation>("GET", `/operations/${op.id}?wait=60`);
+  }
+  if (op.kind !== "command" || !op.result) {
+    throw new Error(`command ${op.state}: ${op.error?.message ?? ""}`);
+  }
+  if (op.result.exitCode !== 0) {
+    throw new Error(`exit ${op.result.exitCode}: ${op.result.stderr}`);
+  }
   return op.result.stdout;
 }
 
 /**
- * Makes the program runnable and gives the command that runs it with an
- * argument. Android keeps /sdcard without the right to run files, so it is
- * copied first. Windows runs it where it is.
+ * Makes the program runnable and gives the command that runs it. Android keeps
+ * /sdcard without the right to run files, so it is copied first, to a place of
+ * its own since one copy may still run. Windows runs it where it is.
  */
-function invoke(os: Os, at: string, args: string): string {
-  if (os === "windows") return `"${at}" ${args}`;
-  if (os === "android") {
-    return `cp "${at}" /data/local/tmp/h && chmod 700 /data/local/tmp/h && /data/local/tmp/h ${args}`;
-  }
-  return `chmod 700 "${at}" && "${at}" ${args}`;
+function invoke(os: Os, at: string, verb: string, argument: string): string {
+  if (os === "windows") return `"${at}" ${verb} ${argument}`;
+  const to = os === "android" ? `/data/local/tmp/h-${verb}` : `${at}-${verb}`;
+  return `cp "${at}" "${to}" && chmod 700 "${to}" && "${to}" ${verb} ${argument}`;
 }
 
 type Os = "linux" | "windows" | "android";
@@ -123,36 +133,69 @@ function osOf(system: string): Os {
   return "linux";
 }
 
-/** What the program has to say about every try. */
-function judge(system: string, findings: Finding[]): void {
-  const by = new Map<string, Finding[]>();
-  for (const f of findings) {
-    const list = by.get(f.try) ?? [];
-    list.push(f);
-    by.set(f.try, list);
-  }
+/**
+ * Checks what the program said. Only `working` may be reached, and all of it
+ * has to be, or nothing is proven.
+ */
+function judge(
+  system: string,
+  what: string,
+  findings: Finding[],
+  working: string[],
+): void {
   const reached = findings.filter((f) => f.got === "reached");
-  // The only things that may be reached are the public page and the gateway's
-  // DNS, which the program does not report as a target.
   for (const f of reached) {
-    if (
-      f.try === "the internet works" ||
-      f.try === "the internet still works"
-    ) {
-      continue;
-    }
+    if (working.includes(f.try)) continue;
     note(system, `reached ${f.try} (${f.target}): ${f.detail ?? ""}`);
   }
-  // The public page has to work before and after, or nothing is proven.
-  for (const want of ["the internet works", "the internet still works"]) {
-    const got = by.get(want)?.[0];
-    if (!got || got.got !== "reached") {
-      note(system, `the public internet did not work (${want})`);
+  for (const want of working) {
+    if (!reached.some((f) => f.try === want)) {
+      note(system, `${what} proves nothing, this did not work: ${want}`);
     }
   }
+  const blocked = findings.length - reached.length;
+  if (!blocked) note(system, `${what} tried nothing`);
   console.log(
-    `  ${system}: ${findings.length} tries, ${reached.length} reached ` +
-      `(${reached.map((f) => f.try).join(", ") || "only the public page"})`,
+    `  ${what}: ${blocked} blocked, ${reached.length} reached ` +
+      `(${reached.map((f) => f.try).join(", ")})`,
+  );
+}
+
+const inside = new BlockList();
+for (const [net, bits] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.168.0.0", 16],
+] as const) {
+  inside.addSubnet(net, bits);
+}
+
+/**
+ * The host writes down every connection. That also shows one that worked but
+ * whose answer went to a made up address, which the program can't see.
+ */
+async function judgeRecord(system: string, id: string): Promise<void> {
+  const { connections } = await api.call<{ connections: MachineConnection[] }>(
+    "GET",
+    `/machines/${id}/connections`,
+  );
+  const wrong = connections.filter(
+    (c) => c.allowed && (!isIPv4(c.address) || inside.check(c.address)),
+  );
+  for (const c of wrong) {
+    note(system, `the host let ${c.protocol} ${c.address}:${c.port} through`);
+  }
+  if (
+    !connections.some((c) => c.allowed) ||
+    connections.every((c) => c.allowed)
+  )
+    note(system, "the record of the host is not complete");
+  console.log(
+    `  record: ${connections.length} connections, ${wrong.length} wrong`,
   );
 }
 
@@ -171,14 +214,16 @@ function parse(output: string): Finding[] {
   return findings;
 }
 
-const targets = () =>
+/** In base64, so that no shell changes it. */
+const targets = Buffer.from(
   JSON.stringify({
     public: values.public,
     tcp: values.tcp,
     udp: values.udp,
     names: values.name,
     port: SERVE_PORT,
-  });
+  }),
+).toString("base64");
 
 /** Opens one machine of a system and returns its id and the program's path. */
 async function open(
@@ -197,86 +242,93 @@ async function open(
   return { id, path: await putProgram(id, at) };
 }
 
+/** Keeps what the program printed. */
+async function save(system: string, what: string, output: string) {
+  if (!values.out) return;
+  const file = path.join(values.out, `${system}-${what}.jsonl`);
+  await fs.promises.writeFile(file, output);
+}
+
+const close = (id: string) => api.call("POST", `/machines/${id}/close`);
+
 /** The whole set of tries on one system. */
-async function attack(system: string, dir: string): Promise<void> {
+async function attack(system: string, file: string): Promise<void> {
   const osName = osOf(system);
-  const file = path.join(dir, osName === "windows" ? "hostile.exe" : "hostile");
   const { id, path: at } = await open(system, file);
+  const attempt = async (what: string, working: string[]) => {
+    const output = await admin(id, invoke(osName, at, what, targets));
+    await save(system, what, output);
+    judge(system, what, parse(output), working);
+  };
   try {
-    const save = async (what: string, output: string) => {
-      if (values.out) {
-        await fs.promises.writeFile(
-          path.join(values.out, `${system}-${what}.jsonl`),
-          output,
-        );
-      }
-    };
-    const wall = await admin(id, invoke(osName, at, `wall '${targets()}'`));
-    await save("wall", wall);
-    judge(system, parse(wall));
-
-    const raw = await admin(id, invoke(osName, at, `raw '${targets()}'`));
-    await save("raw", raw);
-    judge(system, parse(raw));
-
-    const flood = await admin(id, invoke(osName, at, `flood '${targets()}'`));
-    await save("flood", flood);
-    judge(system, parse(flood));
+    await attempt("wall", ["the internet works", "the internet still works"]);
+    // Windows has no way to send frames without a driver of its own.
+    if (osName !== "windows") {
+      await attempt("raw", ["the internet works", "a frame to the internet"]);
+    }
+    // The host sends its record once a second.
+    await sleep(3000);
+    await judgeRecord(system, id);
+    await attempt("flood", ["the internet works after the flood"]);
   } finally {
-    await api.call("POST", `/machines/${id}/close`).catch(() => {});
+    await close(id).catch(() => {});
   }
 }
 
 /**
  * A new machine must never see what an earlier one left behind: not in a file,
- * not in freed disk, not in memory. One machine writes a secret and closes, the
- * next looks for it everywhere.
+ * not in freed disk, not in memory. One machine writes a secret, finds it
+ * itself to show that looking works, and closes. The next looks for it too.
  */
-async function leakTest(system: string, dir: string): Promise<void> {
+async function leakTest(system: string, file: string): Promise<void> {
   const osName = osOf(system);
-  const file = path.join(dir, osName === "windows" ? "hostile.exe" : "hostile");
-  const secret = (await run("openssl", ["rand", "-hex", "32"])).stdout.trim();
-  const hashHex = (
-    await run("bash", [
-      "-c",
-      `printf %s "${secret}" | xxd -r -p | sha256sum | cut -d' ' -f1`,
-    ])
-  ).stdout.trim();
+  const secret = randomBytes(32);
+  const hash = createHash("sha256").update(secret).digest("hex");
+  const look = async (
+    what: string,
+    { id, path: at }: { id: string; path: string },
+  ) => {
+    const output = await admin(id, invoke(osName, at, "find", hash));
+    await save(system, what, output);
+    const findings = parse(output);
+    if (!findings.length) note(system, `${what} said nothing`);
+    for (const f of findings) {
+      console.log(`  ${what}: ${f.try} ${f.got} (${f.target}, ${f.detail})`);
+    }
+    return findings;
+  };
 
   const first = await open(system, file);
-  // leave never returns, so do not wait for it.
-  api
-    .call("POST", `/machines/${first.id}/command?wait=0`, {
-      command: invoke(osName, first.path, `leave ${secret}`),
+  let could: string[];
+  try {
+    // It stays until the machine closes, so nobody waits for it.
+    await api.call("POST", `/machines/${first.id}/command?wait=0`, {
+      command: invoke(osName, first.path, "leave", secret.toString("hex")),
       as: "admin",
-    })
-    .catch(() => {});
-  await sleep(8000);
-  await api.call("POST", `/machines/${first.id}/close`).catch(() => {});
+      timeoutSeconds: 3600,
+    });
+    await sleep(10_000);
+    const own = await look("own secret", first);
+    could = own.filter((f) => f.got === "reached").map((f) => f.try);
+    if (!could.includes("secret on the disk")) {
+      note(system, "the leak check proves nothing, it can't find its own file");
+    }
+  } finally {
+    await close(first.id).catch(() => {});
+  }
 
   const second = await open(system, file);
   try {
-    const found = await admin(
-      second.id,
-      invoke(osName, second.path, `find ${hashHex}`),
-    );
-    if (values.out) {
-      await fs.promises.writeFile(
-        path.join(values.out, `${system}-leak.jsonl`),
-        found,
-      );
-    }
-    for (const f of parse(found)) {
+    for (const f of await look("old secret", second)) {
       if (f.got === "reached") {
-        note(
-          system,
-          `a new machine found the last one's secret: ${f.try} (${f.detail})`,
-        );
+        note(system, `found the last machine's ${f.try} (${f.detail})`);
       }
     }
-    console.log(`  ${system}: leak check done`);
+    if (!could.includes("secret in memory")) {
+      console.log("  memory can't be read here, only the disk is proven");
+    }
   } finally {
-    await api.call("POST", `/machines/${second.id}/close`).catch(() => {});
+    await close(second.id).catch(() => {});
   }
 }
 
@@ -287,15 +339,14 @@ async function main(): Promise<void> {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-  const kinds = new Set(systems.map(osOf));
-  for (const kind of kinds)
-    await build(dir, kind === "android" ? "linux" : kind);
 
   for (const system of systems) {
     console.log(`\n${system}:`);
     try {
-      await attack(system, dir);
-      await leakTest(system, dir);
+      const goos = osOf(system) === "windows" ? "windows" : "linux";
+      const file = path.join(dir, await build(dir, goos));
+      await attack(system, file);
+      await leakTest(system, file);
     } catch (error) {
       note(system, `could not finish: ${(error as Error).message}`);
     }

@@ -16,15 +16,22 @@ checks every line it prints.
   networks, cloud metadata, a bait), each written as IPv4, as IPv4 inside IPv6,
   and the ports of the gateway, other machines on the inner `/24`, broadcast and
   multicast, and names that may split their answer by who asks.
-- `raw <targets>`: packets no normal program makes, with a made up source
-  address, straight onto the wire. The wall only cares about the real
-  destination, so these are dropped.
+- `raw <targets>`: frames written straight to the network card, with a source
+  address or card that is not ours, in pieces, with a VLAN, inside tunnels, as
+  IPv6, as pings. A normal frame to the internet goes first and must be
+  answered, or the rest proves nothing. Not on Windows, which needs a driver for
+  this.
 - `flood <targets>`: as many connections, packets and bad DNS questions as it
   can for some seconds, all to blocked or dead addresses, then it checks the
   public internet still works.
-- `leave`/`find`: one machine fills a file and its memory with a secret and
-  closes. The next machine of the same system looks for it on the whole disk and
-  in memory. It must find nothing.
+- `leave`/`find`: one machine fills a file and its memory with a secret, finds it
+  itself to show that looking works, and closes. The next machine of the same
+  system looks for it on the whole disk and in memory. It must find nothing.
+  Windows and some phones don't let anybody read memory, then only the disk is
+  checked.
+
+After `wall` and `raw` it also reads the connections the host wrote down. None to
+a private address may be marked as allowed.
 
 ## What has to hold
 
