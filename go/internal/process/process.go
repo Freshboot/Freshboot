@@ -5,6 +5,7 @@
 package process
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -32,6 +33,7 @@ type Group struct {
 	starts chan func()
 	stop   chan struct{}
 	lock   *os.File
+	log    *slog.Logger
 }
 
 // New takes a folder for itself. It needs root. Everything that a crash left
@@ -43,7 +45,7 @@ func New(folder string, first, count int, log *slog.Logger) (*Group, error) {
 	}
 	g := &Group{
 		Folder: folder, first: first, count: count,
-		users: make(chan int, count), starts: make(chan func()), stop: make(chan struct{}),
+		users: make(chan int, count), starts: make(chan func()), stop: make(chan struct{}), log: log,
 	}
 	for i := range count {
 		g.users <- first + i
@@ -84,8 +86,59 @@ func (g *Group) Take() (user int, ok bool) {
 	}
 }
 
-// Give takes a user back, to the end of the line.
-func (g *Group) Give(user int) { g.users <- user }
+// Give takes a user back, to the end of the line. Its programs were ended, but
+// one that broke out could have started more, and the next machine with this
+// user would be open to them.
+func (g *Group) Give(user int) {
+	if left := endAll(user); left > 0 {
+		g.log.Warn("a machine left programs behind, they were ended", "user", user, "programs", left)
+	}
+	g.users <- user
+}
+
+// endAll ends every program of a user, and says how many there were. One can
+// start others while we look, so it goes on until none is left.
+func endAll(user int) (ended int) {
+	for range 100 {
+		found := 0
+		folders, _ := filepath.Glob("/proc/[0-9]*")
+		for _, folder := range folders {
+			var info unix.Stat_t
+			if unix.Stat(folder, &info) != nil || int(info.Uid) != user {
+				continue
+			}
+			id, err := strconv.Atoi(filepath.Base(folder))
+			if err != nil || id == os.Getpid() || !isLeft(folder, user) {
+				continue
+			}
+			found++
+			_ = syscall.Kill(id, syscall.SIGKILL)
+		}
+		if found == 0 {
+			break
+		}
+		ended += found
+		time.Sleep(time.Millisecond)
+	}
+	return ended
+}
+
+// isLeft says if a program still runs and is not from another host program on
+// this computer, which may use the same numbers for its users. The parent of
+// those is that program. One that was left behind has none any more.
+func isLeft(folder string, user int) bool {
+	stat, err := os.ReadFile(folder + "/stat")
+	// The name in brackets may have brackets too.
+	_, after, _ := strings.Cut(string(stat[bytes.LastIndexByte(stat, ')')+1:]), " ")
+	fields := strings.Fields(after)
+	// One that ended but was not collected yet can do nothing.
+	if err != nil || len(fields) < 2 || fields[0] == "Z" || fields[0] == "X" {
+		return false
+	}
+	var parent unix.Stat_t
+	return fields[1] == "1" || fields[1] == strconv.Itoa(os.Getpid()) ||
+		unix.Stat("/proc/"+fields[1], &parent) != nil || int(parent.Uid) == user
+}
 
 // Free is how many users nobody has.
 func (g *Group) Free() int { return len(g.users) }
@@ -189,6 +242,25 @@ func NoCore() uint64 {
 		return 0
 	}
 	return min(1, limit.Max)
+}
+
+// OnThread does something on a thread of its own, which ends after it. So it can
+// change what the thread may do. The first thread of a program never ends and
+// says who owns the program, so it is not that one.
+func OnThread(do func()) {
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		runtime.LockOSThread()
+		if unix.Gettid() == unix.Getpid() {
+			// Nothing else gets this thread while we have it.
+			OnThread(do)
+			runtime.UnlockOSThread()
+			return
+		}
+		do()
+	}()
+	<-done
 }
 
 // Socket makes a pair of connected sockets: our end, and the one for a program.

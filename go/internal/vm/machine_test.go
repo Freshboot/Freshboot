@@ -316,7 +316,7 @@ func (l lab) testProcess(t *testing.T) {
 	id := strconv.Itoa(v.user)
 	for name, want := range map[string]string{
 		"Name": "qemu-system-x86", "Uid": strings.Join([]string{id, id, id, id}, " "), "Gid": strings.Join([]string{id, id, id, id}, " "),
-		"Groups": "", "Seccomp": "2", "NoNewPrivs": "1", "CapEff": "0000000000000000", "CapPrm": "0000000000000000", "CapInh": "0000000000000000",
+		"Groups": "", "Seccomp": "2", "Seccomp_filters": "3", "NoNewPrivs": "1", "CapEff": "0000000000000000", "CapPrm": "0000000000000000", "CapInh": "0000000000000000",
 	} {
 		if status[name] != want {
 			t.Errorf("%s is %q and not %q", name, status[name], want)
@@ -776,7 +776,7 @@ func (l lab) testChanged(t *testing.T) {
 	config.Qemu = other
 	// Nobody else can get into the folder of a test, so it can't be started.
 	started := time.Now()
-	if _, err := New(t.Context(), config); err == nil || !strings.Contains(err.Error(), "Permission denied") {
+	if _, err := New(t.Context(), config); err == nil || !strings.Contains(err.Error(), "permission denied") {
 		t.Errorf("a QEMU that does not start gives %v", err)
 	}
 	if took := time.Since(started); took > 5*time.Second {

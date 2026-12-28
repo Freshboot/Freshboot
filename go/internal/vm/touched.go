@@ -11,12 +11,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 
 	"golang.org/x/sys/unix"
 
+	"github.com/Freshboot/Freshboot/go/internal/process"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
@@ -174,21 +174,18 @@ func (v *VM) touch(list []byte, size int64) error {
 
 // asUser does something as the user of the machine. Even root may not look into
 // the process of another user in a container.
-func (v *VM) asUser(do func() error) error {
-	done := make(chan error, 1)
-	go func() {
-		// Only this thread changes, and it ends with this function.
-		runtime.LockOSThread()
+func (v *VM) asUser(do func() error) (err error) {
+	process.OnThread(func() {
 		user := uintptr(v.user)
 		for _, call := range []uintptr{unix.SYS_SETRESGID, unix.SYS_SETRESUID} {
-			if _, _, err := unix.RawSyscall(call, user, user, user); err != 0 {
-				done <- err
+			if _, _, problem := unix.RawSyscall(call, user, user, user); problem != 0 {
+				err = problem
 				return
 			}
 		}
-		done <- do()
-	}()
-	return <-done
+		err = do()
+	})
+	return err
 }
 
 // memoryAt finds the memory of the machine in its process. The busy parts are cut

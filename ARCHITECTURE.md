@@ -257,9 +257,11 @@ When the server loses its power, files can have their size but not their content
 - Each process has its own user without any rights, from the ids 60600 to 61099, and a folder only that user can enter. The host program needs root for this.
 - The seccomp sandbox of QEMU is on. It can't start programs or get more rights, and it has limits for files, threads and sizes.
 - Its monitor, network, helper port and screen are socket pairs that only the host program has the other end of. There are no ports and no socket files.
+- A filter in the kernel takes away every way to open a socket, wait at a port or look into another program (`process/shut.go`). QEMU never needs one of its own. So a program that breaks out of a machine still can't reach the server, the host or a private address. The host program starts itself as `freshboot-shut`, which sets the limits and the filter and then becomes QEMU.
 - It gets no environment and no open files but its own.
 - A crash dump never has the memory of the machine in it, and where Linux allows it there is no dump at all.
-- The kernel ends it when the host program dies. What is left after a crash is ended and deleted at the next start.
+- The kernel ends it when the host program dies. What is left after a crash is ended and deleted at the next start. When a machine closes, every program its user still has is ended too, before another machine gets that user.
+- It has no network namespace of its own, since a container without `--privileged` may not make one. The filter above does the same job.
 
 ### Our QEMU
 

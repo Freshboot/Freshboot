@@ -14,13 +14,17 @@ import (
 	"github.com/Freshboot/Freshboot/go/internal/computer"
 	"github.com/Freshboot/Freshboot/go/internal/desktop"
 	"github.com/Freshboot/Freshboot/go/internal/host"
+	"github.com/Freshboot/Freshboot/go/internal/process"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 	"github.com/Freshboot/Freshboot/go/internal/systems"
 	"github.com/Freshboot/Freshboot/go/internal/version"
 )
 
-// started makes this process an emulator when it was started for that.
-func started() { android.Fenced() }
+// started makes this process QEMU or an emulator when it was started for that.
+func started() {
+	process.EnterShut()
+	android.Fenced()
+}
 
 // real makes the host that runs real machines. When this server can't run any,
 // it still connects and says why.

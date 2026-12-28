@@ -239,20 +239,12 @@ func (e *Engine) start(ctx context.Context, name string, spec Spec, prepare func
 	return v, nil
 }
 
-// run starts the process as its own user, with nothing from us but the files.
+// run starts the process as its own user, with nothing from us but the files and
+// without a way to open sockets.
 func (v *VM) run(args []string, f *files) error {
-	limits := []string{
-		// The memory of the machine is never in a dump either way, see dump=off.
-		fmt.Sprintf("--core=%d", process.NoCore()),
-		"--nofile=1024",
-		// Threads. The user has no other processes.
-		"--nproc=256",
-		fmt.Sprintf("--fsize=%d", maxFile),
-		"--",
-		filepath.Join(v.engine.config.Qemu, "bin/qemu-system-x86_64"),
-	}
-	//nolint:noctx // It lives until Close and not as long as a request.
-	v.cmd = exec.Command("/usr/bin/prlimit", append(limits, args...)...)
+	limits := process.Limits{Files: 1024, Threads: 256, FileSize: maxFile}
+	program := filepath.Join(v.engine.config.Qemu, "bin/qemu-system-x86_64")
+	v.cmd = process.Shut(limits, append([]string{program}, args...)...)
 	v.output = &process.Tail{}
 	v.cmd.Dir = v.dir
 	v.cmd.Env = []string{"TMPDIR=" + v.dir}

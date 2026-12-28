@@ -20,6 +20,11 @@ import (
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
+func TestMain(m *testing.M) {
+	process.EnterShut()
+	os.Exit(m.Run())
+}
+
 // fakeQEMU answers one line for each line it gets.
 func fakeQEMU(t *testing.T, answers ...string) (*monitor, chan string) {
 	t.Helper()

@@ -70,19 +70,8 @@ func tryKVM() int {
 func enterFence(command []string) error {
 	// The filter counts for one thread, and that one becomes the emulator.
 	runtime.LockOSThread()
-	limits := map[int]uint64{
-		unix.RLIMIT_CORE:   process.NoCore(),
-		unix.RLIMIT_NOFILE: 4096,
-		// Threads. The user has no other processes.
-		unix.RLIMIT_NPROC: 1024,
-		unix.RLIMIT_FSIZE: maxFile,
-	}
-	for what, limit := range limits {
-		// Not the one from package unix: this one also tells Go not to set the
-		// old limit again.
-		if err := syscall.Setrlimit(what, &syscall.Rlimit{Cur: limit, Max: limit}); err != nil {
-			return fmt.Errorf("could not set a limit: %w", err)
-		}
+	if err := (process.Limits{Files: 4096, Threads: 1024, FileSize: maxFile}).Set(); err != nil {
+		return err
 	}
 	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
 		return err
@@ -240,11 +229,12 @@ type fence struct {
 
 // answer decides about each call that the filter does not, until the emulator
 // is gone. It needs a goroutine of its own.
-func (f *fence) answer() {
+func (f *fence) answer() { process.OnThread(f.answerAll) }
+
+func (f *fence) answerAll() {
 	defer func() { _ = errors.Join(unix.Close(f.listener), f.memory.Close()) }()
 	// Only the user of a program may look into its memory. This thread becomes
-	// that user for files, and ends with this function since it is locked.
-	runtime.LockOSThread()
+	// that user for files.
 	_, _, _ = unix.RawSyscall(unix.SYS_SETFSGID, uintptr(f.user), 0, 0)
 	_, _, _ = unix.RawSyscall(unix.SYS_SETFSUID, uintptr(f.user), 0, 0)
 	for {
