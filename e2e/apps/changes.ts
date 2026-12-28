@@ -86,6 +86,11 @@ function compare(name: string, { entries }: List, wanted: string[]) {
       const { section, change, marks = [] } = one;
       return [section, change, title || one.name, ...marks].join(" ");
     });
+  for (const { title, value, size, permissions } of entries)
+    if (permissions)
+      console.log(
+        `   ${title} ${value}, ${size} bytes, asks for ${permissions.length}: ${permissions.join(" ")}`,
+      );
   const more = found.filter((line) => !wanted.includes(line));
   const less = wanted.filter((line) => !found.includes(line));
   for (const line of more) console.log(`   too much: ${line}`);
@@ -147,7 +152,7 @@ async function app(name: string, system: string, file: string) {
       "GET",
       `/machines/${machine.id}/apps`,
     );
-    const installed = apps.find(({ name }) => /demo|codium/i.test(name));
+    const installed = apps.find(({ name }) => /demo|codium|vlc/i.test(name));
     if (!installed) throw new Error("the app is not in the list of apps");
     await finished(
       await api.act(machine.id, "uninstall", { app: installed.id }),
@@ -167,10 +172,14 @@ if (values.out) fs.mkdirSync(values.out, { recursive: true });
 const all = Object.entries(known).flatMap(([system, { file }]) => [
   { name: `${system}: idle`, run: (name: string) => idle(name, system) },
   { name: `${system}: known`, run: (name: string) => app(name, system, file) },
-  {
-    name: `${system}: large`,
-    run: (name: string) => app(name, system, large[system]!),
-  },
+  ...(large[system]
+    ? [
+        {
+          name: `${system}: large`,
+          run: (name: string) => app(name, system, large[system]!),
+        },
+      ]
+    : []),
 ]);
 for (const { name, run } of all) {
   if (!name.includes(values.only)) continue;

@@ -1,5 +1,5 @@
 /**
- * What the demo installers with everything do, and what they leave when they are
+ * What the demo installers with everything (VLC on a phone) do, and what they leave when they are
  * uninstalled. A line has the section, the change, the name and the marks.
  */
 interface Known {
@@ -88,6 +88,12 @@ export const known: Record<string, Known> = {
     "demo-more.rpm",
     "/etc/pki/ca-trust/source/anchors/freshboot-demo.crt",
   ),
+  // A phone only lists its apps.
+  "android-17-phone": {
+    file: "arm-only.apk",
+    installed: ["programs added VLC"],
+    left: [],
+  },
 };
 
 /** Real apps, to see that nothing of the system is left in their lists. */
