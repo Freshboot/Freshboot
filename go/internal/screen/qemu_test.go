@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -237,26 +238,29 @@ func TestQEMUKeys(t *testing.T) {
 // The keyboard drops keys that come too fast, and one that was let go would
 // stay down.
 func TestQEMUKeysWait(t *testing.T) {
-	ours, theirs := net.Pipe()
-	defer func() { _ = ours.Close() }()
-	go func() { _, _ = io.Copy(io.Discard, theirs) }()
-	bus, err := dbus.NewConn(ours)
-	if err != nil {
-		t.Fatal(err)
-	}
-	q := &QEMU{bus: bus}
-	started := time.Now()
-	for at := range 10 {
-		if err := q.Input(protocol.KeyInput{Code: 30, Down: at%2 == 0}); err != nil {
+	synctest.Test(t, func(t *testing.T) {
+		ours, theirs := net.Pipe()
+		defer func() { _ = ours.Close() }()
+		go func() { _, _ = io.Copy(io.Discard, theirs) }()
+		bus, err := dbus.NewConn(ours)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if at == 0 && time.Since(started) >= keyPause {
-			t.Error("the first key waited")
+		defer func() { _ = bus.Close() }()
+		q := &QEMU{bus: bus}
+		started := time.Now()
+		for at := range 10 {
+			if err := q.Input(protocol.KeyInput{Code: 30, Down: at%2 == 0}); err != nil {
+				t.Fatal(err)
+			}
+			if at == 0 && time.Since(started) > 0 {
+				t.Error("the first key waited")
+			}
 		}
-	}
-	if took := time.Since(started); took < 9*keyPause {
-		t.Errorf("10 changes took %v", took)
-	}
+		if took := time.Since(started); took != 9*keyPause {
+			t.Errorf("10 changes took %v", took)
+		}
+	})
 }
 
 func TestInputAfterTheEnd(t *testing.T) {
