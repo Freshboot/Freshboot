@@ -42,6 +42,7 @@ function handler(route: Route, rules: Rules, gate: Gate) {
     const result = await route.handle({
       params: read(route.params, req.params, "path"),
       query: read(route.query, req.query, "query"),
+      headers: read(route.headers, req.headers, "header"),
       body: read(route.body, req.body, "body"),
       caller,
       client: gate.client(req),

@@ -8,9 +8,10 @@ type Maybe<T extends z.ZodType | undefined> = T extends z.ZodType
   ? z.output<T>
   : undefined;
 
-interface Context<P, Q, B> {
+interface Context<P, Q, B, H> {
   params: P;
   query: Q;
+  headers: H;
   body: B;
   caller: Caller;
   /** Where the request comes from. */
@@ -43,10 +44,12 @@ interface RouteDescription {
 export interface Route extends RouteDescription {
   params?: Shape;
   query?: Shape;
+  /** Request headers it reads, with names in lower case. */
+  headers?: Shape;
   body?: z.ZodType;
   /** Without one the answer is an empty 204. */
   response?: z.ZodType;
-  handle(context: Context<unknown, unknown, unknown>): unknown;
+  handle(context: Context<unknown, unknown, unknown, unknown>): unknown;
 }
 
 /**
@@ -58,14 +61,16 @@ export function defineRoute<
   Q extends Shape | undefined = undefined,
   B extends z.ZodType | undefined = undefined,
   R extends z.ZodType | undefined = undefined,
+  H extends Shape | undefined = undefined,
 >(
   route: RouteDescription & {
     params?: P;
     query?: Q;
+    headers?: H;
     body?: B;
     response?: R;
     handle(
-      context: Context<Maybe<P>, Maybe<Q>, Maybe<B>>,
+      context: Context<Maybe<P>, Maybe<Q>, Maybe<B>, Maybe<H>>,
     ): R extends z.ZodType
       ? z.input<R> | Promise<z.input<R>>
       : void | Promise<void>;

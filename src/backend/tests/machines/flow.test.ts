@@ -380,3 +380,25 @@ it("keeps the lines that explain a failure", async () => {
     .poll(async () => (await me.machine(id)).failure)
     .toMatchObject({ code: "installer_failed", details });
 });
+
+it("opens one test for a request that is sent twice", async () => {
+  const server = await testServer();
+  await playHost().connect(server);
+  const me = person(server, { "Idempotency-Key": "ci-run-41" });
+  const first = await me.open();
+  const again = await me.open();
+  expect(again.id).toBe(first.id);
+  expect((await me.must("GET /tests")).items).toHaveLength(1);
+
+  const other = await me.ask("POST /tests", {
+    name: "Another",
+    systems: [{ system: "debian-13" }],
+  });
+  expect(other).toMatchObject({
+    status: 409,
+    body: { error: { code: "conflict" } },
+  });
+
+  await me.must(`DELETE /tests/${first.id}`);
+  expect((await me.open()).id).not.toBe(first.id);
+});

@@ -6766,7 +6766,7 @@
           "Tests"
         ],
         "summary": "Opens machines as a new test",
-        "description": "It answers at once. Machines without room wait in a queue, and the test shows what became of each.\n\nNeeds the role member or admin.",
+        "description": "It answers at once. Machines without room wait in a queue, and the test shows what became of each. With an Idempotency-Key header, sending the same request again gives the same test and opens nothing new, for as long as that test is kept.\n\nNeeds the role member or admin.",
         "security": [
           {
             "token": []
@@ -6775,7 +6775,17 @@
             "session": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "idempotency-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\x21-\\x7e]{1,200}$"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {

@@ -63,12 +63,20 @@ export function testRoutes(services: Services): Route[] {
       tag,
       summary: "Opens machines as a new test",
       description:
-        "It answers at once. Machines without room wait in a queue, and the test shows what became of each.",
+        "It answers at once. Machines without room wait in a queue, and the test shows what became of each. With an Idempotency-Key header, sending the same request again gives the same test and opens nothing new, for as long as that test is kept.",
+      headers: z.object({
+        "idempotency-key": z
+          .string()
+          .regex(/^[\x21-\x7e]{1,200}$/)
+          .optional(),
+      }),
       body: NewTest,
       response: Test,
       heavy: true,
-      handle: ({ body, caller, client }) => {
-        const test = tests.create(body, userOf(caller));
+      handle: ({ body, headers, caller, client }) => {
+        const key = headers["idempotency-key"];
+        const { test, made } = tests.createOnce(body, userOf(caller), key);
+        if (!made) return test;
         audit.write(
           { caller, client },
           {

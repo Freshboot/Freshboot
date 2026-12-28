@@ -79,7 +79,10 @@ const access = {
   admin: "Needs the role admin.",
 };
 
-function parameters(type: z.ZodObject | undefined, place: "path" | "query") {
+function parameters(
+  type: z.ZodObject | undefined,
+  place: "path" | "query" | "header",
+) {
   if (!type) return [];
   const { properties = {}, required = [] } = describer().schema(type, "input");
   return Object.entries(properties).map(([name, value]) => ({
@@ -133,6 +136,7 @@ export function describeApi(routes: Route[], rules: Rules) {
       parameters: [
         ...parameters(route.params, "path"),
         ...parameters(route.query, "query"),
+        ...parameters(route.headers, "header"),
       ],
       ...(route.body && {
         requestBody: {

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   and,
   count,
@@ -283,6 +284,41 @@ export class Tests {
       throw new Problem("forbidden", "Recording is turned off on this server");
     }
     return asked ?? allowed;
+  }
+
+  /**
+   * Like `create`, but the same key of the same person opens only one test.
+   * Asking again gives that test, so a script can repeat a lost request.
+   */
+  createOnce(
+    input: NewTest,
+    owner: UserCaller,
+    key: string | undefined,
+  ): { test: Test; made: boolean } {
+    if (key === undefined) {
+      return { test: this.create(input, owner), made: true };
+    }
+    const hash = createHash("sha256")
+      .update(JSON.stringify(input))
+      .digest("hex");
+    const before = this.parts.records.db
+      .select()
+      .from(tests)
+      .where(and(eq(tests.ownerId, owner.id), eq(tests.idempotencyKey, key)))
+      .get();
+    if (before) {
+      if (before.idempotencyHash !== hash) {
+        throw new Problem(
+          "conflict",
+          "This Idempotency-Key was used for a different test",
+        );
+      }
+      return { test: this.view(before), made: false };
+    }
+    const test = this.create(input, owner);
+    const row = this.get(test.id, owner, "change");
+    this.write(row, { idempotencyKey: key, idempotencyHash: hash });
+    return { test, made: true };
   }
 
   create(

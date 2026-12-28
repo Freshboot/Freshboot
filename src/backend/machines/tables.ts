@@ -43,6 +43,9 @@ export const tests = sqliteTable("tests", {
   mark: text({ mode: "json" }).$type<KeptMark>(),
   pinned: integer({ mode: "boolean" }).notNull().default(false),
   ownerName: text("owner_name"),
+  /** The key a script sent, and the hash of what it asked for with it. */
+  idempotencyKey: text("idempotency_key"),
+  idempotencyHash: text("idempotency_hash"),
 });
 export type TestRow = typeof tests.$inferSelect;
 
