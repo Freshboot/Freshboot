@@ -43,7 +43,9 @@ export function serverInfoRoutes(services: Services): Route[] {
         const name = params.file.endsWith(".exe")
           ? "freshboot.exe"
           : "freshboot";
-        res.type("application/octet-stream").download(found, name);
+        res
+          .type("application/octet-stream")
+          .download(found, name, { dotfiles: "allow" });
       },
     }),
     defineRoute({

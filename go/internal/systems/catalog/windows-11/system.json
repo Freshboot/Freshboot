@@ -12,7 +12,7 @@
   "buildGb": 45,
   "account": { "user": "user", "password": "freshboot" },
   "licenses": ["windows"],
-  "note": "Windows comes from Microsoft and is not activated. Having a license for it is up to you",
+  "note": "Windows comes from Microsoft and is not activated",
   "microsoft": true,
   "downloads": [
     {

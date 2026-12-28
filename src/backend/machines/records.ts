@@ -60,7 +60,10 @@ const byTime = [asc(timeline.at), asc(timeline.id)];
  */
 export class Records {
   /** Anything about a machine is different, also what is not kept. */
-  readonly news = new EventEmitter<{ changed: [row: MachineRow] }>();
+  /** Every guest page listens too, so there is no number that means a leak. */
+  readonly news = new EventEmitter<{
+    changed: [row: MachineRow];
+  }>().setMaxListeners(0);
   readonly db: Db;
   private readonly events: EventBus;
   private readonly hosts: HostRegistry;
