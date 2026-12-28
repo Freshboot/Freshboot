@@ -235,3 +235,17 @@ func TestHostileNames(t *testing.T) {
 		t.Errorf("%d entries", len(found))
 	}
 }
+
+func TestLogsOfApps(t *testing.T) {
+	for name, want := range map[string]string{
+		"/var/log/app.log": "", "/var/log/app/today": "", "/var/log/dpkgapp": "",
+		"/var/log/dpkg.log": System, "/var/log/apt/history.log": System, "/var/log/syslog.1": System,
+		"/var/log/dnf5.log": System, "/var/log/Xorg.0.log": System, "/var/log/journal/1/system.journal": System,
+	} {
+		found := compare(t, nil, []inventory.Item{item(inventory.File, name)})
+		Hide(found, nil, "FB-1", nil)
+		if found[0].Hidden != want {
+			t.Errorf("%s is hidden as %q, want %q", name, found[0].Hidden, want)
+		}
+	}
+}

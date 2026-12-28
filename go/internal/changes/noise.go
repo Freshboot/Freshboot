@@ -125,7 +125,7 @@ func (n *Noise) has(item inventory.Item, computer string) bool {
 // in another section. A name ends with a separator when all of a folder is meant.
 var (
 	systemLinux = regexp.MustCompile(`^(?:` + strings.Join([]string{
-		`/var/log/`, `/var/cache/`, `/var/lib/dpkg/`, `/var/lib/apt/`, `/var/lib/rpm/`, `/var/lib/dnf/`, `/usr/lib/sysimage/`,
+		`/var/log/(?:apt/|journal/|installer/|unattended-upgrades/|audit/|cups/|gdm3?/|lightdm/|sssd/|anaconda/|samba/|private/|hp/|(?:dpkg|alternatives|fontconfig|auth|kern|cron|boot|syslog|user|daemon|ubuntu-advantage[^/]*|apport|bootstrap|dnf[^/]*|hawkey|gpu-manager[^/]*|Xorg[^/]*|cloud-init[^/]*)(?:\.log)?(?:[.-][^/]*)?$|(?:lastlog|wtmp|btmp|faillog|tallylog|README|messages|secure|maillog|spooler|dmesg)(?:[.-][^/]*)?$)`, `/var/cache/`, `/var/lib/dpkg/`, `/var/lib/apt/`, `/var/lib/rpm/`, `/var/lib/dnf/`, `/usr/lib/sysimage/`,
 		`/var/lib/PackageKit/`, `/var/lib/systemd/`, `/var/lib/command-not-found/`, `/var/lib/swcatalog/`, `/var/lib/app-info/`,
 		`/var/lib/update-notifier/`, `/var/lib/ubuntu-`, `/var/lib/upower/`, `/var/lib/fwupd/`, `/var/lib/NetworkManager/`,
 		`/etc/ld\.so\.cache$`, `/etc/(?:passwd|group|shadow|gshadow|subuid|subgid)-$`,
