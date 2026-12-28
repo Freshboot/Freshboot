@@ -1,6 +1,7 @@
 package guest
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -24,7 +25,7 @@ func TestWalk(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	items, err := walk(t.Context(), root)
+	items, err := new(disk).walk(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,30 +39,71 @@ func TestWalk(t *testing.T) {
 	}
 }
 
-func TestNewFoldersHaveNoHash(t *testing.T) {
+func TestReadsOnlyWhatChanged(t *testing.T) {
 	root := t.TempDir()
-	path := filepath.Join(root, "app", "file")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	write := func(name, content string) {
+		t.Helper()
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("Same/file", "one")
+	write("Other/file", "one")
+	write("Swapped/file", "one")
+	d := &disk{}
+	if _, err := d.walk(t.Context(), root); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("abc"), 0o600); err != nil {
-		t.Fatal(err)
+	d.folders = d.read
+	folderOf := func(name string) string { return strings.ToLower(filepath.Join(root, name)) }
+
+	// The system does not say that the first two changed, so they are not read.
+	write("Same/file", "longer")
+	write("Other/file", "longer")
+	write("Other/new", "longer")
+	write("Swapped/file", "longer")
+	write("New/below/file", "longer")
+	d.changed = map[string]map[string]bool{
+		folderOf(""):      {"new": true, "swapped": true},
+		folderOf("Other"): {"new": true},
 	}
-	info, err := os.Stat(filepath.Dir(path))
+	items, err := d.walk(t.Context(), root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fresh := madeAfterStart(info); fresh != (runtime.GOOS == "windows") {
-		t.Errorf("a new folder is fresh: %t", fresh)
-	}
-	items, folders := readFolder(folder{path: filepath.Dir(path), fresh: true}, info)
-	if len(items) != 1 || len(folders) != 0 || items[0].Hash != "" {
-		t.Errorf("%+v, %+v", items, folders)
-	}
-	if runtime.GOOS == "windows" {
-		if info, err := os.Stat(os.Getenv("SystemRoot")); err != nil || madeAfterStart(info) {
-			t.Errorf("the folder of Windows is new, %v", err)
+	sizes := map[string]int64{}
+	for _, item := range items {
+		if item.Kind == inventory.File {
+			name, _ := filepath.Rel(root, item.Name)
+			sizes[filepath.ToSlash(name)] = item.Size
 		}
+	}
+	want := map[string]int64{"Same/file": 3, "Other/file": 6, "Other/new": 6, "Swapped/file": 6, "New/below/file": 6}
+	if !maps.Equal(sizes, want) {
+		t.Errorf("the sizes are %v", sizes)
+	}
+	if len(d.read) != 6 {
+		t.Errorf("%d folders are kept", len(d.read))
+	}
+}
+
+func TestNewFoldersHaveNoHash(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "file")
+	if err := os.WriteFile(path, []byte("abc"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, _ := new(disk).readFolder(folder{path: root, fresh: true}, info)
+	if len(items) != 1 || items[0].Hash != "" {
+		t.Errorf("%+v", items)
 	}
 }
 

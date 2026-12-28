@@ -286,8 +286,8 @@ func (r *Runner) settle(ctx context.Context, image vm.Image, v *vm.VM) error {
 		if err := r.quiet(ctx, image, v); err != nil {
 			return ended(err)
 		}
-		// Then the tables of the disk are in the memory of every copy. Without
-		// them its first list of changes takes many times longer.
+		// The helper remembers this list, so one in a copy only has to read what
+		// changed since.
 		if err := link.Inventory(ctx, func(inventory.Item) error { return nil }); err != nil {
 			return ended(fmt.Errorf("could not read the list of files: %w", err))
 		}

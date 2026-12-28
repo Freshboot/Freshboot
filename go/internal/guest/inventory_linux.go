@@ -41,9 +41,12 @@ func hasSettings(path string) bool {
 	return false
 }
 
-// madeAfterStart is not known here without asking for each folder again, and
-// reading small files is fast.
-func madeAfterStart(fs.FileInfo) bool { return false }
+// position is a place in the notes of a system about its files. Linux has none,
+// and reading everything is fast.
+type position struct{}
+
+func journalNow() (position, error)                           { return position{}, nil }
+func (position) changes() (map[string]map[string]bool, error) { return nil, nil }
 
 // goLast lets other programs run before this goroutine until the returned
 // function is called.

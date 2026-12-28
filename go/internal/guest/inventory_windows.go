@@ -12,12 +12,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
-	"time"
 	"unicode/utf16"
 	"unsafe"
 
@@ -60,34 +57,9 @@ func hasSettings(path string) bool {
 	return strings.HasPrefix(path, `users\`) || strings.HasPrefix(path, `programdata\`)
 }
 
-// madeAfterStart says if a file or folder is newer than the start of Windows. The
-// time since then goes on in a copy, so this is before the copy was opened.
-func madeAfterStart(info fs.FileInfo) bool {
-	about, ok := info.Sys().(*syscall.Win32FileAttributeData)
-	return ok && time.Unix(0, about.CreationTime.Nanoseconds()).After(time.Now().Add(-windows.DurationSinceBoot()))
-}
-
-// goLast lets other programs run before this goroutine until the returned
-// function is called.
-func goLast() func() {
-	const lowest, normal = -2, 0
-	runtime.LockOSThread()
-	set := func(priority int) bool {
-		thread, err := windows.GetCurrentThread()
-		if err != nil {
-			return false
-		}
-		result, _, _ := procSetThreadPriority.Call(uintptr(thread), uintptr(priority))
-		return result != 0
-	}
-	set(lowest)
-	return func() {
-		// A thread that can't go back ends with its goroutine.
-		if set(normal) {
-			runtime.UnlockOSThread()
-		}
-	}
-}
+// goLast does nothing here. A thread with a low priority gets no time at all
+// while an app starts, and there is little left to do then.
+func goLast() func() { return func() {} }
 
 // people are the registry keys of the persons who are signed in, by their name in
 // the list.
@@ -369,7 +341,14 @@ func tasks(context.Context) (items []inventory.Item, _ error) {
 		if err != nil || entry.IsDir() {
 			return nil //nolint:nilerr // It is gone.
 		}
-		if value, ok := readTask(readSome(path)); ok {
+		value, ok := earlier.tasks[path]
+		if !ok || !earlier.same(path) {
+			value, ok = readTask(readSome(path))
+			if ok && earlier.folders == nil {
+				earlier.tasks[path] = value
+			}
+		}
+		if ok {
 			items = append(items, inventory.Item{Kind: inventory.Task, Name: strings.TrimPrefix(path, root), Value: value})
 		}
 		return nil
