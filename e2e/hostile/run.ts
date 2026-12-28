@@ -67,9 +67,12 @@ async function build(dir: string, goos: string): Promise<string> {
   return name;
 }
 
-/** Waits until the machine can take a command. */
+/**
+ * Waits until the machine can take a command. The first one of a system may wait
+ * until the host saved the system for itself.
+ */
 async function ready(id: string): Promise<MachineState> {
-  for (const end = Date.now() + 5 * 60_000; Date.now() < end;) {
+  for (const end = Date.now() + 30 * 60_000; Date.now() < end;) {
     const { state, failure } = await api.machine(id);
     if (state.state === "ready") return state;
     if (failure || state.state === "closed") {
