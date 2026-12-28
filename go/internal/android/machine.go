@@ -78,6 +78,14 @@ func (m *machine) Warm(ctx context.Context) error {
 const appsLine = `set -- $(wm size | tail -n 1 | tr -c '0-9\n' ' '); for i in 1 2; do ` +
 	`input swipe $(($1 / 2)) $(($2 * 3 / 4)) $(($1 / 2)) $(($2 / 3)) 200; sleep 1.5; input keyevent HOME; sleep 1.5; done`
 
+// clockLine sets the clock like the mobile network does. Android keeps the last
+// time that network told it, which is in the saved phone too, and goes back to
+// it when anything else sets the clock.
+func clockLine(now time.Time) string {
+	return "(read up _ < /proc/uptime; cmd time_detector suggest_telephony_time --slot_index 0 " +
+		"--elapsed_realtime ${up%.*}${up#*.}0 --unix_epoch_time " + strconv.FormatInt(now.UnixMilli(), 10) + ")"
+}
+
 // become runs commands that make a phone its own one, when it finished booting.
 // The first time it also gets the clock and an id. They run at the same time,
 // since each waits for another program.
@@ -93,7 +101,7 @@ func (m *machine) become(ctx context.Context, lines ...string) error {
 		if _, err := rand.Read(id); err != nil {
 			return err
 		}
-		lines = append(lines, "cmd alarm set-time "+strconv.FormatInt(time.Now().UnixMilli(), 10),
+		lines = append(lines, clockLine(time.Now()),
 			"cmd settings put secure android_id "+hex.EncodeToString(id))
 	}
 	if _, err := m.sure(ctx, "su 0 sh -c "+quote(strings.Join(lines, " & ")+" & wait")); err != nil {

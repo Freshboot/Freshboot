@@ -91,10 +91,24 @@ func (b *builtSystem) isCleanPhone(machine protocol.ID) {
 	if wanted := b.definition.Sizes[0].MemoryMb; memory == 0 || memory>>10 > wanted {
 		b.Errorf("it has %d MB of memory, not %d", memory>>10, wanted)
 	}
+	b.hasTime(machine)
 	b.Logf("the clock is %s and it is called %s", b.phone(machine, "date"), b.phone(machine, "settings get global device_name"))
 	time.Sleep(20 * time.Second)
+	// Android looks at the clock again after it asked a time server.
+	b.as(machine, protocol.AsAdmin, "cmd network_time_update_service force_refresh")
+	b.hasTime(machine)
 	b.picture(machine, "later")
 	b.Logf("busy: %s", b.phone(machine, "top -b -n 1 -m 5 | tail -5"))
+}
+
+// hasTime compares the clock of a phone with ours.
+func (b *builtSystem) hasTime(machine protocol.ID) {
+	b.Helper()
+	var seconds int64
+	_, _ = fmt.Sscan(b.phone(machine, "date +%s"), &seconds)
+	if off := time.Since(time.Unix(seconds, 0)); off.Abs() > 5*time.Second {
+		b.Errorf("the clock is off by %v", off)
+	}
 }
 
 // web asks a server for an empty page. Android has no curl. It gives nothing
@@ -152,7 +166,8 @@ func (b *builtSystem) hasBadNetwork(machine protocol.ID) {
 		b.Error("it gets answers when it is offline")
 	}
 	set(protocol.NetworkConditions{})
-	if again := took(); again == 0 {
+	// Android sometimes leaves a name server alone for some seconds after it was silent.
+	if took() == 0 && took() == 0 && took() == 0 {
 		b.Error("it does not come back")
 	}
 }
