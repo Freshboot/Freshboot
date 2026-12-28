@@ -134,7 +134,7 @@ var (
 		`/usr/share/mime/(?:mime\.cache|[^/]+|(?:application|audio|image|text|video|font|model|multipart|message|inode|chemical|x-[a-z-]+)/[^/]+)$`,
 		`/usr/lib/(?:x86_64-linux-gnu/)?(?:gio/modules/giomodule\.cache|gdk-pixbuf-2\.0/.*/loaders\.cache|gtk-[34]\.0/.*/immodules\.cache)$`,
 		`/.*/__pycache__(?:/|$)`, `/(?:home/[^/]+|root)/\.cache/(?:tracker3|gnome-software|fontconfig|mesa_shader_cache(?:_db)?|gstreamer-1\.0|thumbnails)(?:/|$)`,
-		`/home/[^/]+/\.local/share/(?:recently-used\.xbel|gvfs-metadata/|gnome-shell/|nautilus/)`,
+		`/home/[^/]+/\.(?:cache/ksycoca[^/]*|local/state/kickerstaterc)$`, `/home/[^/]+/\.local/share/(?:recently-used\.xbel|gvfs-metadata/|gnome-shell/|nautilus/|flatpak/db(?:/|$))`,
 	}, "|") + `)`)
 	systemWindows = regexp.MustCompile(`^c:\\(?:` + strings.Join([]string{
 		`windows\\(?:prefetch|softwaredistribution|logs|appcompat|serviceprofiles|servicestate|servicing|temp\\freshboot-)(?:\\|$|[^\\]*$)`,
