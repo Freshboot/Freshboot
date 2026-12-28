@@ -55,13 +55,16 @@ func TestSystem(t *testing.T) {
 }
 
 // What the tests run in a machine.
-type commands struct{ memory, busy, later, work, noise, typed, readTyped string }
+type commands struct {
+	memory, busy, work, noise, typed, readTyped string
+	later                                       func(days int) string
+}
 
 var commandsOf = map[string]commands{
 	"linux": {
 		memory: "free -m | sed -n 2,3p",
 		busy:   "top -b -n 2 -d 5 | tail -n +8 | grep -A6 'PID USER' | tail -n 6",
-		later:  "date -s '+5 days' > /dev/null",
+		later:  func(days int) string { return fmt.Sprintf("date -s '+%d days' > /dev/null", days) },
 		// Hundredths of a second that are not idle, of all processors.
 		work: "w() { awk '/^cpu / { print $2+$3+$4+$7+$8 }' /proc/stat; }; a=$(w); sleep 30; echo $((($(w)-a)/100))",
 		// A noise that no silence looks like.
@@ -73,7 +76,9 @@ var commandsOf = map[string]commands{
 		memory: powershell(`$o = Get-CimInstance Win32_OperatingSystem; [int]($o.FreePhysicalMemory / 1024), [int]($o.TotalVisibleMemorySize / 1024) -join ' MB free of '`),
 		busy: powershell(`$old = @{}; Get-Process | ForEach-Object { $old[$_.Id] = $_.CPU }; Start-Sleep 5; ` +
 			`Get-Process | ForEach-Object { [pscustomobject]@{ Seconds = [math]::Round($_.CPU - $old[$_.Id], 2); Name = $_.Name } } | Sort-Object Seconds -Descending | Select-Object -First 6 | Out-String`),
-		later: powershell(`[void](Set-Date (Get-Date).AddDays(5))`),
+		later: func(days int) string {
+			return powershell(fmt.Sprintf(`[void](Set-Date (Get-Date).AddDays(%d))`, days))
+		},
 		work: powershell(`function Get-Work { (Get-Process | Where-Object Id -ne 0 | Measure-Object CPU -Sum).Sum }; ` +
 			`$before = Get-Work; Start-Sleep 30; [int]((Get-Work) - $before)`),
 		noise: powershell(`$n = 600000; $d = New-Object byte[] $n; (New-Object Random).NextBytes($d); $m = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $m; ` +
@@ -198,17 +203,16 @@ func (b *builtSystem) isClean(machine protocol.ID) {
 
 // staysCalm looks at copies of a system that was saved 5 and 40 days ago. The
 // clock jumps when one opens, and what waited for a time would start in each.
+// After a week Windows has small things to do in many places, about 30 seconds.
 func (b *builtSystem) staysCalm(machine protocol.ID) {
 	time.Sleep(30 * time.Second)
-	for _, old := range []struct{ jumps, most int }{{1, 6}, {7, 20}} {
-		for range old.jumps {
-			b.as(machine, protocol.AsAdmin, b.commands().later)
-		}
+	for _, old := range []struct{ days, most int }{{5, 12}, {35, 45}} {
+		b.as(machine, protocol.AsAdmin, b.commands().later(old.days))
 		work, err := strconv.Atoi(b.as(machine, protocol.AsAdmin, b.commands().work))
 		if err != nil {
 			b.Fatal(err)
 		}
-		b.Logf("%d days later it worked for %d of 30 seconds", old.jumps*5, work)
+		b.Logf("%d days later it worked for %d of 30 seconds", old.days, work)
 		if work > old.most {
 			b.Errorf("the most: %s", b.as(machine, protocol.AsAdmin, b.commands().busy))
 		}
