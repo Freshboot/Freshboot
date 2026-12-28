@@ -5,6 +5,7 @@ import { formatDuration } from "@/lib/format";
 import {
   hasScreen,
   isBusy,
+  isDark,
   isUsable,
   machineReason,
   machineText,
@@ -84,4 +85,13 @@ it("writes times short", () => {
   expect(formatDuration(42_900)).toBe("42s");
   expect(formatDuration(125_000)).toBe("2m 5s");
   expect(formatDuration(3_600_000)).toBe("1h");
+});
+
+it("a computer shows its screen while it starts, a phone does not", () => {
+  const dark = (state: string, form: "desktop" | "phone") =>
+    isDark({ ...machine({ state }), system: { form } });
+  expect(dark("queued", "desktop")).toBe(true);
+  expect(dark("starting", "desktop")).toBe(false);
+  expect(dark("starting", "phone")).toBe(true);
+  expect(dark("ready", "phone")).toBe(false);
 });

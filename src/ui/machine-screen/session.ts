@@ -1,6 +1,6 @@
 import { createListeners } from "@/lib/listeners";
 import { get, RequestFailed } from "@/lib/api";
-import type { MachineLook } from "@/lib/machines";
+import { isDark, type MachineLook } from "@/lib/machines";
 import { Shared } from "@/types/share";
 import { Machine } from "@/types/tests";
 import {
@@ -221,7 +221,6 @@ export class ScreenSession {
 
   /** The machine is up, so the screen is there now. */
   ready() {
-    if (!this.starting) return;
     this.starting = false;
     const { phase, reason } = this.state;
     if (phase !== "lost" || reason?.code !== "starting") return;
@@ -536,7 +535,7 @@ export class ScreenSession {
     this.retry = setTimeout(() => void this.reconnect(), wait);
   }
 
-  private async findMachine(): Promise<MachineLook> {
+  private async findMachine(): Promise<FoundMachine> {
     const { machine: id, share } = this.options;
     if (share === undefined) return get(`/machines/${id}`, Machine);
     const { test } = await get(`/shared/${share}`, Shared);
@@ -550,7 +549,7 @@ export class ScreenSession {
     this.set({ retryAt: null });
     // Nothing to ask about, the socket is all there is.
     if (this.options.path) return this.connect();
-    let machine: MachineLook;
+    let machine: FoundMachine;
     try {
       machine = await this.findMachine();
     } catch (error) {
@@ -572,8 +571,8 @@ export class ScreenSession {
       });
     }
     if (machine.lost) return this.wait({ code: "host_lost", message: "" });
-    // A machine that starts, or starts again after a wipe, takes its time.
-    if (state === "queued" || state === "starting") {
+    // It waits in line, or it is a phone that starts.
+    if (isDark(machine)) {
       return this.wait({ code: "starting", message: "" }, false);
     }
     this.connect();
@@ -595,6 +594,8 @@ export class ScreenSession {
     });
   }
 }
+
+type FoundMachine = MachineLook & Pick<Machine, "system">;
 
 /** Answers after which trying again makes no sense. */
 const gone = new Set(["not_found", "unauthorized", "forbidden"]);

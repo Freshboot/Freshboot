@@ -23,6 +23,7 @@ import {
 } from "@/components/icons";
 import { ActionRow, Pane } from "@/components/pane";
 import { useDelayedBusy } from "@/components/use-delayed-busy";
+import { isDark } from "@/lib/machines";
 import type { DeviceButton } from "@/types/screen-protocol";
 import type { Machine } from "@/types/tests";
 import { LEAVE_KEYS } from "./keyboard";
@@ -80,19 +81,16 @@ export function MachineScreen({
 }: MachineScreenProps) {
   const { t } = useTranslation();
   const isPhone = machine.system.form !== "desktop";
-  // A desktop shows its screen while it starts. A phone is only on by then.
-  const isStarting =
-    machine.state?.state === "queued" ||
-    (isPhone && machine.state?.state === "starting");
+  const starting = isDark(machine);
   const { session, state } = useSession({
     machine: machine.id,
     share,
     control,
-    starting: isStarting,
+    starting,
   });
   useEffect(() => {
-    if (!isStarting) session.ready();
-  }, [session, isStarting]);
+    if (!starting) session.ready();
+  }, [session, starting, machine.state?.state]);
   const rootRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);

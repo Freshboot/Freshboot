@@ -106,6 +106,18 @@ export const hasScreen = ({ state }: MachineLook) =>
   state.state !== "closed" &&
   !(state.state === "failed" && !state.usable);
 
+/** The screen comes later. A computer shows it while it starts, a phone is only
+ * on when it is ready. */
+export const isDark = ({
+  state,
+  system,
+}: {
+  state?: Machine["state"];
+  system: Pick<Machine["system"], "form">;
+}) =>
+  state?.state === "queued" ||
+  (state?.state === "starting" && system.form !== "desktop");
+
 /** It runs and does what it is told. */
 export const isUsable = (machine: MachineLook) =>
   hasScreen(machine) &&
