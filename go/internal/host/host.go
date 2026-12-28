@@ -83,6 +83,8 @@ type Host struct {
 	spares   []*spare
 	// opening counts the machines that are not ready yet.
 	opening int
+	// opened is when the last machine got ready.
+	opened time.Time
 	// spareNumber makes the names of spares unique.
 	spareNumber int
 	logs        []*connectionLog

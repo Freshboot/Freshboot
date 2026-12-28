@@ -63,8 +63,20 @@ type machine struct {
 	location *protocol.Location
 }
 
-// Warm implements host.Machine.
-func (m *machine) Warm(ctx context.Context) error { return m.become(ctx) }
+// Warm implements host.Machine. It also opens the list of apps and goes back to
+// the home screen: the emulator gets a drawing ready the first time it is on the
+// screen, and that is not in a saved phone.
+func (m *machine) Warm(ctx context.Context) error {
+	if err := m.become(ctx); err != nil {
+		return err
+	}
+	_, err := m.sure(ctx, appsLine)
+	return m.phone.explain(err)
+}
+
+// appsLine swipes up twice, since a second one is still slower than later ones.
+const appsLine = `set -- $(wm size | tail -n 1 | tr -c '0-9\n' ' '); for i in 1 2; do ` +
+	`input swipe $(($1 / 2)) $(($2 * 3 / 4)) $(($1 / 2)) $(($2 / 3)) 200; sleep 1.5; input keyevent HOME; sleep 1.5; done`
 
 // become runs commands that make a phone its own one, when it finished booting.
 // The first time it also gets the clock and an id. They run at the same time,

@@ -389,8 +389,10 @@ type spare struct {
 	closing bool
 }
 
-// spareRetry is the pause after a spare that did not work.
 const (
+	// spareWait is the pause after a machine opened.
+	spareWait = 10 * time.Second
+	// spareRetry is the pause after a spare that did not work.
 	spareRetry = time.Minute
 	spareTime  = 10 * time.Minute
 )
@@ -405,10 +407,10 @@ func (h *Host) usableSpare(key kind) *spare {
 }
 
 // fillSpares opens one more spare when there is room and nobody waits. That
-// takes a lot of the processor, so a machine that opens gets it first. The
-// caller holds the lock.
+// takes a lot of the processor, so a machine that opens gets it first, and
+// somebody who just got one can use it before. The caller holds the lock.
 func (h *Host) fillSpares() {
-	if len(h.queue) > 0 || h.opening > 0 || h.problem != "" {
+	if len(h.queue) > 0 || h.opening > 0 || h.problem != "" || time.Since(h.opened) < spareWait {
 		return
 	}
 	for key, p := range h.prepared {

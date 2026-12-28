@@ -255,6 +255,7 @@ func (r *run) begin() {
 		close(r.opened)
 		h.mu.Lock()
 		h.opening--
+		h.opened = time.Now()
 		h.schedule()
 		h.mu.Unlock()
 		if err == nil {

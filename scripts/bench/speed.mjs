@@ -6,7 +6,7 @@
 //
 // The file has {"username", "password"} of a member. Options: --url, --opens
 // <n>, --at-once <n> opens so many together, --rest <seconds> waits before each
-// open, so a phone can have its next spare, --cold <command> runs before each
+// open and wipe, so a phone can have its next spare, --cold <command> runs before each
 // open to empty the memory of the server, --window <width>x<height> is the size
 // of the page and makes each machine take over a new size first, --out <file>
 // keeps every number, --picture <file> gets the page when something never came,
@@ -52,8 +52,10 @@ async function close(test) {
   }
 }
 
+const rest = () => sleep(Number(values.rest) * 1000);
+
 async function measure(system, times) {
-  await sleep(Number(values.rest) * 1000);
+  await rest();
   if (values.cold) execSync(values.cold, { stdio: "inherit" });
   const test = await open(system.name, atOnce);
   try {
@@ -83,6 +85,7 @@ async function measure(system, times) {
     }
     if (atOnce === 1) {
       const [{ id }] = (await api.call("GET", `/tests/${test}`)).machines;
+      await rest();
       const began = Date.now();
       await api.act(id, "wipe");
       while ((await api.state(id)) !== "ready") await sleep(20);
