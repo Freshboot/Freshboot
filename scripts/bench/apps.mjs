@@ -1,5 +1,5 @@
 // Measures how long an app takes: from the request to open a test with it until
-// the machine is ready, the app is installed and its window is open.
+// the file is in the machine, the app is installed and its window is open.
 //
 //   node scripts/bench/apps.mjs --account <file> debian-13=code.deb windows-11=setup.exe
 //
@@ -20,7 +20,7 @@ const { values, positionals } = parseArgs({
 const account = JSON.parse(fs.readFileSync(values.account, "utf8"));
 const api = await signIn(values.url, account);
 /** The state that begins when something is done. */
-const ends = { ready: "installing", installed: "opening" };
+const ends = { copied: "installing", installed: "opening" };
 const over = ["opened", "no_window", "unverified", "failed"];
 
 const builds = {};

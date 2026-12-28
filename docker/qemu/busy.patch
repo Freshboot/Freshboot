@@ -10,7 +10,7 @@
  
  OBJECT_DECLARE_SIMPLE_TYPE(HostMemoryBackendFile, MEMORY_BACKEND_FILE)
  
-@@ -34,8 +37,125 @@
+@@ -34,8 +37,133 @@
      bool is_pmem;
      bool readonly;
      OnOffAuto rom;
@@ -23,9 +23,12 @@
 + * then every first touch of a small page stops it for a moment. The file "busy"
 + * lists the parts of 2 MB that a copy uses at first, as numbers of 32 bits. It
 + * gets these as memory of its own in huge pages. They are copied while QEMU
-+ * makes the devices, and host_memory_busy_copied() waits for the rest.
++ * makes the devices, and host_memory_busy_copied() waits for the rest. A part
++ * with BUSY_EMPTY has only zeros. It becomes new memory, which costs nothing
++ * until the machine uses it.
 + */
 +#define BUSY_PART (2 * MiB)
++#define BUSY_EMPTY (1u << 31)
 +#define BUSY_THREADS 8
 +/*
 + * Linux may have to move other memory out of the way for a huge page, which
@@ -96,9 +99,9 @@
 +    }
 +    busy.fd = memory_region_get_fd(&backend->mr);
 +    busy.ram = memory_region_get_ram_ptr(&backend->mr);
-+    busy.count = length / sizeof(uint32_t);
-+    for (i = 0; i < busy.count; i++) {
-+        uint64_t part = le32_to_cpu(busy.parts[i]);
++    for (i = 0; i < length / sizeof(uint32_t); i++) {
++        uint32_t entry = le32_to_cpu(busy.parts[i]);
++        uint64_t part = entry & ~BUSY_EMPTY;
 +        void *ram = busy.ram + part * BUSY_PART;
 +
 +        if ((part + 1) * BUSY_PART > backend->size) {
@@ -110,6 +113,11 @@
 +                 -1, 0) == MAP_FAILED) {
 +            error_setg_errno(errp, errno, "can't make the busy parts");
 +            return false;
++        }
++        if (entry & BUSY_EMPTY) {
++            qemu_madvise(ram, BUSY_PART, QEMU_MADV_HUGEPAGE);
++        } else {
++            busy.parts[busy.count++] = busy.parts[i];
 +        }
 +    }
 +    busy.threads = MIN(g_get_num_processors(), BUSY_THREADS);
@@ -136,7 +144,7 @@
  static bool
  file_backend_memory_alloc(HostMemoryBackend *backend, Error **errp)
  {
-@@ -89,9 +209,12 @@
+@@ -89,9 +217,12 @@
      ram_flags |= backend->guest_memfd ? RAM_GUEST_MEMFD : 0;
      ram_flags |= fb->is_pmem ? RAM_PMEM : 0;
      ram_flags |= RAM_NAMED_FILE;
@@ -152,7 +160,7 @@
  #endif
  }
  
-@@ -116,6 +239,17 @@
+@@ -116,6 +247,17 @@
      fb->mem_path = g_strdup(str);
  }
  
@@ -170,7 +178,7 @@
  static bool file_memory_backend_get_discard_data(Object *o, Error **errp)
  {
      return MEMORY_BACKEND_FILE(o)->discard_data;
-@@ -281,6 +415,7 @@
+@@ -281,6 +423,7 @@
          file_memory_backend_get_discard_data, file_memory_backend_set_discard_data);
      object_class_property_add_str(oc, "mem-path",
          get_mem_path, set_mem_path);
@@ -178,7 +186,7 @@
      object_class_property_add(oc, "align", "int",
          file_memory_backend_get_align,
          file_memory_backend_set_align,
-@@ -309,6 +444,7 @@
+@@ -309,6 +452,7 @@
      HostMemoryBackendFile *fb = MEMORY_BACKEND_FILE(o);
  
      g_free(fb->mem_path);
@@ -228,7 +236,7 @@
  #
 +# @busy: a file with the numbers of the 2 MiB parts of the memory that
 +#     are copied before the machine runs, 32 bits little endian each.
-+#     (since 11.1)
++#     The highest bit is for parts with only zeros.  (since 11.1)
 +#
  # Since: 2.1
  ##

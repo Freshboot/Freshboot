@@ -267,6 +267,14 @@ func TestBusiest(t *testing.T) {
 	}
 }
 
+func TestEmptyParts(t *testing.T) {
+	memory := make([]byte, 4*partSize)
+	memory[partSize-1], memory[2*partSize] = 1, 1
+	if got, err := emptyParts(bytes.NewReader(memory)); err != nil || !slices.Equal(got, []uint32{1, 3}) {
+		t.Errorf("got %v and %v", got, err)
+	}
+}
+
 func TestCountParts(t *testing.T) {
 	const list = `Node 0, zone      DMA      1      1      1      1      1      1      1      1      2      2      1
 Node 0, zone   Normal    277    621  12911   7053   4127   2169   1101    577    353      1     56

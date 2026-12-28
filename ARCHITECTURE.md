@@ -159,6 +159,7 @@ The memory of a copy is a private map of the saved file. All copies share its pa
 The first write to such a page is slow, because the kernel stops all processors of the machine to change the map. The first read of one costs less, but there are many more. The first second has thousands of both, on nearly the same pages in every copy. So after a save one copy is opened and tried out: it gets a name and the time like a real one, somebody watches it, drags the mouse over the desktop, opens a menu and reads the logs. Then we look at what it touched (`touched.go`):
 
 - `busy` has the parts of 2 MB in which it used the most pages, at most half of the memory. A page that it wrote to counts 8 times. Every later copy gets these as its own memory in huge pages. Our QEMU copies them with up to 8 threads while it makes the devices, see [Our QEMU](#our-qemu).
+- `busy` also marks the parts that only have zeros. A copy gets new memory in huge pages there, which costs nothing before it is used. They are a quarter to a half of the memory, and what a machine takes when it starts more programs or installs an app. The first install of VSCodium in Ubuntu 26.04 took 40 seconds without this and 6 with it, on a nested server.
 - `touched` has the other pages it wrote to. The host gives the copy its own of them before it runs, which takes about 5 ms for each 1000 on a real server, and up to 20 on a nested one.
 
 On the nested test server this took the first answer of Windows 11 to the mouse from 1.1 seconds to 0.6. When it does not work, machines only open slower, and the host says so in its log.
@@ -206,7 +207,7 @@ Without a server, machines go on for 10 minutes, or `FRESHBOOT_SERVER_LOST_AFTER
 
 ### Our QEMU
 
-`docker/qemu` builds QEMU with only the devices a machine has, without the emulator, VNC and SPICE. The image is `ghcr.io/freshboot/qemu`. Its tag is the version and a hash of the folder, so CI only builds it when something changes. `busy.patch` is our only change to its code: the option `busy` of `memory-backend-file` is a file with the numbers of the parts of 2 MB to copy before the machine runs. `scripts/test-machines.sh` tests the engine in it with real machines.
+`docker/qemu` builds QEMU with only the devices a machine has, without the emulator, VNC and SPICE. The image is `ghcr.io/freshboot/qemu`. Its tag is the version and a hash of the folder, so CI only builds it when something changes. `busy.patch` is our only change to its code: the option `busy` of `memory-backend-file` is a file with the numbers of the parts of 2 MB to copy, or to make new and empty, before the machine runs. `scripts/test-machines.sh` tests the engine in it with real machines.
 
 `/data/systems/<id>` has `system.json`, which names the build that is used, the `build.log` of the last build and `screen.png` with what its test copy showed. The folder of a build has:
 

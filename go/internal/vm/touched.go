@@ -3,10 +3,12 @@
 package vm
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -27,6 +29,10 @@ import (
 // what it needed. Later copies get the busiest parts as their own memory in huge
 // pages before they run, see docker/qemu/busy.patch. In the other parts they get
 // their own of the pages that are written to.
+//
+// Parts that only have zeros are new memory in huge pages for each copy. Nothing
+// is copied for these. They are what a machine takes when it starts more
+// programs or installs an app.
 
 const (
 	pageSize = 4096
@@ -37,6 +43,8 @@ const (
 	writeCost = 8
 	// busyShare is how much of the memory is copied at most: one part of it.
 	busyShare = 2
+	// emptyPart marks a part with only zeros in the list of busy ones.
+	emptyPart = 1 << 31
 )
 
 // learn finds what a copy of the state in dir touches at first. The list of pages
@@ -62,15 +70,27 @@ func (e *Engine) learn(ctx context.Context, image Image, size protocol.MachineSi
 		return err
 	}
 	defer func() { _ = memory.Close() }()
+	empty, err := emptyParts(memory)
+	if err != nil {
+		return err
+	}
 	var list, parts []byte
 	err = v.asUser(func() error {
 		pages, used, err := v.touched(int64(size.MemoryMb) << 20)
-		busy := busiest(used)
-		for _, part := range busy {
+		if err != nil {
+			return err
+		}
+		whole := map[uint32]bool{}
+		for _, part := range empty {
+			used[part], whole[part] = 0, true
+			parts = binary.LittleEndian.AppendUint32(parts, part|emptyPart)
+		}
+		for _, part := range busiest(used) {
+			whole[part] = true
 			parts = binary.LittleEndian.AppendUint32(parts, part)
 		}
 		for _, page := range pages {
-			if slices.Contains(busy, page/(partSize/pageSize)) {
+			if whole[page/(partSize/pageSize)] {
 				continue
 			}
 			start := make([]byte, 4)
@@ -79,7 +99,7 @@ func (e *Engine) learn(ctx context.Context, image Image, size protocol.MachineSi
 			}
 			list = append(binary.LittleEndian.AppendUint32(list, page), start...)
 		}
-		return err
+		return nil
 	})
 	if err != nil {
 		return err
@@ -101,6 +121,24 @@ func busiest(used []int) []uint32 {
 	}
 	slices.SortStableFunc(parts, func(a, b uint32) int { return used[b] - used[a] })
 	return parts[:min(len(parts), len(used)/busyShare)]
+}
+
+// emptyParts lists the parts of a memory that only have zeros.
+func emptyParts(memory io.Reader) ([]uint32, error) {
+	var empty []uint32
+	part, zeros := make([]byte, partSize), make([]byte, partSize)
+	for number := uint32(0); ; number++ {
+		n, err := io.ReadFull(memory, part)
+		if err == io.EOF {
+			return empty, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if bytes.Equal(part[:n], zeros) {
+			empty = append(empty, number)
+		}
+	}
 }
 
 // touch gives the machine its own of the pages in the list. It must not run yet.
