@@ -152,7 +152,7 @@ const scenes = {
     const test = await openTest([WINDOWS, UBUNTU, PHONE]);
     await answer(test);
     // As high as one row of cards needs.
-    const page = await openPage(`/tests/${test.id}`, { height: 600 });
+    const page = await openPage(`/tests/${test.id}`, { height: 500 });
     await live(page, 3);
     await settled(page);
     await take(page, "wall");
@@ -167,6 +167,7 @@ const scenes = {
     await page.getByRole("button", { name: "Add system" }).click();
     await page.getByRole("menuitem", { name: "Fedora 45" }).click();
     await live(page, 4);
+    await page.getByText(/^Installing .*rpm$/).waitFor();
     await take(page, "machines");
     await closeTest(test);
   },
@@ -195,12 +196,16 @@ const scenes = {
   async network() {
     const test = await openTest([DEBIAN]);
     const { id } = test.machines[0];
-    // A program that looks for the router, like many do.
-    await api.act(id, "command", {
-      command: "curl -s -m 3 http://192.168.1.1/; curl -s https://example.com/",
-    });
+    // A program that looks for the router, like many do. A clean Debian has no
+    // curl.
+    for (const link of ["http://192.168.1.1/", "https://example.com/"]) {
+      await api.act(id, "command", {
+        command: `python3 -c "import urllib.request as r; r.urlopen('${link}', timeout=3)"`,
+      });
+    }
     const page = await machinePage(test, "Network", SMALL);
-    await page.getByText("Blocked").first().waitFor();
+    await page.getByText("192.168.1.1").first().waitFor();
+    await page.getByText("example.com").first().waitFor();
     await take(page, "network");
     await closeTest(test);
   },
@@ -226,6 +231,10 @@ const scenes = {
     await closeTest(test);
     const page = await openPage(`/tests/${test.id}/${id}`, SMALL);
     await page.waitForTimeout(3000);
+    await page.getByRole("button", { name: /^App is open/ }).click();
+    await page.locator("video").evaluate((video) => video.play());
+    await page.waitForTimeout(6000);
+    await page.locator("video").evaluate((video) => video.pause());
     await take(page, "result");
     await page.getByRole("tab", { name: "Changes" }).click();
     await page.getByRole("button", { name: /^Programs/ }).waitFor();
@@ -247,9 +256,10 @@ const scenes = {
   },
 
   async hosts() {
-    const page = await openPage("/systems", SMALL);
+    const page = await openPage("/systems", { width: 1360, height: 960 });
     await page.getByRole("listitem").first().waitFor();
     await take(page, "hosts");
+    await page.setViewportSize(SMALL);
     await page.goto(`${values.url}/systems/add-host`);
     await page.getByLabel("Name").fill("Office server");
     await page
@@ -270,6 +280,8 @@ const scenes = {
 
 const names = positionals.length ? positionals : Object.keys(scenes);
 try {
+  const { items: news } = await api.call("GET", "/notices");
+  for (const { id } of news) await api.call("DELETE", `/notices/${id}`);
   for (const name of names) await scenes[name]();
 } finally {
   await browser.close();
