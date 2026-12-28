@@ -247,7 +247,11 @@ type Tail struct {
 	text []byte
 }
 
-const tailSize = 4096
+const (
+	tailSize  = 4096
+	tailLines = 6
+	tailWidth = 300
+)
 
 // Write implements io.Writer.
 func (t *Tail) Write(p []byte) (int, error) {
@@ -258,8 +262,14 @@ func (t *Tail) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// String has the last lines, short enough to be read as the reason of an error.
 func (t *Tail) String() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return strings.ToValidUTF8(strings.TrimSpace(string(t.text)), "?")
+	lines := strings.Split(strings.TrimSpace(string(t.text)), "\n")
+	lines = lines[max(0, len(lines)-tailLines):]
+	for at, line := range lines {
+		lines[at] = strings.ToValidUTF8(line[:min(len(line), tailWidth)], "?")
+	}
+	return strings.Join(lines, "\n")
 }
