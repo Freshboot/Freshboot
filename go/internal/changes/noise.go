@@ -133,7 +133,7 @@ var (
 		`/usr/share/glib-2\.0/schemas/gschemas\.compiled$`, `/usr/share/info/dir(?:\.old)?$`,
 		`/usr/share/mime/(?:mime\.cache|[^/]+|(?:application|audio|image|text|video|font|model|multipart|message|inode|chemical|x-[a-z-]+)/[^/]+)$`,
 		`/usr/lib/(?:x86_64-linux-gnu/)?(?:gio/modules/giomodule\.cache|gdk-pixbuf-2\.0/.*/loaders\.cache|gtk-[34]\.0/.*/immodules\.cache)$`,
-		`/.*/__pycache__(?:/|$)`, `/(?:home/[^/]+|root)/\.cache/(?:tracker3|gnome-software|fontconfig|mesa_shader_cache|gstreamer-1\.0|thumbnails)(?:/|$)`,
+		`/.*/__pycache__(?:/|$)`, `/(?:home/[^/]+|root)/\.cache/(?:tracker3|gnome-software|fontconfig|mesa_shader_cache(?:_db)?|gstreamer-1\.0|thumbnails)(?:/|$)`,
 		`/home/[^/]+/\.local/share/(?:recently-used\.xbel|gvfs-metadata/|gnome-shell/|nautilus/)`,
 	}, "|") + `)`)
 	systemWindows = regexp.MustCompile(`^c:\\(?:` + strings.Join([]string{
@@ -150,7 +150,7 @@ var (
 	}, "|") + `)`)
 	// Windows keeps these for the menus of files it saw.
 	systemKeys  = regexp.MustCompile(`(?i)^(?:[^\\]* )?classes\\(?:local settings|applications\\[^\\]*\\supportedtypes)`)
-	oursLinux   = regexp.MustCompile(`^(?:/etc/(?:hostname|machine-id|localtime|timezone|locale\.conf|default/locale|ssh/ssh_host_[^/]*)$|/(?:var/lib|run|opt)/freshboot(?:-[a-z]+)?(?:/|$))`)
+	oursLinux   = regexp.MustCompile(`^(?:/etc/(?:hostname|machine-id|localtime|timezone|locale\.conf|default/locale|ssh/ssh_host_[^/]*)$|/(?:var/lib|run|opt|usr/libexec)/freshboot(?:-(?:helper|host))?(?:/|$))`)
 	oursWindows = regexp.MustCompile(`^c:\\(?:program files|programdata)\\freshboot(?:\\|$)|^c:\\windows\\temp\\freshboot-`)
 )
 

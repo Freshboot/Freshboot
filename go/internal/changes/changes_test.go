@@ -249,3 +249,14 @@ func TestLogsOfApps(t *testing.T) {
 		}
 	}
 }
+
+func TestPackagesOfLinux(t *testing.T) {
+	for name, want := range map[string]string{
+		"app:amd64": "app", "app:all": "app", "lib.6.x86_64": "lib.6", "app.noarch": "app", "app:i386": "", "snap app": "", "{1234}": "",
+	} {
+		found := compare(t, nil, []inventory.Item{item(inventory.Package, name, "0:1.2-3")})[0]
+		if found.Name != name || found.Title != want || want != "" && found.Value != "1.2-3" {
+			t.Errorf("%s has the title %q and version %q", name, found.Title, found.Value)
+		}
+	}
+}

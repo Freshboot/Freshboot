@@ -140,7 +140,7 @@ The installer itself unpacks with one processor, so nothing outside of it makes 
 
 The number in the name goes up when the format changes. A system with an older one works, but can't say what an app changed until it is built again or `freshboot-host systems learn` ran.
 
-`noise.txt` beside it has the names of what changes in a machine that nobody uses, one on a line. The step `learn` finds them by comparing a copy with the clean list after 1, 5 and 15 minutes. A `#` stands for a number and a `@` for the name of the computer.
+`noise.txt` beside it has the names of what changes in a machine that nobody uses, one on a line. The step `learn` starts and saves the system once more, since a host does that too for another size, processor or version of the helper. Then it compares a copy with the clean list after 1, 5 and 15 minutes. A `#` stands for a number and a `@` for the name of the computer.
 
 ## How a machine opens
 

@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"errors"
 	"io"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -227,6 +228,8 @@ var simple = map[byte]string{
 	inventory.Startup: Startup, inventory.Service: Services, inventory.Task: Tasks,
 }
 
+var packageOfLinux = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9+._~-]*)(?::(?:amd64|arm64|all)|\.(?:x86_64|aarch64|noarch))$`)
+
 // entry makes one of the two items. One of them can be nil.
 func entry(was, now *inventory.Item) (e Entry, ok bool) {
 	e = Entry{Change: Changed, was: was, now: now}
@@ -259,6 +262,13 @@ func entry(was, now *inventory.Item) (e Entry, ok bool) {
 		e.Start, e.Account, e.Value = clean(parts[1]), clean(parts[2]), clean(parts[3])
 		if parts[0] == "disabled" {
 			e.Start = parts[0]
+		}
+	case inventory.Package:
+		// Everybody has the packages for their own processor, so only the
+		// name is for people. The version of an rpm starts with its epoch.
+		if name := packageOfLinux.FindStringSubmatch(e.Name); name != nil {
+			e.Title = name[1]
+			e.Value, e.Was = strings.TrimPrefix(e.Value, "0:"), strings.TrimPrefix(e.Was, "0:")
 		}
 	case inventory.Handler:
 		what, who, _ := strings.Cut(item.Name, "\n")

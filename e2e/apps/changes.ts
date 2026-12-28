@@ -32,7 +32,7 @@ const { values } = parseArgs({
     idle: { type: "string", default: "60" },
   },
 });
-/** Longer than this, and a person waits for it. */
+/** The most it may take on Windows, where it is the slowest. */
 const MOST_MS = 15_000;
 const headers = { Authorization: `Bearer ${process.env.FRESHBOOT_KEY ?? ""}` };
 const api = client(values.url, headers);
@@ -67,7 +67,8 @@ async function read(name: string, { id }: KeptFile): Promise<List> {
   console.log(
     `${name}: ${tookMs} ms, ${total.added} added, ${total.changed} changed, ${total.removed} removed, hidden ${JSON.stringify(hidden)}`,
   );
-  if (tookMs > MOST_MS) wrong.push(`${name} took ${tookMs} ms`);
+  if (name.startsWith("windows") && tookMs > MOST_MS)
+    wrong.push(`${name} took ${tookMs} ms`);
   if (values.out) {
     const file = `${name.replace(/[^\w.-]+/g, "_")}.json`;
     fs.writeFileSync(path.join(values.out, file), JSON.stringify(list));

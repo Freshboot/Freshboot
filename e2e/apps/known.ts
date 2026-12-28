@@ -17,17 +17,26 @@ const leftOnWindows = [
   "settings added Software\\Freshboot Demo\\InstallId",
 ];
 
-const linux = (file: string, certificate: string): Known => ({
+const linux = (
+  file: string,
+  certificate: string,
+  ...left: string[]
+): Known => ({
   file,
   installed: [
     "programs added freshboot-demo",
     "services added freshboot-demo.service starts_by_itself runs_as_system",
     "startup added /etc/xdg/autostart/freshboot-demo.desktop starts_by_itself",
     "tasks added /etc/cron.d/freshboot-demo starts_by_itself runs_as_system",
-    "environment added FRESHBOOT_DEMO",
+    "environment added /etc/profile.d/freshboot-demo.sh",
     `certificates added ${certificate} certificate`,
-    "handlers added x-scheme-handler/freshboot-demo",
-    "accounts added freshboot-demo",
+    "handlers added freshboot-demo:",
+    "accounts added group freshboot-demo",
+    "accounts added user freshboot-demo",
+    "files changed /etc/group",
+    "files changed /etc/gshadow",
+    "files changed /etc/passwd",
+    "files changed /etc/shadow",
     "files added /etc/cron.d/freshboot-demo",
     "files added /etc/profile.d/freshboot-demo.sh",
     "files added /etc/systemd/system/multi-user.target.wants/freshboot-demo.service",
@@ -39,7 +48,7 @@ const linux = (file: string, certificate: string): Known => ({
     `files added ${certificate}`,
     "files added /var/log/freshboot-demo.log",
   ],
-  left: ["files added /var/log/freshboot-demo.log"],
+  left: ["files added /var/log/freshboot-demo.log", ...left],
 });
 
 export const known: Record<string, Known> = {
@@ -65,9 +74,11 @@ export const known: Record<string, Known> = {
     ],
     left: leftOnWindows,
   },
+  // dpkg also deletes the folder of the certificate when nothing else is in it.
   "debian-13": linux(
     "demo-more.deb",
     "/usr/local/share/ca-certificates/freshboot-demo.crt",
+    "folders removed /usr/local/share/ca-certificates",
   ),
   "ubuntu-26.04": linux(
     "demo-more.deb",

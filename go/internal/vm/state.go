@@ -114,6 +114,15 @@ func (e *Engine) Fits(image Image, size protocol.MachineSize) error {
 	return nil
 }
 
+// Forget deletes the state of a system, so Prepare has to boot and save it again.
+func (e *Engine) Forget(image Image, size protocol.MachineSize) error {
+	dir := image.saved(size)
+	s := e.state(dir)
+	s.files.Lock()
+	defer s.files.Unlock()
+	return os.RemoveAll(dir)
+}
+
 // Prepare makes sure that copies of a system open fast. It saves the system
 // when there is no state that fits, which takes about a minute, and reads the
 // state into memory. A host calls it for each system at the start.

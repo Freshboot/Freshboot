@@ -107,6 +107,16 @@ const learnName = "FB-IDLE"
 
 // learn finds what changes by itself in a copy that nobody uses.
 func (r *Runner) learn(ctx context.Context, job *systems.Job, image vm.Image) (err error) {
+	// A system is saved again for another size, processor or version of the
+	// helper. It starts from its disk then, so what that changes has to be known.
+	job.Progress(-1, "Starting the system once more")
+	size := job.Definition.Sizes[0]
+	if err := r.engine.Forget(image, size); err != nil {
+		return err
+	}
+	if err := r.engine.Prepare(ctx, image, size); err != nil {
+		return err
+	}
 	job.Progress(-1, "Opening an idle copy")
 	clean, err := systems.OpenClean(image.Dir)
 	if err != nil {
