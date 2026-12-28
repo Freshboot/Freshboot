@@ -79,3 +79,17 @@ it("does not let one address fill the server", async () => {
   for (let i = 0; i < 9; i++) expect((await ask()).status).toBe(200);
   expect((await ask()).status).toBe(429);
 });
+
+it("counts a whole IPv6 network as one address", async () => {
+  const server = await testServer({ dev: false, trustProxy: ["127.0.0.1"] });
+  const ask = (address: string) =>
+    server.ask("POST /auth/tool-logins", {
+      headers: { "X-Forwarded-For": address },
+      body: { computer: "x" },
+    });
+  for (let i = 1; i <= 10; i++) {
+    expect((await ask(`2001:db8:1:2::${i}`)).status).toBe(200);
+  }
+  expect((await ask("2001:db8:1:2:3::1")).status).toBe(429);
+  expect((await ask("2001:db8:1:3::1")).status).toBe(200);
+});

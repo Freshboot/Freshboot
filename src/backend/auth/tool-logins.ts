@@ -12,6 +12,7 @@ import type {
   ToolLoginStarted,
 } from "../../types/accounts.ts";
 import { hashToken, newToken } from "../crypto/tokens.ts";
+import { networkOf } from "../http/addresses.ts";
 import { Problem } from "../http/errors.ts";
 import { lowerRole } from "./permissions.ts";
 
@@ -50,8 +51,9 @@ export class ToolLogins {
 
   start(input: NewToolLogin, address: string): ToolLoginStarted {
     this.sweep();
+    const network = networkOf(address);
     const fromThere = [...this.pending.values()].filter(
-      (one) => one.address === address,
+      (one) => networkOf(one.address) === network,
     );
     if (this.pending.size >= MOST || fromThere.length >= MOST_PER_ADDRESS) {
       throw new Problem(
