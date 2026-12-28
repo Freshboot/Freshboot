@@ -125,6 +125,39 @@ describe("a test with a build", () => {
     expect(launches()).toEqual([]);
   });
 
+  test("opens the app a person picked by its name", async () => {
+    const apps = [
+      { id: "hello", name: "Hello" },
+      { id: "hello-admin", name: "Hello Admin" },
+    ];
+    const { server, me, open, launches } = await start(() => ({
+      exitCode: 0,
+      apps,
+    }));
+    const build = await addDeb(server);
+    const pick = (name: string) =>
+      me.must(`PUT /apps/${build.app.id}/install/debian-13`, {
+        mode: "quiet",
+        arguments: [],
+        open: name,
+        waitSeconds: 60,
+      });
+    await pick("Hello Admin");
+    await open(build);
+    await expect.poll(() => launches().length).toBe(1);
+    expect((launches()[0]?.params as Launch).target).toEqual({
+      kind: "app",
+      id: "hello-admin",
+    });
+    await pick("/opt/hello/hello");
+    await open(build);
+    await expect.poll(() => launches().length).toBe(2);
+    expect((launches()[1]?.params as Launch).target).toEqual({
+      kind: "path",
+      path: "/opt/hello/hello",
+    });
+  });
+
   test("leaves an installer nobody knows to the person", async () => {
     const { server, me, open, launches } = await start(() => ({
       apps: [],

@@ -27,6 +27,7 @@ go build -trimpath -o "$work/bin/freshboot-helper-linux-amd64" ./cmd/freshboot-h
 go test -c -o "$work/host.test" ./cmd/freshboot-host
 cp cmd/freshboot-host/testdata/seed/* "$work/seed"
 cp "$work/bin/freshboot-helper-linux-amd64" "$work/seed/freshboot-helper"
+../e2e/apps/programs/build.sh "$work/programs" linux
 genisoimage -quiet -output "$work/seed.iso" -volid cidata -rational-rock "$work/seed"
 
 # No --privileged: this is all that machines need.
@@ -35,5 +36,5 @@ docker run --rm --init --device /dev/kvm --entrypoint /work/host.test \
   -v "$work:/work:ro" -v "$(realpath "$disk"):/disk.qcow2:ro" \
   -e FRESHBOOT_TEST_BIN=/work/bin -e FRESHBOOT_TEST_QEMU=/opt/qemu -e FRESHBOOT_TEST_DATA=/data \
   -e FRESHBOOT_TEST_DISK=/disk.qcow2 -e FRESHBOOT_TEST_SEED=/work/seed.iso \
-  -e FRESHBOOT_TEST_OPENS -e FRESHBOOT_TEST_P95 \
+  -e FRESHBOOT_TEST_OPENS -e FRESHBOOT_TEST_P95 -e FRESHBOOT_TEST_PROGRAMS=/work/programs \
   "$qemu" -test.v -test.timeout 20m "$@"

@@ -4,7 +4,7 @@
 set -e
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends dbus-user-session openbox x11-xserver-utils xinit \
+apt-get install -y --no-install-recommends dbus-user-session libglib2.0-bin openbox x11-xserver-utils xinit \
   xserver-xorg-core xserver-xorg-input-libinput xterm
 mount -o ro /dev/disk/by-label/cidata /mnt
 /mnt/freshboot-helper install

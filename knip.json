@@ -7,7 +7,8 @@
     "scripts/*.mjs",
     "src/**/tests/**/*.test.{ts,tsx}",
     "scripts/**/*.test.ts",
-    "e2e/**/*.spec.ts"
+    "e2e/**/*.spec.ts",
+    "e2e/apps/run.ts"
   ],
   "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.{mjs,ts}", "e2e/**/*.ts"],
   "ignoreBinaries": [

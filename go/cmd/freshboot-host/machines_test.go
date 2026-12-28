@@ -40,6 +40,7 @@ import (
 //	FRESHBOOT_TEST_DATA   data folder. The system in it is used when there is one
 //	FRESHBOOT_TEST_OPENS  how many to open in a row
 //	FRESHBOOT_TEST_P95    the most the slow ones may take, in ms
+//	FRESHBOOT_TEST_PROGRAMS  folder made by e2e/apps/programs/build.sh
 const testSystem protocol.SystemID = "test-linux"
 
 var testSize = protocol.MachineSize{CPUs: 2, MemoryMb: 1024}
@@ -58,6 +59,7 @@ func TestMachines(t *testing.T) {
 	}
 	buildSystem(t, data)
 	t.Run("one machine", func(t *testing.T) { oneMachine(t, data) })
+	t.Run("apps", func(t *testing.T) { realApps(t, data) })
 	t.Run("two copies", func(t *testing.T) { twoCopies(t, data) })
 	t.Run("too many", func(t *testing.T) { tooMany(t, data) })
 	t.Run("the server restarts", func(t *testing.T) { serverRestarts(t, data) })
