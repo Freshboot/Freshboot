@@ -22,28 +22,28 @@
 
 ## Overview
 
-Freshboot is a free and open source web app you host yourself. You give it your app and pick systems. Brand new Windows, Linux and Android machines open in your browser in a moment, install the app and open it. You use them like real computers. When you close them, everything on them is gone, but the screenshots, video and logs stay.
+Freshboot is a web app you host on your own server. It's free and open source. You give it your app, pick the systems, and it boots brand new Windows, Linux and Android machines in your browser. They install your app and open it, and you can click around like on a normal computer. Close them and they're gone, but you keep the screenshots, video and logs.
 
-It answers the question "does it work on a computer that is not mine?" without keeping a shelf of virtual machines around.
+I made it so you can check if your app works on somebody else's computer without having a pile of VMs sitting around that you have to keep clean.
 
-- A Windows or Linux machine shows its desktop and takes input in under a second
-- Nothing from one machine ever shows up in another
-- A machine can't reach your server or your private network unless an admin allows it
-- No telemetry, no cloud part and no paid tier
+- Windows and Linux machines are usually on screen in less than a second
+- Every machine is new, nothing carries over from the last one
+- Machines can't get to your server or home network unless you allow it
+- No telemetry, no cloud thing, nothing to pay for
 
-This is version 0.1.0. It is young, so expect rough edges and please [report them](https://github.com/Freshboot/Freshboot/issues).
+It's only version 0.1.0 so some stuff will be broken. If you find something please [open an issue](https://github.com/Freshboot/Freshboot/issues).
 
 <br />
 
 ## Install
 
-You need a Linux server with KVM and Docker. The quickest way is:
+You need Linux with KVM and Docker. Easiest way:
 
 ```sh
 docker run -d --name freshboot --restart unless-stopped --device /dev/kvm -p 8400:8400 -v freshboot-data:/data ghcr.io/freshboot/freshboot:latest
 ```
 
-Or with Docker Compose:
+Or use Docker Compose:
 
 ```yaml
 services:
@@ -63,105 +63,105 @@ volumes:
   freshboot-data:
 ```
 
-Then open http://your-server:8400 and make the first account right away. Until there is one, whoever opens the page first becomes the admin. The first run checks your server and builds your first system.
+Then go to http://your-server:8400 and make your account right away, because the first person who opens it gets to be the admin. After that it checks your server and builds your first system.
 
-Over plain HTTP the screen is sent as pictures. Put HTTPS in front for smooth video. [compose.yaml](compose.yaml) has the other settings, and the [install docs](https://docs.freshboot.site/start/install) cover HTTPS, more servers and updates.
+On plain HTTP the screen is just sent as pictures. If you want smooth video you need HTTPS in front of it. The other settings are in [compose.yaml](compose.yaml), and the [install docs](https://docs.freshboot.site/start/install) explain HTTPS, adding servers and updating.
 
 <br />
 
 ## Features
 
-- Windows 11, Debian, Ubuntu, Fedora and Android phones and tablets, built on your server with one click
-- Open several systems at once and see them side by side and live
-- Install your app for you: .exe, .msi, .msix, .deb, .rpm, AppImage, Flatpak, snap, .apk and more
-- Says plainly if the app opened, ran without a window or crashed, and why
-- Recordings, screenshots, logs and what the installer changed, kept after the machines are gone
-- Share a running machine or a result with a link
-- A GitHub Action, a command line tool, an API and a server for AI coding agents
-- Users with roles, two step codes, single sign on and an audit log
+- Windows 11, Debian, Ubuntu, Fedora and Android phones and tablets, your server builds them with one click
+- Open a bunch of systems at once and watch them side by side
+- Installs your app for you (.exe, .msi, .msix, .deb, .rpm, AppImage, Flatpak, snap, .apk and more)
+- Tells you if the app opened, crashed or is running with no window, and why
+- Keeps recordings, screenshots, logs and a list of what the installer changed
+- Send someone a link to a running machine or a result
+- GitHub Action, command line tool, API, and AI agents can use it too
+- Users and roles, 2FA, SSO and an audit log
 
 <details>
 <summary>Show every feature</summary>
 
 ### Systems
 
-- Windows 11 Pro from Microsoft's own download, from your ISO and key, or from the 90 day evaluation
-- Debian 13 with Xfce, Ubuntu 26.04 with GNOME and Fedora 45 with KDE Plasma, built from the official images
-- Android 16 and 17 as a phone and as a tablet, with Google's emulator and Play services
-- Watch a build with its steps, screen and log, and update the packages of a system by hand or every month
+- Windows 11 Pro, downloaded from Microsoft, or from your own ISO and key, or the 90 day eval
+- Debian 13 (Xfce), Ubuntu 26.04 (GNOME) and Fedora 45 (KDE Plasma), built from the official images
+- Android 16 and 17 phones and tablets using Google's emulator, with Play services
+- You can watch a system build (steps, screen, log), and update its packages by hand or once a month
 
 ### Machines
 
-- Sound, video, copy and paste, any keyboard layout, touch and an on screen keyboard on phones
-- One person controls, others watch and can take over
-- Offline, slow 3G or 4G, bad Wi-Fi, satellite or your own numbers, changed while the machine runs
-- Every site a machine contacted and every connection it tried, with why it was blocked
-- Rotate, back, home and volume on phones, with dark mode, text size, language and location
-- Time limits, idle limits and a queue with a reason when there is no room
+- Sound, video, copy and paste, any keyboard layout, touch, and a keyboard on screen for phones
+- One person controls it, others can watch or take over
+- Fake a bad network (offline, 3G, 4G, bad Wi-Fi, satellite or your own numbers) while it's running
+- See every site the machine talked to and what got blocked and why
+- Phones can rotate, go back or home, change volume, dark mode, text size, language and location
+- Time limits and idle limits, and if the server is full you wait in line and it tells you why
 
-### Apps and tests
+### Apps
 
-- Add builds by file, link, GitHub repo or release, or web address
-- Follow a repo on GitHub, GitLab, Gitea or Forgejo so new releases are tested by themselves
-- Silent installs of the common installers, install settings for each app and system, or install it yourself
-- Lists of added, changed and removed files, programs, services and registry settings, and what an uninstall leaves behind
-- Compare two versions, mark results as works or problem, and download a test as a zip with a report
-- Notices in the app and webhooks for Discord, Slack, ntfy or JSON
+- Add a build by dropping the file, pasting a link, or from a GitHub repo or release
+- Follow a repo on GitHub, GitLab, Gitea or Forgejo and new releases get tested on their own
+- Installs most installer types silently, you can change how each one installs or just do it yourself
+- Shows which files, programs, services and registry keys were added or changed, and what uninstalling leaves behind
+- Compare two versions, mark results as working or broken, download a whole test as a zip
+- Notifications in the app, or webhooks for Discord, Slack, ntfy or plain JSON
 
 ### Sharing
 
-- Links to watch or control, also for people without an account, with a password, an end date and a QR code
-- Share a result with only the parts you pick, or a build so others get their own clean machines
+- Links to watch or control a machine, no account needed, with a password, expiry and QR code if you want
+- Share just the parts of a result you want, or share a build so people get their own clean machines
 
 ### Automation
 
-- The `freshboot` command line tool for Linux, macOS and Windows, with exit codes and JUnit results for CI
+- `freshboot` command line tool for Linux, macOS and Windows, with exit codes and JUnit output for CI
 - [Freshboot Action](https://github.com/Freshboot/Action) to try a pull request on clean machines
-- An API with an OpenAPI description and Prometheus metrics
-- A Model Context Protocol server, so AI agents can open a clean machine and try a build
+- An API (OpenAPI) and Prometheus metrics
+- MCP server so AI agents can open a machine and try your build
 
-### Running it
+### Server
 
-- One image and one command, never `--privileged`
-- Add more servers that run machines with one pasted command
-- Limits per person, API keys with roles and allowed addresses, and an audit log that shows tampering
-- Signed releases with SBOMs and checksums
+- One Docker image, one command, never needs `--privileged`
+- Add more servers to run machines by pasting one command on them
+- Limits per user, API keys with roles and IP rules, and the audit log notices if someone messed with it
+- Releases are signed and come with SBOMs and checksums
 
 </details>
 
 <br />
 
-## What you need
+## Specs
 
-- A Linux server on x86-64 with Intel VT-x or AMD-V and `/dev/kvm`. A virtual machine works when it has nested virtualization. Many rented cloud servers don't have it. See [KVM](https://docs.freshboot.site/install/kvm)
+- An x86-64 Linux server with VT-x or AMD-V, so you have `/dev/kvm`. A VM is fine if nested virtualization is on. A lot of cheap cloud servers don't have it, check the [KVM page](https://docs.freshboot.site/install/kvm)
 - Docker or Podman
-- Memory for the machines you want open at once. Each one keeps its own memory free:
+- RAM. Every open machine keeps its own memory, so this is about how many you can have open:
 
-| Memory of the server | Debian machines (2 GB) | Windows, Ubuntu or Fedora (4 GB) | Phones |
-| -------------------- | ---------------------- | -------------------------------- | ------ |
-| 16 GB                | 5                      | 3                                | 2      |
-| 32 GB                | 12                     | 6                                | 5      |
+| Server RAM | Debian (2 GB) | Windows, Ubuntu, Fedora (4 GB) | Phones |
+| ---------- | ------------- | ------------------------------ | ------ |
+| 16 GB      | 5             | 3                              | 2      |
+| 32 GB      | 12            | 6                              | 5      |
 
-- Disk space for the systems you build: about 5 GB for Debian, 9 GB for Ubuntu, 12 GB for a phone and 16 GB for Windows. Building Windows needs 45 GB free and downloads about 9 GB
+- Disk space for each system you build. About 5 GB for Debian, 9 GB for Ubuntu, 12 GB for a phone and 16 GB for Windows. To build Windows you need 45 GB free, and it downloads about 9 GB
 
-Without KVM the web app still starts and says what is missing. The image for arm64 has the web app only, and machines then run on added x86-64 servers.
+If you don't have KVM the web app still starts and tells you what's missing. The arm64 image is only the web app, you have to add an x86-64 server to actually run machines.
 
-Windows is downloaded from Microsoft and is not activated. Having a license for what you do with it is up to you.
+Windows comes straight from Microsoft and isn't activated. Getting a license for whatever you do with it is on you.
 
 <br />
 
-## How it compares
+## Comparisons
 
-BrowserStack and services like it are better when you need thousands of browser versions or real phones, and they also have iPhones and Macs. Freshboot has no iOS or macOS, its phones are emulated, and you run the server yourself. What you get for that is whole computers where you can install anything, on your own hardware, where your unreleased builds never leave your server, with no price per minute or per seat. If you want a remote desktop to your own computers, use [Termix](https://github.com/Termix-SSH/Termix) instead.
+If you need thousands of browser versions, real phones, iPhones or Macs, use BrowserStack or something like it, they're way better at that. Freshboot doesn't do iOS or macOS, the phones are emulated, and you have to run the server. The good part is you get a whole computer you can install anything on, it's your hardware so your unreleased builds stay with you, and you don't pay per minute or per user. If you just want remote access to your own computers, that's what [Termix](https://github.com/Termix-SSH/Termix) is for.
 
 <br />
 
 ## Support
 
-Questions and bugs go to [GitHub issues](https://github.com/Freshboot/Freshboot/issues), see [SUPPORT.md](https://github.com/Freshboot/.github/blob/main/SUPPORT.md). Report security problems privately, see [SECURITY.md](https://github.com/Freshboot/.github/blob/main/SECURITY.md). To help with the code, read [CONTRIBUTING.md](CONTRIBUTING.md).
+Put bugs and questions in [GitHub issues](https://github.com/Freshboot/Freshboot/issues), more in [SUPPORT.md](https://github.com/Freshboot/.github/blob/main/SUPPORT.md). If it's a security problem please don't post it publicly, see [SECURITY.md](https://github.com/Freshboot/.github/blob/main/SECURITY.md). Want to help with the code? Read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <br />
 
 ## License
 
-Freshboot is under the Apache License 2.0, see [LICENSE](LICENSE). The Docker image also has programs with other licenses, like QEMU and ffmpeg. [THIRD_PARTY.md](THIRD_PARTY.md) lists them and where their source is.
+Apache License 2.0, see [LICENSE](LICENSE). The Docker image also ships other programs like QEMU and ffmpeg that have their own licenses, they're all listed in [THIRD_PARTY.md](THIRD_PARTY.md) along with where to get the source.
