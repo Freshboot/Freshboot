@@ -391,8 +391,8 @@ A machine takes files into its desktop or downloads folder, so to a machine the
 path is desktop, downloads or nothing. From a machine give the whole path.`,
 		Example: `  freshboot cp notes.txt m_abc123:
   freshboot cp photo.png m_abc123:desktop
-  freshboot cp m_abc123:/var/log/syslog .
-  freshboot cp "m_abc123:C:\Users\tester\Downloads\report.pdf" report.pdf`,
+  freshboot cp m_abc123:/etc/os-release .
+  freshboot cp "m_abc123:C:\Users\user\Downloads\report.pdf" report.pdf`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			from, to := onMachine.FindStringSubmatch(args[0]), onMachine.FindStringSubmatch(args[1])
