@@ -187,6 +187,7 @@ Measured through Chromium on the same server on December 28, 2026, with `scripts
 | Android 17, without      | 4313, 8098    | 6595, 10413       | 6525, 8033    | 9030, 10612   | 5002, 18021 |          |
 
 - "Answers the mouse" is when the page shows the frame of a selection on the desktop or a lit button, and on a phone the list of apps after a swipe. The mouse only moves once the picture is there, so about 0.2 seconds of it are the drag itself. The menu of the desktop right after that takes 0.06 to 0.4 seconds more.
+- Nothing else ran on the server for this table. While other programs used one to two of its cores, Windows answered after 746 to 796, and 95 of 100 after 946 to 1013.
 - The phone without a spare has 10 opens. A wipe takes the spare too, so it is slow when the next one is not ready yet.
 - One Windows, Debian, Ubuntu and Fedora in one test have all four pictures after 1083, 1264 and cold after 4998, 5332. Four of Debian 13 after 682, 1265 and cold after 788, 832. That is 10 tests each.
 - In a page that is larger than 1568 by 920 a machine first changes its size. In 1920 by 1080, Windows shows the new size after 564 and answers after 670, half of 10 opens.
