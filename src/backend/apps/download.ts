@@ -16,8 +16,15 @@ const TOTAL_MS = 2 * 60 * 60_000;
 /** A file name that is safe to keep and to give to a machine. */
 export function safeName(name: string | null | undefined): string | null {
   const plain = name
+    // Control characters and path parts become an underscore.
     // eslint-disable-next-line no-control-regex
-    ?.replace(/[\u0000-\u001f\u007f/\\]+/g, "_")
+    ?.replace(/[\u0000-\u001f\u007f-\u009f/\\]+/g, "_")
+    // Characters that reorder what is shown are dropped, so a name can't fake
+    // its extension with a right to left override.
+    .replace(
+      /[\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]/g,
+      "",
+    )
     .trim()
     .slice(-200);
   return plain && plain !== "." && plain !== ".." ? plain : null;
