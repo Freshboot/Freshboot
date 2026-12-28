@@ -604,6 +604,61 @@ func TestSparesMakeRoom(t *testing.T) {
 	})
 }
 
+// bigUnsaved adds a system that has to be saved and needs more room than a
+// spare leaves.
+type bigUnsaved struct {
+	testBuilder
+	*lab
+}
+
+const bigSystem = "ubuntu-26.04"
+
+func (bigUnsaved) List() ([]protocol.System, error) {
+	list, err := testBuilder{}.List()
+	big := list[0]
+	big.ID, big.Sizes = bigSystem, []protocol.MachineSize{{CPUs: 1, MemoryMb: 1500 - overheadMb}}
+	return append(list, big), err
+}
+
+func (b bigUnsaved) Fits(system protocol.System, size protocol.MachineSize) error {
+	if system.ID == bigSystem {
+		return b.lab.Fits(system, size)
+	}
+	return nil
+}
+
+func (b bigUnsaved) Prepare(ctx context.Context, system protocol.System, size protocol.MachineSize) error {
+	if system.ID == bigSystem {
+		return b.lab.Prepare(ctx, system, size)
+	}
+	return nil
+}
+
+func TestSparesWaitUntilSystemsAreSaved(t *testing.T) {
+	for range 10 { // Which system comes first is chance.
+		synctest.Test(t, func(t *testing.T) {
+			l := newLab(t, func(l *lab, c *Config) {
+				c.Spares = func(system protocol.System) int {
+					if system.ID == testSystem {
+						return 1
+					}
+					return 0
+				}
+				c.MemoryMb = 2000
+				l.fits = errors.New("the system was saved with another version of the helper")
+				b := bigUnsaved{lab: l}
+				c.Builder, c.Runners = b, map[string]Runner{protocol.Linux: b}
+			})
+			time.Sleep(2 * time.Minute)
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			if l.prepares != 1 || len(l.open) != 1 {
+				t.Errorf("saved %d times, and %d spares are open", l.prepares, len(l.open))
+			}
+		})
+	}
+}
+
 func TestLowMemory(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		l := newLab(t, oneSpare)

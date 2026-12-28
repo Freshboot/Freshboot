@@ -173,7 +173,7 @@ The hash of our helper is in there too, so an update of Freshboot also puts the 
 Every machine gets a claim on its whole memory plus 256 MB for QEMU and its screen or 768 MB for the Android emulator, and on 4 GB of disk, before it starts. What counts is what is free now, less what others claimed but don't use yet, less a reserve for the server itself: a sixteenth of the memory, between 512 MB and 2 GB, and 5 GB of disk. Free memory is the smaller one of `MemAvailable` and what the cgroup of the container allows.
 
 - What does not fit waits in one line in the order it came, as `queued` with its place and the reason `no_memory`, `no_disk` or `preparing`. Nobody overtakes, and it starts by itself. What can never fit on this server is refused at once.
-- Spares are open machines that nobody has used. They are for systems that start slowly, so only for Android unless `FRESHBOOT_SPARES` says more. A spare is offline until it is used, is used once, and is closed when somebody needs its room. The next one waits until no machine opens, since it takes a lot of the processor.
+- Spares are open machines that nobody has used. They are for systems that start slowly, so only for Android unless `FRESHBOOT_SPARES` says more. A spare is offline until it is used, is used once, and is closed when somebody needs its room. The next one waits until no machine opens, since it takes a lot of the processor. Saving a system goes first, and closes spares when it needs their room.
 - When the server still runs low, for example because of another program, the host says so in `host.health`, closes the spares and starts nothing new. A machine somebody uses is never closed for this. When the disk is full, machines pause and go on when there is space.
 
 ### The end of a machine

@@ -223,6 +223,17 @@ func (h *Host) makeRoom(need Room) {
 	}
 }
 
+// fitsWithoutSpares says if something fits once all spares are closed. The
+// caller holds the lock.
+func (h *Host) fitsWithoutSpares(need Room) bool {
+	left := h.left(h.config.Usage())
+	for _, s := range h.spares {
+		left.MemoryMb += s.claim.room.MemoryMb
+		left.DiskMb += s.claim.room.DiskMb
+	}
+	return left.MemoryMb >= need.MemoryMb && left.DiskMb >= need.DiskMb
+}
+
 // preparation says whether copies of a system in one size open fast.
 type preparation struct {
 	system  protocol.System
@@ -275,7 +286,7 @@ func (h *Host) prepareNext() {
 	if !next.ready {
 		need := needs(next.system, key.size)
 		if next.missing = h.missing(need); next.missing != "" {
-			if next.wanted {
+			if next.wanted || h.fitsWithoutSpares(need) {
 				h.makeRoom(need)
 			}
 			return
@@ -345,6 +356,12 @@ func (h *Host) usableSpare(key kind) *spare {
 func (h *Host) fillSpares() {
 	if len(h.queue) > 0 || h.opening > 0 || h.problem != "" {
 		return
+	}
+	for key, p := range h.prepared {
+		// The room goes to a system that has to be saved first.
+		if !p.ready && !p.running && h.fitsWithoutSpares(needs(p.system, key.size)) {
+			return
+		}
 	}
 	for _, system := range h.systems {
 		key := kind{system.ID, system.Sizes[0]}
