@@ -1136,6 +1136,35 @@ In the container `/data` itself belongs to root. `freshboot-start` makes the fol
 
 Names of folders and files are made from our own ids. A name from a person or a machine is never part of a path.
 
+## Security
+
+### Who may attack
+
+Everything a machine sends is hostile input. So is everything a person types, a file or link given to the server, and anything an extra host says. Each attacker and what has to hold against them:
+
+- A program with full admin or root inside a machine. It must not reach the server, the host, a private network, cloud metadata, another machine or the host's own addresses, by any address, name, protocol or raw frame. See "The network of a machine" and the walls below. It must not break out of QEMU or the emulator to the host; if it does, it still has no user that can do anything and no way to open a socket. What it writes must be gone when the machine closes, and the next machine must never see it.
+- A guest with a share link. The cookie of a link counts for that link alone, and for nothing a normal account can do. A guest sees only what the link allows, and only while the link lasts. A watcher can take control or send input only when the link says so, and never reads the owner's clipboard unless the link allows it.
+- A member going for more. Roles are checked on every route and socket (`authz.json`, `access.test.ts` tries each with every kind of caller). An API key can do no more than the person who made it, and never what needs a signed in session. A new role counts only after the caller comes back.
+- An extra host that lies. The server never dials a host; a host dials in and proves a key. A host only says what machines it has and what they do; the server bounds and checks all of it. A host reaches the server's HTTP only for files it was given a one time token for. The address a host joins from is remembered and blocked for machines.
+- A network attacker. Everything is one HTTPS origin. Cookies are `__Host-` and `SameSite`. Another website can't make the browser act (`assertOwnPage` checks Origin and Sec-Fetch-Site; the host of a request is checked against the public URL). Host and WebSocket connections check their origin too.
+- A file or link given to the server. Installers are read in a worker with limits on size, time and memory (`apps/read`). The one way the server fetches a link is `safe-fetch`: every address is checked, private and special ranges are refused unless an admin allows them, the connection goes to the very address that was checked (so a name can't change under it), redirects are checked again, and secrets are not sent on to another server. This covers app links, release follows, webhooks and the OIDC issuer.
+- A web page the user visits. It can't read or use a Freshboot cookie, since the cookie is bound to Freshboot's own host and is `SameSite`. DNS rebinding can reach the server on an unexpected name, but the browser sends no Freshboot cookie to that name, so it acts as nobody. In development mode (`FRESHBOOT_DEV`) everyone is an admin, so that mode is only for a machine the developer trusts, never on a network.
+
+### Walls, in short
+
+- Network: a user space stack per machine (`netwall`), no route anywhere but through our rules, IPv6 off, the server's names and every host's address blocked, private and special ranges blocked, port 25 blocked, the gateway answers only DHCP and DNS. The rules are checked on the real address at the moment of dialing.
+- Process: each machine runs as a user of its own with no rights and no new rights, a seccomp filter that takes away sockets and looking into other programs (`process/shut.go`), limits on files, threads and sizes, no crash dumps with its memory, and a folder only that user can enter. When a machine closes, any program its user still has is ended before the user is handed on.
+- Container: never `--privileged`, only `--device /dev/kvm`, the default Docker seccomp rules, the server with no capabilities, QEMU and the emulator with none. See "The container".
+- Helper: it talks only over the serial port, never the network. Everything it says is bounded and checked (`helper`). A helper that stops in the middle, sends garbage or endless output, or opens streams the host never asked for, can't hang or fool the host.
+
+### What is not protected
+
+- A hole in QEMU, KVM or the Android emulator could still let a program break out to the host. The walls above make that worthless without a second hole, but they are not a promise. Keep QEMU, the emulator and the host kernel up to date, and do not open a host to people you would not trust with the machines on it.
+- The network wall stops a machine from reaching things, not from using its own allowed bandwidth. A machine with the internet can send and receive as much as the host's line allows.
+- A machine can read split horizon names (a name that answers differently by who asks) through the host's resolver, since the host looks names up for it. Only the address is used to decide anything; the name is only shown.
+- On a host shared by several people, a build of a private app is cached on that host (`/data/cache`) so the next machine opens faster. Anyone who can open a machine on that host could install that build. Do not put private builds on a host open to others.
+- Development mode (`FRESHBOOT_DEV`) turns off sign in and makes everyone an admin, with only a log warning. It is for local work, never for a reachable server.
+
 ## The container
 
 `docker/Dockerfile` makes the one image, `docker-bake.hcl` puts our QEMU and ffmpeg into it, and `scripts/build-image.sh` builds it. Machines need amd64. The arm64 image only has the server. `compose.yaml` is what people use.
