@@ -156,6 +156,11 @@ async function app(name: string, system: string, file: string) {
     );
     const installed = apps.find(({ name }) => /demo|codium|vlc/i.test(name));
     if (!installed) throw new Error("the app is not in the list of apps");
+    // The uninstaller of a large app gives up while the app is starting.
+    await until("the app opening", 300, async () => {
+      const state = await api.state(machine.id);
+      return ["opened", "no_window", "unverified"].includes(state);
+    });
     await finished(
       await api.act(machine.id, "uninstall", { app: installed.id }),
     );
