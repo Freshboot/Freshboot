@@ -306,7 +306,15 @@ export async function detect(
   if (text === "!<arch>\n") return readDeb(source, first);
   if (magic === 0xedabeedb) return readRpm(source, first);
   if (magic === 0x7f454c46) return readElf(source, first);
-  if (text.startsWith("hsqs")) return readSnap(source, first);
+  if (text.startsWith("hsqs")) {
+    // Node can't unpack LZO, which many snaps are made with to open faster.
+    if (start.length >= 22 && start.readUInt16LE(20) === 3) {
+      return /\.snap$/i.test(name)
+        ? found("snap", { os: "linux" })
+        : found("other");
+    }
+    return readSnap(source, first);
+  }
   if (text.startsWith("flatpak")) return readFlatpak(source);
   if (packingOf(start) || isTar(start)) return readPacked(source);
   if (macho.includes(magic)) return found("binary", { os: "macos" });

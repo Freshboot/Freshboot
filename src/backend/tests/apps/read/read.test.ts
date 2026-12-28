@@ -1,6 +1,9 @@
+import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
+import { detect } from "../../../apps/read/detect.ts";
 import { readFile } from "../../../apps/read/index.ts";
+import { bufferSource } from "../../../apps/read/source.ts";
 
 const files = path.join(import.meta.dirname, "../fixtures/files");
 const read = (name: string, as = name) => readFile(path.join(files, name), as);
@@ -109,6 +112,17 @@ describe("reading packages", () => {
   test("goes by the content, not the name", async () => {
     const { found } = await read("hello.deb", "setup.exe");
     expect(found?.kind).toBe("deb");
+  });
+
+  test("knows a snap it can't unpack", async () => {
+    const data = fs.readFileSync(path.join(files, "hello.snap"));
+    data.writeUInt16LE(3, 20); // LZO
+    expect(await detect(bufferSource(data), "hello.snap")).toMatchObject({
+      kind: "snap",
+      os: "linux",
+      name: null,
+    });
+    expect((await detect(bufferSource(data), "hello.exe")).kind).toBe("other");
   });
 
   test("says what it does not know", async () => {
