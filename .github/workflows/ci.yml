@@ -243,7 +243,7 @@ jobs:
       - name: Install the browser
         run: npx playwright install --with-deps chromium
 
-      # The first pictures came after TODO ms on 2026-12-28. The limit is far
+      # The first pictures came after 250 to 470 ms on 2026-12-28. The limit is far
       # above that, since some runners are slower than others.
       - name: Use it with a real machine
         env:
