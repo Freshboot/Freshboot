@@ -285,9 +285,9 @@ export function describeApi(routes: Route[], rules: Rules) {
         guest: {
           type: "apiKey",
           in: "cookie",
-          name: "freshboot_guest_<id of the link>",
+          name: "freshboot_guest_LINK",
           description:
-            "The cookie a browser gets when it opens a shared link. It counts for that link only. With HTTPS its name starts with __Host-.",
+            "The cookie a browser gets when it opens a shared link. It counts for that link only, and LINK is the id of the link. With HTTPS its name starts with __Host-.",
         },
       },
       responses: {
