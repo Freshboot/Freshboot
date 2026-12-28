@@ -294,6 +294,27 @@ func TestWhatWindowsDoesAfterASetup(t *testing.T) {
 	}
 }
 
+func TestTheServiceWindowsTurnsOnAfterASetup(t *testing.T) {
+	const program = `%systemroot%\system32\svchost.exe -k LocalSystemNetworkRestricted -p`
+	was := item(inventory.Service, "PcaSvc", "manual", "service", "LocalSystem", program)
+	for _, one := range []struct {
+		what string
+		now  []inventory.Item
+		want string
+	}{
+		{"turned on", []inventory.Item{item(inventory.Service, "PcaSvc", "automatic", "service", "LocalSystem", program)}, System},
+		{"another program", []inventory.Item{item(inventory.Service, "PcaSvc", "automatic", "service", "LocalSystem", `C:\x.exe`)}, ""},
+		{"turned off", []inventory.Item{item(inventory.Service, "PcaSvc", "disabled", "service", "LocalSystem", program)}, ""},
+		{"removed", nil, ""},
+	} {
+		found := compare(t, []inventory.Item{was}, one.now)
+		Hide(found, nil, "FB-1", nil)
+		if len(found) != 1 || found[0].Hidden != one.want {
+			t.Errorf("%s: %+v, want it hidden as %q", one.what, found, one.want)
+		}
+	}
+}
+
 func TestSameWithoutAHash(t *testing.T) {
 	file := inventory.Item{Kind: inventory.File, Name: "/a", Size: 3, Time: 5, Hash: strings.Repeat("a", 32)}
 	now := file

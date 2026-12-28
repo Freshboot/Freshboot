@@ -162,8 +162,10 @@ var (
 	systemKeys = regexp.MustCompile(`(?i)^(?:[^\\]* )?(?:classes\\(?:local settings|applications\\[^\\]*\\supportedtypes)|software\\policies\\microsoft\\(?:peerdist|windows\\ipsec\\policy\\local)\\$)`)
 	// Windows turns this on after any setup ran, to see if programs still work.
 	systemTasks = regexp.MustCompile(`(?i)^\\microsoft\\windows\\application experience\\pcapatchdbtask$`)
-	oursLinux   = regexp.MustCompile(`^(?:/etc/(?:hostname|machine-id|localtime|timezone|locale\.conf|default/locale|ssh/ssh_host_[^/]*)$|/(?:var/lib|run|opt|usr/libexec)/freshboot(?:-(?:helper|host))?(?:/|$))`)
-	oursWindows = regexp.MustCompile(`^c:\\(?:program files|programdata)\\freshboot(?:\\|$)|^c:\\windows\\temp\\freshboot-`)
+	// The same goes for the service that looks. Anything else about it is shown.
+	systemService = inventory.Parts("automatic", "service", "LocalSystem", `%systemroot%\system32\svchost.exe -k LocalSystemNetworkRestricted -p`)
+	oursLinux     = regexp.MustCompile(`^(?:/etc/(?:hostname|machine-id|localtime|timezone|locale\.conf|default/locale|ssh/ssh_host_[^/]*)$|/(?:var/lib|run|opt|usr/libexec)/freshboot(?:-(?:helper|host))?(?:/|$))`)
+	oursWindows   = regexp.MustCompile(`^c:\\(?:program files|programdata)\\freshboot(?:\\|$)|^c:\\windows\\temp\\freshboot-`)
 )
 
 // Hide says why an entry is not worth looking at, for those that are not. Ours
@@ -206,6 +208,10 @@ func why(item inventory.Item, noise *Noise, computer string, ours []string) stri
 		}
 	case inventory.Task:
 		if systemTasks.MatchString(item.Name) {
+			return System
+		}
+	case inventory.Service:
+		if item.Name == "PcaSvc" && item.Value == systemService {
 			return System
 		}
 	case inventory.Setting:
