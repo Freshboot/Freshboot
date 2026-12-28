@@ -65,6 +65,9 @@ func (a *app) newClient(server, token string) *client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	// A long poll answers after two minutes at the latest.
 	transport.ResponseHeaderTimeout = 3 * time.Minute
+	// The server closes an idle connection after 5 seconds. Sending on one just
+	// as it goes away fails, so this side gives it up first.
+	transport.IdleConnTimeout = 4 * time.Second
 	c := &client{app: a, server: server, token: token, http: &http.Client{
 		Transport: transport,
 		// Following would take the key somewhere nobody typed.

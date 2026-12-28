@@ -218,7 +218,9 @@ export function testTools(server: McpServer, agent: Agent): void {
       "How a test and its machines are doing, and waits for them. With operation instead, waits for something that still runs, like a long install or command. Without both it lists your open tests.",
     input: z.object({
       test: id.optional(),
-      operation: id.optional(),
+      operation: id
+        .optional()
+        .describe("The id an answer gave for something that still runs"),
       until: z
         .enum(["opened", "settled"])
         .default("opened")
