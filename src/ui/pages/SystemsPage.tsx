@@ -332,7 +332,7 @@ export function SystemsPage() {
                     ),
                     sortValue: (system) => system.name,
                     fill: true,
-                    minWidth: 180,
+                    minWidth: 210,
                   },
                   {
                     id: "state",
@@ -355,7 +355,7 @@ export function SystemsPage() {
                       hasIt(system)
                         .map((host) => host.name)
                         .join(", "),
-                    width: 160,
+                    width: 150,
                     dim: true,
                   },
                   {
@@ -408,7 +408,7 @@ export function SystemsPage() {
                       );
                     },
                     sortValue: (system) => system.supportEndsAt,
-                    width: 180,
+                    width: 210,
                     dim: true,
                   },
                   {
