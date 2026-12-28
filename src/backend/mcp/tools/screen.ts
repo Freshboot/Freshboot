@@ -317,7 +317,7 @@ export function screenTools(server: McpServer, agent: Agent): void {
 
   addTool(server, agent, "wait", {
     description:
-      "Waits until the screen is still, or until a window appears. With title it waits for a window with it in its title or program, without for any new window. Use it instead of taking screenshot after screenshot.",
+      "Waits until the screen is still, or until a window appears. With title it waits for a window with it in its title or program, without for a window that opens after this call starts. Use it instead of taking screenshot after screenshot.",
     input: z.object({
       machine,
       until: z.enum(["still", "window"]).default("still"),
@@ -341,7 +341,7 @@ export function screenTools(server: McpServer, agent: Agent): void {
       if (!waited.happened) {
         return until === "still"
           ? "The screen still changes. Take a screenshot to see why."
-          : "No such window appeared. Take a screenshot to see what is there.";
+          : "No such window appeared after this call started. It may have opened before: take a screenshot to see what is there.";
       }
       return waited.window
         ? `A window is there.\n${fromMachine("window title", quoted(waited.window.title))}`

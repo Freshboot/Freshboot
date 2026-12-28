@@ -126,6 +126,9 @@ it("opens a machine, uses it and closes it", async () => {
   expect(textOf(await me.call("list_systems"))).toContain(
     "debian-13: Debian 13, desktop",
   );
+  const wrong = await me.call("list_apps", { search: "demo" });
+  expect(wrong.isError).toBe(true);
+  expect(textOf(wrong)).toContain("search");
   expect(textOf(await me.call("list_apps"))).toBe("There are no apps yet.");
   const { test, machine } = await open(me);
   expect((await me.me.must(`GET /tests/${test}`)).setup.idleSeconds).toBe(600);

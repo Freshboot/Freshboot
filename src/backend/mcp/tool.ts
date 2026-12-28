@@ -55,7 +55,8 @@ export function addTool<S extends z.ZodObject>(
     name,
     {
       description,
-      inputSchema: input as z.ZodObject,
+      // A name a tool doesn't have is a mistake the agent should hear about.
+      inputSchema: input.strict() as z.ZodObject,
       annotations: { readOnlyHint: reads, openWorldHint: false },
     },
     (args: unknown) => {
