@@ -19,6 +19,16 @@ import type { ChosenBuild } from "./use-chosen-build";
 
 const MOST_APPS = 4;
 
+/** The field that had the focus is gone, so what took its place gets it. */
+const keepFocus = (row: HTMLElement | null) => {
+  if (document.activeElement === document.body) row?.focus();
+};
+const chosenBox = {
+  ref: keepFocus,
+  tabIndex: -1,
+  className: "flex flex-col gap-2 outline-none",
+};
+
 /** What was chosen, with how far its download is. */
 function ChosenRow({ build, onClear }: { build: Build; onClear: () => void }) {
   const { t } = useTranslation();
@@ -38,7 +48,7 @@ function ChosenRow({ build, onClear }: { build: Build; onClear: () => void }) {
           );
   const fetching = build.state === "fetching";
   return (
-    <div className="flex flex-col gap-2">
+    <div {...chosenBox}>
       <ListRow
         boxed
         icon={<AppIcon app={{ id: build.app.id, icon: app?.icon ?? false }} />}
@@ -122,7 +132,7 @@ export function AppField({
   if (adding) {
     const { name, percent } = adding;
     return (
-      <div className="flex flex-col gap-2">
+      <div {...chosenBox}>
         <ListRow
           boxed
           title={name}

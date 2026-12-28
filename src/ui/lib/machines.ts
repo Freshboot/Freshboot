@@ -35,6 +35,12 @@ export const testTones: Record<Test["state"], StatusTone> = {
   finished: "idle",
 };
 
+/** Just made, and the queue did not look yet, so there is no reason to wait. */
+const isNew = (state: Machine["state"]) =>
+  state.state === "queued" &&
+  state.reason === "opening" &&
+  state.message === "";
+
 export const machineText = (
   t: TFunction,
   { state, lost }: MachineLook,
@@ -42,7 +48,9 @@ export const machineText = (
   if (lost) return t("machine.hostLost");
   if (state.state === "failed") return t(`machine.failed.${state.step}`);
   if (state.state === "queued") {
-    return t("machine.queued", { place: state.place });
+    return isNew(state)
+      ? t("machine.state.starting")
+      : t("machine.queued", { place: state.place });
   }
   return t(`machine.state.${state.state}`);
 };
@@ -66,6 +74,7 @@ export function machineReason(
   if (lost) return t("machine.hostLostHint");
   switch (state.state) {
     case "queued": {
+      if (isNew(state)) return null;
       const known = QUEUE_REASONS.find((reason) => reason === state.reason);
       return known ? t(`machine.waits.${known}`) : state.message || null;
     }

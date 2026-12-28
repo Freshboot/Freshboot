@@ -38,6 +38,17 @@ it("says its place and why it waits", () => {
   expect(isBusy(queued)).toBe(true);
 });
 
+it("gives no reason to wait before the queue looked", () => {
+  const fresh = machine({
+    state: "queued",
+    place: 1,
+    reason: "opening",
+    message: "",
+  });
+  expect(machineText(t, fresh)).toBe("Starting");
+  expect(machineReason(t, fresh)).toBeNull();
+});
+
 it("shows the words of a host for a reason it does not know", () => {
   const queued = machine({
     state: "queued",

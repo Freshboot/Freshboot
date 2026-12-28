@@ -212,6 +212,21 @@ test("systems without a file for them say so", async ({ page }) => {
   await expect(windows).toHaveAccessibleDescription(/.+/);
 });
 
+test("picking an app with the keyboard keeps the place", async ({ page }) => {
+  await page.goto("/tests/new");
+  await give(page, "Choose files", file("hello.deb"));
+  await expect(page.getByText("| From a file")).toBeVisible();
+  await page.goto("/tests/new");
+  await page
+    .getByRole("button", { name: /^Hello/ })
+    .first()
+    .focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("| From a file")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(":focus")).toHaveAccessibleName(/Hello/);
+});
+
 test("a test works with the keyboard alone", async ({ stack, page }) => {
   const { test: made } = await openTest(stack, ["debian-13", "windows-11"]);
   await page.goto(`/tests/${made.id}`);
