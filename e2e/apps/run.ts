@@ -113,19 +113,28 @@ async function until(what: string, seconds: number, check: () => unknown) {
   throw new Error(`${what} did not happen in ${seconds} s`);
 }
 
-async function press(id: string, keys: string[]) {
+/** Presses the first key and then Enter until it is done, and once more. */
+async function press(id: string, first: string, done: () => Promise<boolean>) {
   const { socket, send } = await api.watch(id, () => {});
   send({ type: "wantControl", take: true });
-  for (const key of keys) {
+  const tap = async (key: string) => {
     await sleep(3000);
     const code = keyCodes[key] ?? 0;
     send({ type: "key", code, down: true });
     await sleep(60);
     send({ type: "key", code, down: false });
+  };
+  try {
+    await tap(first);
+    await until("the installation by hand", 90, async () => {
+      await tap("Enter");
+      return done();
+    });
+    await tap("Enter");
+  } finally {
+    socket.close();
+    await once(socket, "close");
   }
-  await sleep(500);
-  socket.close();
-  await once(socket, "close");
 }
 
 const wrong: string[] = [];
@@ -154,11 +163,14 @@ async function runCase(one: Case) {
     }
     build = await addBuild(file);
   }
+  const file = one.pick
+    ? (await api.call<Build>("GET", `/builds/${build}`)).files[0]?.id
+    : undefined;
   const began = Date.now();
   const test = await api.open({
     name: one.name,
     build,
-    systems: [{ system: one.system }],
+    systems: [{ system: one.system, ...(file && { file }) }],
     record: false,
     ...(!one.url && { install: one.mode ?? "quiet" }),
   });
@@ -226,8 +238,7 @@ async function after({ later, click, uninstall }: Case, id: string) {
     });
   }
   if (click) {
-    await press(id, click.keys);
-    await until("the installation by hand", 60, async () =>
+    await press(id, click.first, async () =>
       (await installed(id)).some((app) => click.installs.test(app.name)),
     );
     const app = (await installed(id)).find((one) =>

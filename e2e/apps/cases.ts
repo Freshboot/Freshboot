@@ -8,6 +8,8 @@ export interface Case {
   /** A download of files.ts, or a program of programs/build.sh. */
   file?: string;
   url?: string;
+  /** Takes the file although it does not match the system. */
+  pick?: boolean;
   /** Install for me when it is missing. */
   mode?: InstallMode;
   wants: MachineStateName;
@@ -19,8 +21,8 @@ export interface Case {
   line?: RegExp;
   /** What has to come after it was open. */
   later?: { wants: MachineStateName; says: RegExp };
-  /** Keys that go through the installer, and what is installed after them. */
-  click?: { keys: string[]; installs: RegExp };
+  /** Goes through the installer with Enter, after this key, until it installed this. */
+  click?: { first: string; installs: RegExp };
   /** Uninstalls the app with this name at the end. */
   uninstall?: RegExp;
 }
@@ -128,8 +130,8 @@ export const cases: Case[] = [
     mode: "manual",
     wants: "ready",
     says: /installer is open/,
-    // Run anyway in SmartScreen when it asks, then Install and Close.
-    click: { keys: ["Enter", "Enter"], installs: demo },
+    // From Cancel to Run in the warning of Windows.
+    click: { first: "ArrowLeft", installs: demo },
   }),
   windows({
     name: "only the file",
@@ -277,16 +279,16 @@ export const cases: Case[] = [
   }),
   ubuntu({
     name: "snap",
-    file: "marktext-linux-0.24.0.snap",
+    file: "bit-bitwarden_2026.11.2_amd64.snap",
     wants: "opened",
-    window: /Mark ?Text/i,
-    uninstall: /Mark ?Text/i,
+    window: /Bitwarden/i,
+    uninstall: /Bitwarden/i,
   }),
   ubuntu({
     name: "AppImage",
     file: "Joplin-3.7.27.AppImage",
-    wants: "failed",
-    says: /FUSE|sandbox/,
+    wants: "opened",
+    window: /Joplin/,
   }),
 
   fedora({
@@ -315,10 +317,10 @@ export const cases: Case[] = [
     says: /libcrypto\.so\.3/,
   }),
   fedora({
-    name: "flatpak",
+    name: "flatpak without a source for its runtime",
     file: "rustdesk-1.5.5-x86_64.flatpak",
-    wants: "opened",
-    window: /RustDesk/i,
+    wants: "failed",
+    says: /org\.freedesktop\.Platform.*Flathub/,
   }),
 
   android({
@@ -331,6 +333,7 @@ export const cases: Case[] = [
   android({
     name: "APK for another processor",
     file: "arm-only.apk",
+    pick: true,
     wants: "failed",
     says: /processor/,
   }),

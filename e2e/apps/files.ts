@@ -64,6 +64,14 @@ const downloads: Record<string, { url?: string; sha256: string }> = {
     ),
     sha256: "969c878c06f823e1e48fbc4c8bc5f8b4e25a303c24bc28d1623a492560b5607e",
   },
+  "bit-bitwarden_2026.11.2_amd64.snap": {
+    url: github(
+      "bitwarden/clients",
+      "desktop-v2026.11.2",
+      "bit-bitwarden_2026.11.2_amd64.snap",
+    ),
+    sha256: "3fd0163a42b1beb4821666ae7ceca4cc0bce1afb285f2c5fbb33305c548b2b04",
+  },
   "arm-only.apk": {
     url: "https://get.videolan.org/vlc-android/3.7.1/VLC-Android-3.7.1-arm64-v8a.apk",
     sha256: "bea9ea0cdecfd8f461ef305d2afe5d1ac1459cfb9156acce2f615788a486de74",
@@ -83,10 +91,6 @@ const downloads: Record<string, { url?: string; sha256: string }> = {
       "codium_1.143.17232_amd64.deb",
     ),
     sha256: "988330df203f4d2dbfb9ee0052a0356a27af7c0a2a7ff606424c531ae4a7b538",
-  },
-  "marktext-linux-0.24.0.snap": {
-    url: github("marktext/marktext", "v0.24.0", "marktext-linux-0.24.0.snap"),
-    sha256: "26350b37e4aea2b33926a10cc62f5f70ae93f605cad148313c4ff59cfc9f13c7",
   },
   "normal.apk": {
     url: "https://f-droid.org/repo/org.fossify.math_10.apk",
