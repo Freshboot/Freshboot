@@ -109,7 +109,7 @@ export class Screens {
 
   /** Throws when this caller can't watch the machine now. */
   assertMayWatch(id: string, caller: Watcher): void {
-    this.parts.machines.usable(this.get(id, caller));
+    this.parts.machines.usable(this.get(id, caller), true);
     const viewers = [...(this.rooms.get(id)?.viewers ?? [])];
     const guests = viewers.filter((one) => one.caller.kind === "guest");
     const same = guests.filter((one) => one.caller.id === caller.id);
@@ -180,7 +180,7 @@ export class Screens {
     socket.pause();
     let stream: WebSocket;
     try {
-      const host = machines.usable(this.get(id, caller));
+      const host = machines.usable(this.get(id, caller), true);
       stream = await streams.open(host, { kind: "screen", machine: id });
     } catch (error) {
       const problem =

@@ -207,3 +207,26 @@ it("slows the host down for a browser that does not read", async () => {
   screen.socket.resume();
   await expect.poll(() => screen.frames.length, { timeout: 5000 }).toBe(total);
 });
+
+it("shows the screen of a machine that still starts", async () => {
+  const server = await testServer();
+  const host = playHost({
+    answers: {
+      "machine.open": ({ machine }: { machine: string }) => {
+        host.machines.set(machine, { run: 1, states: [] });
+        host.say(machine, { state: "starting" });
+        return {};
+      },
+    },
+  });
+  await host.connect(server);
+  const me = person(server);
+  const id = (await me.open(1)).machines[0]?.id ?? "";
+  await expect.poll(() => me.state(id)).toBe("starting");
+  const screen = await openScreen(server, id);
+  await expect.poll(() => host.screens.length).toBe(1);
+  screen.send({ type: "wantControl", take: true });
+  await expect.poll(screen.access).toMatchObject({ control: true });
+  screen.send(typed("early"));
+  await expect.poll(() => host.screens[0]?.got).toEqual([bytes("early")]);
+});

@@ -472,10 +472,14 @@ export class Machines {
     return this.settings.get("machines.idleMinutes") * 60;
   }
 
-  /** The host of a machine that can do things right now. */
-  usable(row: MachineRow): RemoteHost {
+  /**
+   * The host of a machine that can do things right now. The screen is there
+   * a moment before that, while it still starts.
+   */
+  usable(row: MachineRow, alsoStarting = false): RemoteHost {
     const host = this.hostOf(row);
     const { state } = row.state;
+    const starts = state === "starting" && !alsoStarting;
     if (row.endedAt !== null) {
       throw new Problem("not_ready", "This machine is closed");
     }
@@ -488,7 +492,8 @@ export class Machines {
       broken ||
       row.closeAsked ||
       this.wiping.has(row.id) ||
-      ["queued", "starting", "closing", "closed"].includes(state)
+      starts ||
+      ["queued", "closing", "closed"].includes(state)
     ) {
       throw new Problem("not_ready", "This machine is not ready");
     }

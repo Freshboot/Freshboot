@@ -79,9 +79,11 @@ export function MachineScreen({
   actions,
 }: MachineScreenProps) {
   const { t } = useTranslation();
+  const isPhone = machine.system.form !== "desktop";
+  // A desktop shows its screen while it starts. A phone is only on by then.
   const isStarting =
-    machine.state !== undefined &&
-    ["queued", "starting"].includes(machine.state.state);
+    machine.state?.state === "queued" ||
+    (isPhone && machine.state?.state === "starting");
   const { session, state } = useSession({
     machine: machine.id,
     share,
@@ -91,7 +93,6 @@ export function MachineScreen({
   useEffect(() => {
     if (!isStarting) session.ready();
   }, [session, isStarting]);
-  const isPhone = machine.system.form !== "desktop";
   const rootRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
