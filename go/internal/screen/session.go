@@ -20,6 +20,8 @@ const (
 	// The picture counts as moving when more than startMoving of the screen
 	// changed lately, until it is less than stopMoving. 1 is the whole screen.
 	startMoving, stopMoving = 1.5, 0.3
+	// bigChange is more than a clock, a cursor or a line of text.
+	bigChange = 0.01
 	// maxLoad keeps a long film from counting for long after it ended.
 	maxLoad = 3
 	// standsStill is how long nothing at all changes before it stops to count
@@ -72,10 +74,13 @@ type Session struct {
 	rotation int
 	version  uint64
 	// changedAt is when the newest version was drawn.
-	changedAt  time.Duration
-	load       float64
-	loadAt     time.Duration
-	moving     bool
+	changedAt time.Duration
+	load      float64
+	loadAt    time.Duration
+	moving    bool
+	// painted adds up everything that was drawn, in whole screens.
+	painted    float64
+	paintedAt  time.Duration
 	layers     map[int]*layer
 	cursor     protocol.CursorShape
 	pointer    image.Point
@@ -212,12 +217,25 @@ func (s *Session) Update(picture Picture, changed []image.Rectangle) {
 	s.version++
 	s.changedAt = now
 	s.settleLoad(now)
-	s.load = min(maxLoad, s.load+float64(area)/float64(picture.Width*picture.Height))
+	share := float64(area) / float64(picture.Width*picture.Height)
+	s.load = min(maxLoad, s.load+share)
+	s.painted += share
+	if share >= bigChange {
+		s.paintedAt = now
+	}
 	s.moving = s.moving || s.load >= startMoving
 	if s.version == 1 {
 		close(s.drawn)
 	}
 	s.wakeAll()
+}
+
+// Painted says how much was drawn since the start, where 1 is a whole screen,
+// and how long ago the last big change was. A clock or a cursor is not big.
+func (s *Session) Painted() (screens float64, quiet time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.painted, Now() - s.paintedAt
 }
 
 // settleLoad lets old changes count less. The caller holds the lock.

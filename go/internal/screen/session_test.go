@@ -408,6 +408,32 @@ func TestScreenshot(t *testing.T) {
 	}
 }
 
+func TestPainted(t *testing.T) {
+	source, session := begin(t, screen.Options{})
+	picture := page(image.Pt(1280, 800), 0)
+	source.Show(picture)
+	start, _ := session.Painted()
+	if start < 0.99 {
+		t.Errorf("a whole picture counts as %.2f", start)
+	}
+	change := func(area image.Rectangle) (float64, time.Duration) {
+		time.Sleep(50 * time.Millisecond)
+		next := image.NewRGBA(picture.Rect)
+		copy(next.Pix, picture.Pix)
+		draw.Draw(next, area, image.Black, image.Point{}, draw.Src)
+		source.Show(next)
+		picture = next
+		return session.Painted()
+	}
+	small, quiet := change(image.Rect(2, 2, 4, 20))
+	if small-start > 0.01 || quiet < 50*time.Millisecond {
+		t.Errorf("a cursor counts as %.3f, the last big change was %s ago", small-start, quiet)
+	}
+	if window, quiet := change(image.Rect(300, 200, 900, 600)); window-small < 0.2 || quiet >= 50*time.Millisecond {
+		t.Errorf("a window counts as %.3f, the last big change was %s ago", window-small, quiet)
+	}
+}
+
 // redFirst gives pictures the way Android does.
 type redFirst struct {
 	*screentest.Source

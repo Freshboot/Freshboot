@@ -25,8 +25,11 @@ const (
 	shortTime = time.Minute
 	// pressTime is how long a key or button of a script stays down.
 	pressTime = 20 * time.Millisecond
-	// drawTime is how long a window that just opened gets before its picture.
-	drawTime = time.Second
+	// A window that just opened gets this long to draw itself before its picture.
+	drawTime     = time.Second
+	mostDrawTime = 4 * time.Second
+	// windowShare is how much of the screen has to be new for that.
+	windowShare = 0.03
 	// closingLogTime is what closing waits for the logs of a machine at most.
 	closingLogTime = 5 * time.Second
 )
@@ -286,6 +289,9 @@ func (h *Host) Launch(_ context.Context, params protocol.LaunchParams) (none pro
 	// The machine watches the time itself, to say what it saw until then.
 	ctx, cancel := context.WithTimeout(r.ctx, seconds(params.TimeoutSeconds)+shortTime)
 	defer cancel()
+	h.mu.Lock()
+	before := r.painted()
+	h.mu.Unlock()
 	seen, err := r.copy.Launch(ctx, params)
 	if err != nil {
 		return none, r.stepFailed(protocol.Opening, err)
@@ -293,7 +299,7 @@ func (h *Host) Launch(_ context.Context, params protocol.LaunchParams) (none pro
 	if err := r.step(protocol.State{State: seen.Outcome, Window: seen.Window, Message: seen.Message, Details: seen.Details}); err != nil {
 		return none, err
 	}
-	r.shootOnceThere(seen.Outcome)
+	r.shootOnceThere(seen.Outcome, before)
 	r.watchApp(seen.After, stateCount(r))
 	return protocol.LaunchResult{Outcome: seen.Outcome}, nil
 }
@@ -336,7 +342,7 @@ func (r *run) watchApp(after func(context.Context, func(protocol.Window)) error,
 		err := after(ctx, func(window protocol.Window) {
 			report(func() {
 				if err := r.to(protocol.State{State: protocol.Opened, Window: &window}); err == nil {
-					r.shootOnceThere(protocol.Opened)
+					r.shootOnceThere(protocol.Opened, r.painted())
 				}
 			})
 		})
@@ -510,20 +516,43 @@ func (r *run) shoot(session *screen.Session, moment string) {
 	})
 }
 
-// shootOnceThere gives a window that just opened a moment to draw itself.
-func (r *run) shootOnceThere(moment protocol.StateName) {
+// painted is how much was drawn on the screen until now. The caller holds the
+// lock of the host.
+func (r *run) painted() float64 {
+	if r.session == nil {
+		return 0
+	}
+	screens, _ := r.session.Painted()
+	return screens
+}
+
+// shootOnceThere keeps the screen once the window that just opened has drawn
+// itself. Before is what was painted when the app was started. On a slow server
+// a window is there seconds before anybody can see it.
+func (r *run) shootOnceThere(moment protocol.StateName, before float64) {
 	h := r.machine.host
 	h.work.Go(func() {
-		select {
-		case <-r.ctx.Done():
-			return
-		case <-time.After(drawTime):
-		}
-		h.mu.Lock()
-		session, ending := r.session, r.ending
-		h.mu.Unlock()
-		if !ending {
-			r.shoot(session, string(moment))
+		began := time.Now()
+		look := time.NewTicker(drawTime / 4)
+		defer look.Stop()
+		for {
+			select {
+			case <-r.ctx.Done():
+				return
+			case <-look.C:
+			}
+			h.mu.Lock()
+			session, ending := r.session, r.ending
+			h.mu.Unlock()
+			if ending || session == nil {
+				return
+			}
+			painted, quiet := session.Painted()
+			there := moment != protocol.Opened || painted-before >= windowShare && quiet >= drawTime/2
+			if waited := time.Since(began); waited >= mostDrawTime || waited >= drawTime && there {
+				r.shoot(session, string(moment))
+				return
+			}
 		}
 	})
 }

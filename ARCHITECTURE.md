@@ -319,7 +319,7 @@ The list of what is installed is taken before and after: the start menu, install
 
 ### Was it opened
 
-`opened` needs a visible window that belongs to the app. It belongs when its process is the app, was started by it or is a program in its folder. On Linux the class of the window counts too, and a console program is known by its path in the title of the terminal. The host never guesses:
+`opened` needs a visible window that belongs to the app. It belongs when its process is the app, was started by it or is a program in its folder. On Linux the class of the window counts too, and a console program is known by its path or its name in the title of the terminal. A window behind the desktop of Windows can't be seen and does not count. The host never guesses:
 
 | What is seen                                              | State                    |
 | --------------------------------------------------------- | ------------------------ |
@@ -330,7 +330,7 @@ The list of what is installed is taken before and after: the start menu, install
 | It ended with another code, or crashed                    | `failed`                 |
 | Only a message box, for 3 seconds                         | `failed` or `unverified` |
 
-A web address opens in the default browser. The machine asks for the page itself at the same time, and its answer decides when the page can't be reached.
+A web address opens in the default browser. The machine asks for the page itself at the same time, and its answer decides when the page can't be reached. The browser is `opened` when its window has the title of a page, or after 15 seconds without one.
 
 The host keeps watching. When the app ends with an error or crashes later, the state is `failed` with the step `running`.
 
@@ -340,7 +340,7 @@ An error has one sentence as `message` and up to 20 lines as `details`, the ones
 
 ### Uninstalling
 
-`machine.uninstall` does what the settings of the system do, and is done when the app is gone from the list. An app that runs without being installed has nothing to uninstall, and the answer says so.
+`machine.uninstall` does what the settings of the system do, and is done when the app is gone from the list. An app that runs without being installed has nothing to uninstall, and the answer says so. On Windows an app that is open is asked to close first, because many uninstallers wait for that and say nothing.
 
 ### Testing it
 
@@ -535,7 +535,7 @@ A wipe is a close and an open with the same id. `run` counts from 1 and goes up 
 
 - To a machine: the request has a `FileRef` with name, size, SHA-256 and a path below `/host/v1/files/`. The host gets it with a plain `GET` and its token. The path only works for this file. The host checks size and hash before using it, and keeps up to 10 GB in `/data/cache`, so a build is only downloaded once. A broken download goes on where it stopped.
 - From a machine: screenshots, recordings, logs and lists of changes are artifacts. The host keeps an artifact until the server fetched it over a stream, checked its hash and sent `artifact.delete`. Proof is not lost when a connection breaks or a machine closes.
-- The host also takes some by itself. A screenshot a second after an app opened (or no window was seen), one when something failed and one right before closing, each with that `moment`. The log of a machine right before closing, with 5 seconds to read it at most. A log starts when its machine did, so what the system wrote while it was built is not in it.
+- The host also takes some by itself. A screenshot once the window of an app has drawn itself, between 1 and 4 seconds after it opened (or a second after no window was seen), one when something failed and one right before closing, each with that `moment`. The log of a machine right before closing, with 5 seconds to read it at most. A log starts when its machine did, so what the system wrote while it was built is not in it.
 - A recording is announced with `recording.started`. A stream of its artifact gives what is there so far, so the server can bring it over while the machine runs. `artifact.ready` or `artifact.dropped` ends it, and `artifact.list` names the ones still being made.
 
 ### Errors
