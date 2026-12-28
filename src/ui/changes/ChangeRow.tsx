@@ -44,7 +44,12 @@ export function ChangeRow({
           was !== value &&
           t("changes.was", { value: shown(was) }),
         entry.permissions?.length &&
-          t("changes.asksFor", { list: entry.permissions.join(", ") }),
+          t("changes.asksFor", {
+            // Android's own ones are known by the last part of their name.
+            list: entry.permissions
+              .map((name) => name.replace(/^android\.permission\./, ""))
+              .join(", "),
+          }),
       ];
   const older =
     other &&
