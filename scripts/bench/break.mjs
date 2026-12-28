@@ -265,13 +265,13 @@ for (const program of [SERVER, HOST, MACHINE]) {
     await until("it installs", async () => (await find()).build?.screen, 900);
     await sleep(5000);
     await kill(program);
-    if (program === SERVER) {
-      // The host goes on without it.
-      await signInAgain();
-      await hostReady();
+    if (program === SERVER) await signInAgain();
+    await hostReady();
+    if (program !== MACHINE) {
+      // The host goes on with it, also after its own end.
       assert((await find()).build, "the build is gone");
       await api.call("POST", `/hosts/${host}/systems/${system}/cancel`);
-    } else await hostReady();
+    }
     const after = await until("the build ended", async () => {
       const now = await find();
       return !now.build && now;
