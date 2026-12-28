@@ -65,7 +65,7 @@ async function measure(system, times) {
       const { total, own } = await touch(system.id);
       times.answer.push(total);
       times.touch.push(own);
-      times.menu.push(await menu());
+      if (system.form === "desktop") times.menu.push(await menu());
     }
     for (;;) {
       const { items } = await api.call("GET", `/tests/${test}/timeline`);

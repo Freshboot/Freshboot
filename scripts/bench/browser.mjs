@@ -98,8 +98,8 @@ const lightFrame = {
   part: { x: 312, y: 392, width: 20, height: 20 },
 };
 const menuPart = { x: 540, y: 190, width: 80, height: 40 };
-/** What answers at once in each system, on a screen of 1280 by 800: the frame
- * of a selection on the desktop, or a button that gets lighter. */
+/** What answers at once in each system, on a screen of 1280 by 800 or a phone:
+ * the frame of a selection on the desktop, or a button that gets lighter. */
 export const answers = {
   "debian-13": frame,
   "ubuntu-26.04": frame,
@@ -109,6 +109,12 @@ export const answers = {
     part: { x: 26, y: 758, width: 20, height: 20 },
   },
   "windows-11": lightFrame,
+  // A swipe up on the home screen opens the list of apps.
+  "android-17-phone": {
+    from: [540, 1900],
+    to: [540, 900],
+    part: { x: 440, y: 1000, width: 200, height: 40 },
+  },
 };
 
 /** In a page of this size a machine keeps the 1280 by 800 it was saved with. */
@@ -159,8 +165,9 @@ export async function openBrowser(url, account, window = savedSize) {
   const touch = async (system) => {
     const { from, to, part } = answers[system];
     const box = await page.locator("[data-phase=live] canvas").boundingBox();
-    const at = ([x, y]) => [box.x + x, box.y + y];
     await page.evaluate((one) => bench.remember(one), part);
+    const scale = box.width / (await page.evaluate(() => bench.width));
+    const at = ([x, y]) => [box.x + x * scale, box.y + y * scale];
     const began = await page.evaluate(() => performance.now());
     await page.mouse.move(...at(from));
     const drags = system !== "fedora-45";
