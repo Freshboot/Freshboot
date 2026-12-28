@@ -5,6 +5,7 @@
     "src/backend/main.ts",
     "src/types/*.ts",
     "scripts/*.mjs",
+    "scripts/release/*.mjs",
     "scripts/bench/{apps,break,cost,endure,speed}.mjs",
     "src/**/tests/**/*.test.{ts,tsx}",
     "scripts/**/*.test.ts",

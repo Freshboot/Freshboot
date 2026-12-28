@@ -43,7 +43,9 @@ RUN mkdir -p /out/licenses \
   && cp ffmpeg /out/ \
   && cp COPYING.GPLv2 /out/licenses/ffmpeg.txt \
   && cp /usr/share/doc/libx264-dev/copyright /out/licenses/x264.txt \
-  && dpkg-query -W -f '${source:Package} ${source:Version}\n' libx264-dev > /out/licenses/x264-version.txt
+  && dpkg-query -W -f '${source:Package} ${source:Version}\n' libx264-dev > /out/licenses/x264-version.txt \
+  && cp /usr/share/doc/libc6-dev/copyright /out/licenses/glibc.txt \
+  && dpkg-query -W -f '${source:Package} ${source:Version}\n' libc6-dev > /out/licenses/glibc-version.txt
 
 FROM scratch
 COPY --from=build /out/ /

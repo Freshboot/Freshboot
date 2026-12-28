@@ -1,0 +1,218 @@
+name: Release
+
+run-name: Release ${{ inputs.version }}${{ inputs.dry_run && ' (dry run)' || '' }}
+
+# Started by a person only. A dry run builds, tests and signs everything and
+# keeps it as artifacts of the run. It pushes and publishes nothing. A real run
+# from main waits for a reviewer of the environment "release" before that.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, like 0.1.0
+        required: true
+        type: string
+      dry_run:
+        description: Build and sign everything, but push and publish nothing
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+# Nothing is cached, so nothing from another run can get into a release.
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - &checkout
+        name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - &node
+        name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Every version number agrees
+        env:
+          VERSION: ${{ inputs.version }}
+        run: node scripts/release/check.mjs "$VERSION"
+
+      - name: CI is green and the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: scripts/release/ready.sh "$VERSION"
+
+  build:
+    name: Build
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache: false
+
+      - name: Install packages
+        run: npm ci --ignore-scripts
+
+      - name: Install genisoimage
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends genisoimage
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      # QEMU is built from its source too, not taken from the registry.
+      - name: Build for amd64 and arm64
+        env:
+          QEMU_IMAGE: build
+        run: scripts/build-image.sh --file image.tar
+
+      - name: Look for known holes
+        run: scripts/scan-image.sh image.tar
+
+      - name: Use it with a real machine
+        env:
+          FRESHBOOT_TEST_PICTURE: 2000
+        run: |
+          skopeo copy --override-arch amd64 oci-archive:image.tar docker-daemon:freshboot:test
+          scripts/test-image.sh freshboot:test
+
+      - name: Gather the files of the release
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/release/files.sh image.tar "$VERSION" release
+
+      - name: Keep the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned
+          path: release
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Keep the image
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: image.tar
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  arm64:
+    name: Image on arm64
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - &image
+        name: Download image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+
+      # There it is only the server, without machines.
+      - name: Start it
+        run: |
+          skopeo copy oci-archive:image.tar docker-daemon:freshboot:test
+          docker run --detach --name freshboot freshboot:test
+          for _ in {1..30}; do
+            docker exec freshboot freshboot-start health && exit
+            sleep 1
+          done
+          docker logs freshboot
+          exit 1
+
+  # Signing pushes nothing: GitHub keeps the signatures with the repository.
+  sign:
+    name: Sign
+    needs: [build, arm64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+    steps:
+      - name: Download the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+          path: release
+
+      - name: Sign the files and the image
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: release/subjects
+
+      - name: Check them the way the docs say
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          cp "$BUNDLE" "release/files/freshboot-$VERSION.intoto.jsonl"
+          (cd release/files && sha256sum -c SHA256SUMS)
+          gh attestation verify release/files/freshboot-linux-amd64 --repo "$GITHUB_REPOSITORY"
+          gh attestation verify release/image-index.json --repo "$GITHUB_REPOSITORY"
+
+      - name: Keep the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish
+    needs: sign
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - *checkout
+      - *image
+
+      - name: Download the release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          printf %s "$GH_TOKEN" | skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          scripts/release/publish.sh "$VERSION" release image.tar "$GITHUB_SHA"
