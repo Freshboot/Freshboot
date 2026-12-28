@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/Freshboot/Freshboot/go/internal/process"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
@@ -186,6 +187,9 @@ func (e *Engine) save(ctx context.Context, image Image, size protocol.MachineSiz
 			return ctx.Err()
 		}
 		e.config.Log.Warn("Machines of this system open slower", "system", image.System, "why", err)
+	}
+	if err := process.ToDisk(fresh); err != nil {
+		return err
 	}
 	s.files.Lock()
 	defer s.files.Unlock()

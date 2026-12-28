@@ -20,6 +20,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/Freshboot/Freshboot/go/internal/helper"
+	"github.com/Freshboot/Freshboot/go/internal/process"
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 	"github.com/Freshboot/Freshboot/go/internal/screen"
 )
@@ -330,6 +331,9 @@ func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none pro
 	if err := os.Remove(filepath.Join(dir, unfinishedFile)); err != nil {
 		return none, err
 	}
+	if err := process.ToDisk(dir); err != nil {
+		return none, err
+	}
 	if err := f.Put(made, folder); err != nil {
 		return none, err
 	}
@@ -386,6 +390,9 @@ func (f *Factory) steps(ctx context.Context, job *Job, maker Maker, was *unfinis
 			return failed(step, err)
 		}
 		if step.Lasts {
+			if err := process.ToDisk(job.Dir); err != nil {
+				return err
+			}
 			was.Done, was.Starts, was.Made = step.ID, 1, job.Made
 			if err := writeJSON(filepath.Join(job.Dir, unfinishedFile), was); err != nil {
 				return err

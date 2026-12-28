@@ -433,6 +433,8 @@ export class Artifacts {
             await out.write(part, 0, part.length, progress.written);
             progress.written += part.length;
           }
+          // The host deletes its copy after this.
+          await out.datasync();
           return;
         } catch (error) {
           const again =
@@ -559,7 +561,7 @@ export class Artifacts {
     };
     const file = this.fileOf(testId, id);
     await makeFolder(file);
-    await fs.promises.writeFile(file, content, { mode: 0o600 });
+    await fs.promises.writeFile(file, content, { mode: 0o600, flush: true });
     this.db.insert(artifacts).values(row).run();
     this.publish(row);
     return this.toKept(row);

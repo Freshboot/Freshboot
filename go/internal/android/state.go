@@ -334,6 +334,9 @@ func (r *Runner) save(ctx context.Context, i installed, size protocol.MachineSiz
 	if err := belongsTo(0, dir); err != nil {
 		return err
 	}
+	if err := process.ToDisk(dir); err != nil {
+		return err
+	}
 	return os.WriteFile(filepath.Join(dir, savedFile), nil, 0o600)
 }
 

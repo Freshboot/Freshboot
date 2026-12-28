@@ -136,7 +136,11 @@ export class AppUploads {
     this.busy.add(id);
     const file = this.store.partPath(id);
     try {
-      await pipeline(body, limit, fs.createWriteStream(file, { flags: "a" }));
+      await pipeline(
+        body,
+        limit,
+        fs.createWriteStream(file, { flags: "a", flush: true }),
+      );
     } catch (error) {
       if (error instanceof Problem) {
         fs.truncateSync(file, here);

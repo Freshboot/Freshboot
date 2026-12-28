@@ -27,7 +27,11 @@ export function sameSecret(a: string, b: string): boolean {
 /** Reads a secret from a file and makes it the first time. */
 export function openSecretFile(file: string): string {
   try {
-    fs.writeFileSync(file, `${newToken()}\n`, { mode: 0o600, flag: "wx" });
+    fs.writeFileSync(file, `${newToken()}\n`, {
+      mode: 0o600,
+      flag: "wx",
+      flush: true,
+    });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
   }

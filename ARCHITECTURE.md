@@ -196,6 +196,8 @@ A machine closes when it is asked to, was idle for too long, reached its time li
 
 Without a server, machines go on for 10 minutes, or `FRESHBOOT_SERVER_LOST_AFTER`. After a new connection the server gets the full list with every state it missed. On SIGTERM the host closes its machines, saves their recordings and tells the server. After a crash the kernel ends every process of a machine. The next start deletes their folders and keeps what was recorded.
 
+When the server loses its power, files can have their size but not their content. So a saved system, a step of a build and a file from a person are on the disk (`process.ToDisk`) before anything says that they are complete, and the cache of files starts empty after each start of Linux. The database can lose the last seconds, so a test that was opened right before is gone. Tests from before that say that their host came back without the machine.
+
 ### Walls around QEMU
 
 - Each process has its own user without any rights, from the ids 60600 to 61099, and a folder only that user can enter. The host program needs root for this.
@@ -1072,7 +1074,7 @@ Everything is below `/data`, or `FRESHBOOT_DATA`.
 | `/data/machines`  | host   | One folder for each running machine. Emptied when the host starts                                                                      |
 | `/data/artifacts` | host   | What the server did not fetch yet                                                                                                      |
 | `/data/downloads` | host   | Images of publishers for the next build. Can be deleted at any time                                                                    |
-| `/data/cache`     | host   | Files of builds. Can be deleted at any time                                                                                            |
+| `/data/cache`     | host   | Files of builds, in a folder for each start of Linux. Can be deleted at any time                                                       |
 
 In the container `/data` itself belongs to root. `freshboot-start` makes the folders of the server and gives them to its user, so a new one also goes in `serverFolders` in `go/cmd/freshboot-start/rights.go`.
 

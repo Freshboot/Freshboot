@@ -240,3 +240,28 @@ func TestArtifactsSurviveACrash(t *testing.T) {
 		t.Errorf("%d files are left", len(left))
 	}
 }
+
+func TestCacheIsEmptyAfterARestart(t *testing.T) {
+	root := t.TempDir()
+	old := filepath.Join(root, "an-older-start")
+	if err := os.Mkdir(old, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cache, err := NewCache(root, 1, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Errorf("the files of an older start are still there: %v", err)
+	}
+	kept := filepath.Join(cache.dir, "kept")
+	if err := os.WriteFile(kept, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewCache(root, 1, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Errorf("a file of this start is gone: %v", err)
+	}
+}

@@ -50,12 +50,26 @@ type Cache struct {
 	busy map[string]chan struct{}
 }
 
-// NewCache keeps files in a folder. What a crash left half done is deleted.
-func NewCache(dir string, limit int64, server *Server) (*Cache, error) {
+// bootFile has another id after each start of Linux.
+const bootFile = "/proc/sys/kernel/random/boot_id"
+
+// NewCache keeps files in a folder. What a crash left half done is deleted, and
+// everything after a restart of the server. When it lost its power, a file can
+// have its name but not its content, and waiting for the disk each time would
+// make every install slower.
+func NewCache(root string, limit int64, server *Server) (*Cache, error) {
+	boot, _ := os.ReadFile(bootFile)
+	dir := filepath.Join(root, cmp.Or(strings.TrimSpace(string(boot)), "files"))
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	halves, err := filepath.Glob(filepath.Join(dir, "*.part"))
+	others, err := os.ReadDir(root)
+	for _, other := range others {
+		if other.Name() != filepath.Base(dir) {
+			err = errors.Join(err, os.RemoveAll(filepath.Join(root, other.Name())))
+		}
+	}
+	halves, _ := filepath.Glob(filepath.Join(dir, "*.part"))
 	for _, half := range halves {
 		err = errors.Join(err, os.Remove(half))
 	}

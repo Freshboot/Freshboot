@@ -161,7 +161,7 @@ export async function save(
     await pipeline(
       answer.body,
       watch,
-      fs.createWriteStream(to, { mode: 0o600 }),
+      fs.createWriteStream(to, { mode: 0o600, flush: true }),
       { signal },
     );
     if (expected !== null && size !== expected) throw new Error("cut");
