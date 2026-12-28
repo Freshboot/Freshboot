@@ -81,7 +81,7 @@ async function measure(system, times) {
         times.ready.push(...ready);
         break;
       }
-      await sleep(50);
+      await sleep(200);
     }
     if (atOnce === 1) {
       const [{ id }] = (await api.call("GET", `/tests/${test}`)).machines;
