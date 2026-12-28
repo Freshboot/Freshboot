@@ -19,12 +19,12 @@ import (
 )
 
 // snapshot reads every process from /proc.
-func snapshot() ([]process, error) {
+func snapshot() ([]helper.Process, error) {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
 		return nil, err
 	}
-	all := make([]process, 0, len(entries))
+	all := make([]helper.Process, 0, len(entries))
 	for _, entry := range entries {
 		id, err := strconv.Atoi(entry.Name())
 		if err != nil {
@@ -39,27 +39,27 @@ func snapshot() ([]process, error) {
 
 // readProcess reads /proc/<id>/stat. The name in it is in brackets and can
 // have anything in it, so the fields are counted from the last bracket.
-func readProcess(id int) (process, bool) {
+func readProcess(id int) (helper.Process, bool) {
 	stat, err := os.ReadFile("/proc/" + strconv.Itoa(id) + "/stat")
 	if err != nil {
-		return process{}, false
+		return helper.Process{}, false
 	}
 	end := bytes.LastIndexByte(stat, ')')
 	if end < 0 {
-		return process{}, false
+		return helper.Process{}, false
 	}
 	fields := strings.Fields(string(stat[end+1:]))
 	if len(fields) < 20 || fields[0] == "Z" || fields[0] == "X" {
-		return process{}, false
+		return helper.Process{}, false
 	}
 	parent, _ := strconv.Atoi(fields[1])
 	started, _ := strconv.ParseUint(fields[19], 10, 64)
 	ticks := func(at int) int64 { n, _ := strconv.ParseInt(fields[at], 10, 64); return n }
-	return process{helper.Process{
-		ID: id, Parent: parent, Name: programName(id),
+	return helper.Process{
+		ID: id, Parent: parent, Name: programName(id), Started: started,
 		// A tick is 10 ms on every Linux we have.
 		Work: (ticks(11) + ticks(12)) * 10,
-	}, started}, true
+	}, true
 }
 
 // detail adds what is only wanted in a list for the host.
@@ -218,7 +218,9 @@ func (r *recorder) event(message []byte) {
 		}
 	case eventExec:
 		if one := r.byID[int(field(1))]; one != nil {
-			one.name = programName(one.id)
+			if name := programName(one.id); name != "" { // It may have ended already.
+				one.name = name
+			}
 		}
 	case eventExit:
 		if field(0) == field(1) {
@@ -314,6 +316,27 @@ func (r *recorder) family(root *record) []*record {
 	return found
 }
 
+// opened gives the app when gio was asked for. It ends at once, and starts the
+// app last, after some copies of itself that look for the desktop.
+func (r *recorder) opened(root *record) *record {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	app := root
+	for app.name == "gio" && !app.endedAt.IsZero() {
+		last := app
+		for _, one := range r.all {
+			if one.parent == app {
+				last = one
+			}
+		}
+		if last == app {
+			break
+		}
+		app = last
+	}
+	return app
+}
+
 // find waits a moment for a process that has only just started, the news about
 // it may still be on the way.
 func (r *recorder) find(id int) (*record, error) {
@@ -341,6 +364,7 @@ func watchProcess(c *call) (any, error) {
 	if root == nil {
 		return nil, protocol.Errorf(protocol.CodeNotFound, "There is no such process")
 	}
+	root = r.opened(root)
 	c.listen()
 	told := map[*record]bool{}
 	for {
@@ -352,7 +376,11 @@ func watchProcess(c *call) (any, error) {
 				running = true
 			} else if !told[one] {
 				told[one] = true
-				news = append(news, describe(one))
+				ended := describe(one)
+				if one == root {
+					ended.Process = params.Process
+				}
+				news = append(news, ended)
 			}
 		}
 		r.mu.Unlock()

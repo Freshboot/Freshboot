@@ -2,16 +2,22 @@ package guest
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"os"
 	"os/exec"
 	"os/user"
+	"path/filepath"
 	"strconv"
 	"syscall"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/Freshboot/Freshboot/go/internal/helper"
+	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
 // testPort is a socket pair instead of the serial port.
@@ -158,5 +164,34 @@ func signIn(t *testing.T) {
 		"DISPLAY="+os.Getenv("DISPLAY"), programPath, "signed-in").CombinedOutput()
 	if err != nil {
 		t.Fatalf("sign in: %v: %s", err, output)
+	}
+}
+
+// An app that ends at once is gone before anybody can look for it.
+func TestOpenOfAShortApp(t *testing.T) {
+	needsWatch(t)
+	_, err := exec.LookPath("gio")
+	needed(t, err == nil, "gio")
+	entry := filepath.Join(t.TempDir(), "short.desktop")
+	if err := os.WriteFile(entry, []byte("[Desktop Entry]\nType=Application\nName=Short\nExec=sh -c \"exit 3\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	records()
+	m := connected(t)
+	for range 5 {
+		process, err := m.Open(within(t, 20*time.Second), protocol.LaunchTarget{Kind: protocol.LaunchPath, Path: entry}, nil)
+		if err != nil || process == 0 {
+			t.Fatalf("opened %d, %v", process, err)
+		}
+		code := -1
+		var all []string
+		if err := m.Watch(within(t, 20*time.Second), process, func(ended helper.Ended) {
+			all = append(all, fmt.Sprintf("%+v", ended))
+			if ended.Process == process && ended.ExitCode != nil {
+				code = *ended.ExitCode
+			}
+		}); err != nil || code != 3 {
+			t.Errorf("process %d ended with %d, %v: %s", process, code, err, all)
+		}
 	}
 }

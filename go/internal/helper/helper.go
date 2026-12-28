@@ -157,6 +157,9 @@ type Process struct {
 	ID     int    `json:"id"`
 	Parent int    `json:"parent"`
 	Name   string `json:"name"`
+	// Started tells two processes with the same id apart, and which one is
+	// older. It is only good for that.
+	Started uint64 `json:"started,omitzero"`
 	// Path is the program file, empty when the system does not say.
 	Path string `json:"path,omitzero"`
 	// Work grows while the process does something: milliseconds of processor

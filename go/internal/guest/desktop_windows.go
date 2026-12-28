@@ -66,6 +66,9 @@ func listWindows() ([]helper.Window, error) {
 		return nil, err
 	}
 	list := []helper.Window{}
+	// The list goes from the front to the back. What is behind the desktop can't
+	// be seen, and that is where a window goes that may not come to the front.
+	behind := false
 	for _, window := range all {
 		// Every program has many windows that were never meant to be seen.
 		if !windows.IsWindowVisible(window) || isCloaked(window) {
@@ -73,8 +76,11 @@ func listWindows() ([]helper.Window, error) {
 		}
 		class := className(window)
 		switch class {
-		case "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd":
-			continue // The desktop and the taskbar.
+		case "Progman", "WorkerW":
+			behind = true
+			continue
+		case "Shell_TrayWnd", "Shell_SecondaryTrayWnd":
+			continue
 		}
 		var area struct{ left, top, right, bottom int32 }
 		if _, err := ask(procGetWindowRect, uintptr(window), pointer(&area)); err != nil {
@@ -96,7 +102,7 @@ func listWindows() ([]helper.Window, error) {
 			Class: class, Message: message,
 			ID:    strconv.FormatUint(uint64(window), 16),
 			Title: helper.Clean(windows.UTF16ToString(title), 1000), Program: programName(int(id)), Process: int(id),
-			Width: width, Height: height, Visible: small == 0,
+			Width: width, Height: height, Visible: small == 0 && !behind,
 		})
 	}
 	return list, nil
@@ -145,7 +151,7 @@ func messageIn(window windows.HWND) string {
 		windows.EnumChildWindows(window, callback, nil)
 		return nil
 	})
-	text, buttons := "", 0
+	text, buttons, drawn, strange := "", 0, false, false
 	for _, child := range children {
 		switch className(child) {
 		case "Static":
@@ -153,20 +159,26 @@ func messageIn(window windows.HWND) string {
 		case "Button":
 			// The ids of OK, Cancel, Yes and so on.
 			if id, _, _ := procGetDlgCtrlID.Call(uintptr(child)); id < 1 || id > 11 {
-				return ""
+				strange = true
 			}
 			buttons++
 		case "DirectUIHWND":
-			// The dialogs for files have more next to it.
-			if len(children) <= 12 && !strings.Contains(programName(int(windowProcess(window))), "explorer") {
-				return " "
-			}
-			return ""
+			drawn = true
+		case "CtrlNotifySink", "ScrollBar", "SysLink":
+			// These are in every newer kind of message, mostly hidden. The dialogs
+			// for files have more next to them.
 		default:
 			return ""
 		}
 	}
-	if buttons == 0 || buttons > 4 {
+	if drawn {
+		// The newer kind draws its text itself, and nobody can read it.
+		if strings.Contains(programName(int(windowProcess(window))), "explorer") {
+			return ""
+		}
+		return " "
+	}
+	if buttons == 0 || buttons > 4 || strange {
 		return ""
 	}
 	return cmp.Or(helper.Clean(text, 2000), " ")
@@ -388,6 +400,7 @@ func openTarget(target protocol.LaunchTarget, arguments []string) (int, error) {
 		show: windows.SW_SHOWNORMAL,
 	}
 	info.size = uint32(unsafe.Sizeof(info))
+	mayComeToTheFront()
 	if _, err := ask(procShellExecuteEx, pointer(&info)); err != nil {
 		return 0, protocol.Errorf("launch_failed", "Windows could not open this: %v", err)
 	}
@@ -397,6 +410,16 @@ func openTarget(target protocol.LaunchTarget, arguments []string) (int, error) {
 	id, err := windows.GetProcessId(info.process)
 	keepOpen(info.process)
 	return int(id), err
+}
+
+// mayComeToTheFront gives what is opened next the right that a click gives. Only
+// the program with the last input may pass it on, and an empty one is enough.
+// Without it the window ends up behind the desktop.
+func mayComeToTheFront() {
+	const anyProcess = ^uintptr(0)
+	input := keyboardInput{kind: 0} // The mouse, which doesn't move.
+	_, _, _ = procSendInput.Call(1, pointer(&input), unsafe.Sizeof(input))
+	_, _, _ = procAllowSetForeground.Call(anyProcess)
 }
 
 func isFullPath(path string) bool {

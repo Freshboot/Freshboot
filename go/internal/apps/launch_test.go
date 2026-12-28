@@ -64,6 +64,14 @@ func TestLaunchSaysWhatItSaw(t *testing.T) {
 			},
 			want: "unverified", message: `A window came up, but nothing says that it belongs to Joplin: "Update" of other.exe`,
 		},
+		"a program for the console": {
+			then: func(f *fake) {
+				f.later(time.Second, func() {
+					f.show(helper.Window{ID: "9", Title: "Joplin", Class: "CASCADIA_HOSTING_WINDOW_CLASS", Program: "WindowsTerminal.exe", Process: 99})
+				})
+			},
+			want: "opened", message: "Joplin",
+		},
 		"a hidden window": {
 			then: func(f *fake) { f.later(time.Second, func() { f.windows = append(f.windows, mine) }) },
 			want: "no_window", message: "It runs, but it showed no window in 60 seconds",
@@ -91,6 +99,19 @@ func TestLaunchSaysWhatItSaw(t *testing.T) {
 					f.logs = append(f.logs,
 						protocol.LogEntry{Level: "error", Source: "Application Error", Text: "Faulting application name: Joplin.exe"},
 						protocol.LogEntry{Level: "error", Source: "Application Error", Text: "Faulting application name: other.exe"})
+				})
+			},
+			want: codeCrashed, message: "It crashed right away: it used memory that does not belong to it (0xC0000005)",
+		},
+		"crashes, and its reporter's id is given again": {
+			then: func(f *fake) {
+				f.later(time.Second, func() {
+					f.processes = append(f.processes, helper.Process{ID: 11, Parent: 10, Started: 200, Path: `C:\Windows\System32\WerFault.exe`})
+				})
+				f.later(3*time.Second, func() {
+					f.end(helper.Ended{Process: 10, Name: "Joplin.exe", ExitCode: code(-1073741819), Crashed: true})
+					f.processes = slices.DeleteFunc(f.processes, func(one helper.Process) bool { return one.ID == 11 })
+					f.run(helper.Process{ID: 11, Parent: 3, Started: 300, Path: `C:\Windows\System32\svchost.exe`})
 				})
 			},
 			want: codeCrashed, message: "It crashed right away: it used memory that does not belong to it (0xC0000005)",
@@ -265,6 +286,23 @@ func TestLaunchOfAPage(t *testing.T) {
 	}
 }
 
+func TestLaunchWaitsForThePage(t *testing.T) {
+	const browser = "Mozilla Firefox"
+	for name, title := range map[string]string{"with a title": "Site - " + browser, "without one": browser} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f, m := newFake(t, protocol.Linux, answer{has: "curl", out: "200"})
+				f.later(time.Second, func() { f.show(helper.Window{ID: "1", Title: browser, Program: "firefox-esr", Process: 5}) })
+				f.later(4*time.Second, func() { f.windows[0].Title = title })
+				seen, err := m.Launch(t.Context(), protocol.LaunchParams{Target: protocol.LaunchTarget{Kind: protocol.LaunchURL, URL: "https://site.test/"}, TimeoutSeconds: 60})
+				if err != nil || seen.Outcome != protocol.Opened || seen.Window.Title != title {
+					t.Errorf("got %+v %v", seen, err)
+				}
+			})
+		})
+	}
+}
+
 func TestLaunchEndsWithTheMachine(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f, m := newFake(t, protocol.Windows)
@@ -284,6 +322,7 @@ func TestUninstall(t *testing.T) {
 		Remove: `"` + joplin.Folder + `\Uninstall Joplin.exe" /currentuser`,
 	}
 	gone := func(f *fake) { f.apps = nil }
+	codium := helper.App{Kind: helper.AppMenu, ID: "codium", Name: "VSCodium", Folder: `C:\Users\user\VSCodium`, Path: `C:\Users\user\VSCodium\VSCodium.exe`}
 	linux := helper.App{Kind: helper.AppMenu, ID: "gedit", Name: "gedit", File: "/usr/share/applications/gedit.desktop"}
 	for name, test := range map[string]struct {
 		family  string
@@ -296,6 +335,26 @@ func TestUninstall(t *testing.T) {
 		"nsis": {
 			family: protocol.Windows, has: []helper.App{joplin, listed}, app: joplin.ID,
 			answers: []answer{{has: "findstr"}, {has: "Uninstall Joplin.exe", then: gone}}, line: `user: "` + joplin.Folder + `\Uninstall Joplin.exe" /currentuser /S`,
+		},
+		"inno, while it is open": {
+			family: protocol.Windows, app: codium.ID,
+			has: []helper.App{codium, {Kind: helper.AppPackage, ID: `user\codium`, Name: "VSCodium (User)", Folder: codium.Folder, Quietly: true, Remove: `"` + codium.Folder + `\unins000.exe" /SILENT`}},
+			answers: []answer{
+				{has: "taskkill.exe /PID 7", then: func(f *fake) { f.processes = nil }},
+				{has: "/VERYSILENT /SUPPRESSMSGBOXES", then: func(f *fake) {
+					if len(f.processes) == 0 {
+						gone(f)
+					}
+				}},
+			},
+		},
+		"another name": {
+			family: protocol.Windows, app: "7zFM",
+			has: []helper.App{
+				{Kind: helper.AppMenu, ID: "7zFM", Name: "7-Zip File Manager", Path: `C:\Program Files\7-Zip\7zFM.exe`},
+				{Kind: helper.AppPackage, ID: `machine\{1}`, Name: "7-Zip 26.06 (x64 edition)", Remove: "msiexec.exe /X{1} /qn"},
+			},
+			answers: []answer{{has: "/X{1}", then: gone}}, line: "admin: msiexec.exe /X{1} /qn",
 		},
 		"still there": {
 			family: protocol.Windows, has: []helper.App{joplin, listed}, app: joplin.ID,
@@ -335,6 +394,7 @@ func TestUninstall(t *testing.T) {
 					t.Fatal(err)
 				}
 				f.apps = test.has
+				f.processes = []helper.Process{{ID: 7, Path: codium.Path}}
 				_, err := m.Uninstall(t.Context(), protocol.UninstallParams{App: test.app, TimeoutSeconds: 300})
 				if test.want == "" && err != nil || test.want != "" && problem(t, err).Message != test.want {
 					t.Errorf("got %v\nwant %s\n%s", err, test.want, strings.Join(all(f), "\n"))

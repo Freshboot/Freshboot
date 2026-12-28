@@ -73,7 +73,7 @@ func (tree) close() {}
 // new child can appear in between.
 func (t tree) kill() {
 	root := int(t)
-	family := map[int]process{root: {Process: helper.Process{ID: root}}}
+	family := map[int]helper.Process{root: {ID: root}}
 	for range 3 {
 		all, err := snapshot()
 		if err == nil {

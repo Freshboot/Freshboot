@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -347,18 +348,18 @@ func (a *attention) look(ctx context.Context) (title string, waits bool) {
 	if err != nil {
 		return "", false // A system that can't tell. The time limit is left.
 	}
-	members := family(processes, func(one helper.Process) bool {
+	members := family(processes, nil, func(one helper.Process) bool {
 		return samePath(one.Path, a.job.program) || a.job.worker != "" && strings.EqualFold(one.Name, a.job.worker)
 	})
 	var work int64
 	for _, one := range processes {
-		if members[one.ID] {
+		if _, ours := members[one.ID]; ours {
 			work += one.Work
 		}
 	}
 	shown := ""
 	for _, window := range windows {
-		if window.Visible && !a.before[window.ID] && members[window.Process] {
+		if _, ours := members[window.Process]; ours && window.Visible && !a.before[window.ID] {
 			title = window.Title
 			if strings.TrimSpace(window.Message) != "" {
 				title = strings.TrimSpace(window.Title + ": " + window.Message)
@@ -376,18 +377,29 @@ func (a *attention) look(ctx context.Context) (title string, waits bool) {
 }
 
 // family gives the processes that fit, with everything they started.
-func family(all []helper.Process, fits func(helper.Process) bool) map[int]bool {
-	members := map[int]bool{}
+// Known are the ones from an earlier look, also those that are gone. It maps
+// ids to start times, because systems soon give an id to somebody else.
+func family(all []helper.Process, known map[int]uint64, fits func(helper.Process) bool) map[int]uint64 {
+	members := maps.Clone(known)
+	if members == nil {
+		members = map[int]uint64{}
+	}
 	for _, one := range all {
-		if one.ID != 0 && fits(one) {
-			members[one.ID] = true
+		if started, was := members[one.ID]; was && started != 0 && one.Started != 0 && started != one.Started {
+			delete(members, one.ID)
+		}
+		if _, was := members[one.ID]; one.ID != 0 && (was || fits(one)) {
+			members[one.ID] = max(members[one.ID], one.Started)
 		}
 	}
 	for grown := true; grown; {
 		grown = false
 		for _, one := range all {
-			if !members[one.ID] && one.ID != one.Parent && members[one.Parent] {
-				members[one.ID] = true
+			if _, was := members[one.ID]; was {
+				continue
+			}
+			if parent, ours := members[one.Parent]; ours && one.ID != one.Parent && one.Started >= parent {
+				members[one.ID] = one.Started
 				grown = true
 			}
 		}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -83,11 +84,12 @@ func (m *Machine) owner(all []helper.App, app helper.App) (helper.App, bool) {
 	m.mu.Lock()
 	news := added(all, m.clean)
 	m.mu.Unlock()
-	best, most := helper.App{}, 0
+	best, most, last, count := helper.App{}, 0, helper.App{}, 0
 	for _, one := range news {
 		if one.Kind != helper.AppPackage || one.Hidden && !strings.Contains(app.ID, "!") {
 			continue
 		}
+		last, count = one, count+1
 		score := 0
 		parts := strings.Split(one.ID, "_")
 		family, _, packaged := strings.Cut(app.ID, "!")
@@ -105,8 +107,41 @@ func (m *Machine) owner(all []helper.App, app helper.App) (helper.App, bool) {
 			best, most = one, score
 		}
 	}
+	if most == 0 && count == 1 {
+		return last, true // Nothing else was installed, so it brought this one.
+	}
 	return best, most > 0
 }
+
+// closeFirst asks an app that is open to close, as people do before they
+// uninstall it. Many uninstallers wait for that and say nothing.
+func (m *Machine) closeFirst(ctx context.Context, app, entry helper.App) error {
+	open := func() (ids []string, err error) {
+		all, err := m.helper.Processes(ctx)
+		for _, one := range all {
+			if samePath(one.Path, app.Path) || inside(one.Path, app.Folder) || inside(one.Path, entry.Folder) {
+				ids = append(ids, "/PID "+strconv.Itoa(one.ID))
+			}
+		}
+		return ids[:min(len(ids), 100)], err
+	}
+	ids, err := open()
+	if err != nil || len(ids) == 0 {
+		return err
+	}
+	m.say("info", "Closing %s first", app.Name)
+	// Without /F it is what a click on the X does.
+	_, _ = m.quietly(ctx, `C:\Windows\System32\taskkill.exe `+strings.Join(ids, " "), protocol.AsUser)
+	for end := time.Now().Add(m.pace.idle); err == nil && len(ids) > 0 && time.Now().Before(end); ids, err = open() {
+		if err := pause(ctx, m.pace.look); err != nil {
+			return err
+		}
+	}
+	return err
+}
+
+// inno is the name of an uninstaller of Inno Setup.
+var inno = regexp.MustCompile(`(?i)\\unins\d{3}\.exe$`)
 
 // inside says if a path of Windows is somewhere in a folder.
 func inside(path, folder string) bool {
@@ -119,6 +154,9 @@ func (m *Machine) removeWindows(ctx context.Context, all []helper.App, app helpe
 	if !found {
 		return entry, 0, failed(codeRemove, nil, "Windows does not list %s with the installed apps, so it can't be uninstalled", app.Name)
 	}
+	if err := m.closeFirst(ctx, app, entry); err != nil {
+		return entry, 0, err
+	}
 	work := job{line: entry.Remove, as: protocol.AsUser, program: programIn(entry.Remove), direct: true}
 	if strings.HasPrefix(entry.ID, "machine") {
 		work.as = protocol.AsAdmin
@@ -129,6 +167,9 @@ func (m *Machine) removeWindows(ctx context.Context, all []helper.App, app helpe
 		work.line, work.program = powershell(script), ""
 	case strings.HasPrefix(entry.Remove, "msiexec.exe "):
 		work.program, work.worker = "", "msiexec.exe"
+	case inno.MatchString(work.program):
+		// What it lists itself still asks questions.
+		work.line = quoted(work.program) + " /VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
 	case !entry.Quietly:
 		// NSIS is the one that often does not say how to do it quietly.
 		if _, err := m.quietly(ctx, `C:\Windows\System32\findstr.exe /M /C:Nullsoft `+quoted(work.program), protocol.AsAdmin); err == nil {

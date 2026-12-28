@@ -302,7 +302,7 @@ jobs:
       - name: Install a small desktop
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends openbox x11-xserver-utils xterm xvfb
+          sudo apt-get install --yes --no-install-recommends libglib2.0-bin openbox x11-xserver-utils xterm xvfb
 
       - name: Test with everything installed
         run: scripts/test-helper-linux.sh installed

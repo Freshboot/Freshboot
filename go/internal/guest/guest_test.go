@@ -317,7 +317,7 @@ func waitGone(t *testing.T, id int) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.ContainsFunc(all, func(one process) bool { return one.ID == id }) {
+		if !slices.ContainsFunc(all, func(one helper.Process) bool { return one.ID == id }) {
 			return
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -567,6 +567,7 @@ func TestWatch(t *testing.T) {
 		t.Errorf("crashed program: %+v", root)
 	}
 	t.Logf("crash: %+v", root)
+	waitGone(t, id) // Even while we have it open.
 	id = startShell(t, onSystem("sleep 1; (exit 5); sleep 1; exit 4", "ping -n 3 127.0.0.1 >nul & exit 4"))
 	seen := watch(id)
 	if root := seen["root"]; root.ExitCode == nil || *root.ExitCode != 4 || root.Crashed {

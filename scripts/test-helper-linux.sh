@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the tests of the helper that need root and a desktop, on a hidden X
-# server. Needs xvfb, openbox and xterm. "installed" also installs the service on
+# server. Needs gio, xvfb, openbox and xterm. "installed" also installs the service on
 # this computer and gives it a new name and time, so only use it on a throwaway one.
 set -euo pipefail
 cd "$(dirname "$0")/../go"

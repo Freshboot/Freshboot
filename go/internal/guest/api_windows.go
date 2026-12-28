@@ -28,6 +28,7 @@ var (
 	procGetClipboardData     = user32.NewProc("GetClipboardData")
 	procSetClipboardData     = user32.NewProc("SetClipboardData")
 	procSendInput            = user32.NewProc("SendInput")
+	procAllowSetForeground   = user32.NewProc("AllowSetForegroundWindow")
 	procSendMessageTimeout   = user32.NewProc("SendMessageTimeoutW")
 	procEnumDisplaySettings  = user32.NewProc("EnumDisplaySettingsW")
 	procChangeDisplaySetting = user32.NewProc("ChangeDisplaySettingsExW")

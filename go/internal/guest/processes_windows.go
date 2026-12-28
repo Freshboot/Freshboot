@@ -14,19 +14,23 @@ import (
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
 )
 
-func snapshot() ([]process, error) {
+func snapshot() ([]helper.Process, error) {
 	list, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = windows.CloseHandle(list) }()
 	entry := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
-	var all []process
+	var all []helper.Process
 	for err = windows.Process32First(list, &entry); err == nil; err = windows.Process32Next(list, &entry) {
-		all = append(all, process{helper.Process{
+		// One that ended stays in the list as long as anybody has it open.
+		if entry.Threads == 0 && entry.ProcessID != 0 {
+			continue
+		}
+		all = append(all, helper.Process{
 			ID: int(entry.ProcessID), Parent: int(entry.ParentProcessID),
-			Name: helper.Clean(windows.UTF16ToString(entry.ExeFile[:]), 256),
-		}, startTime(entry.ProcessID)})
+			Name: helper.Clean(windows.UTF16ToString(entry.ExeFile[:]), 256), Started: startTime(entry.ProcessID),
+		})
 	}
 	if !errors.Is(err, windows.ERROR_NO_MORE_FILES) {
 		return nil, err
@@ -120,8 +124,8 @@ func watchProcess(c *call) (any, error) {
 		return nil, err
 	}
 	c.listen()
-	family := map[int]process{params.Process: {
-		helper.Process{ID: params.Process, Name: handleName(root)}, startTime(uint32(params.Process)),
+	family := map[int]helper.Process{params.Process: {
+		ID: params.Process, Name: handleName(root), Started: startTime(uint32(params.Process)),
 	}}
 	running := map[int]windows.Handle{params.Process: root}
 	defer func() {

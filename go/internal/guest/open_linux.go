@@ -132,7 +132,13 @@ func launch(line []string) (int, error) {
 			// An app that was already running took over, or the system starts it
 			// later. Nobody says which one.
 			time.Sleep(100 * time.Millisecond)
-			return findTagged(tag, command.Process.Pid), nil
+			app := findTagged(tag, command.Process.Pid)
+			if app == 0 && line[0] == "gio" {
+				// It starts apps itself, so this one has ended already. The recorder
+				// knows how.
+				return command.Process.Pid, nil
+			}
+			return app, nil
 		}
 	}
 	return 0, nil
@@ -146,7 +152,7 @@ func findTagged(tag string, launcher int) int {
 		return 0
 	}
 	tagged := []byte(openTag + "=" + tag)
-	first := process{}
+	first := helper.Process{}
 	for _, one := range all {
 		if one.ID == launcher || one.Name == "gio" || one.Name == "gapplication" || strings.HasPrefix(one.Name, "gio-launch") ||
 			strings.HasPrefix(one.Name, "xdg-") || strings.HasPrefix(one.Name, "exo-") || strings.HasPrefix(one.Name, "kde-") {
@@ -160,7 +166,7 @@ func findTagged(tag string, launcher int) int {
 		if one.Parent == launcher && isShortTool(one.Name) {
 			continue
 		}
-		if first.ID == 0 || one.started < first.started || one.started == first.started && one.ID < first.ID {
+		if first.ID == 0 || one.Started < first.Started || one.Started == first.Started && one.ID < first.ID {
 			first = one
 		}
 	}

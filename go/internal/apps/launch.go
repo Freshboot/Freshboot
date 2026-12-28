@@ -28,10 +28,10 @@ type launch struct {
 	// before are the windows that were there already.
 	before map[string]bool
 	// members are all processes of the app that were ever seen, also when the one
-	// that started them is gone.
-	members map[int]bool
+	// that started them is gone. Both have the start times.
+	members map[int]uint64
 	// running are the processes from before.
-	running map[int]bool
+	running map[int]uint64
 
 	mu       sync.Mutex
 	watching map[int]bool
@@ -44,7 +44,7 @@ type launch struct {
 func (m *Machine) Launch(ctx context.Context, options protocol.LaunchParams) (none host.Seen, err error) {
 	l := &launch{
 		Machine: m, began: time.Now().Add(-time.Second), limit: time.Duration(max(1, options.TimeoutSeconds)) * time.Second,
-		before: map[string]bool{}, members: map[int]bool{}, running: map[int]bool{}, watching: map[int]bool{}, changed: make(chan struct{}, 1),
+		before: map[string]bool{}, members: map[int]uint64{}, running: map[int]uint64{}, watching: map[int]bool{}, changed: make(chan struct{}, 1),
 	}
 	target := l.subject(ctx, options.Target)
 	windows, err := m.helper.Windows(ctx)
@@ -60,7 +60,7 @@ func (m *Machine) Launch(ctx context.Context, options protocol.LaunchParams) (no
 		return none, err
 	}
 	for _, one := range processes {
-		l.running[one.ID] = true
+		l.running[one.ID] = one.Started
 	}
 	page := make(chan error, 1)
 	if l.url {
@@ -177,7 +177,9 @@ func (l *launch) follow(life context.Context, process int) {
 		return
 	}
 	l.watching[process] = true
-	l.members[process] = true
+	if _, known := l.members[process]; !known {
+		l.members[process] = 0 // The next look tells the time.
+	}
 	l.left++
 	go func() {
 		err := l.helper.Watch(life, process, func(ended helper.Ended) {
@@ -260,15 +262,18 @@ func (l *launch) grow(ctx, life context.Context) error {
 	known := maps.Clone(l.members)
 	nobody := l.left == 0
 	l.mu.Unlock()
-	mine := family(all, func(one helper.Process) bool { return known[one.ID] || !l.url && l.within(one.Path) })
+	mine := family(all, known, func(one helper.Process) bool { return !l.url && l.within(one.Path) })
 	next := 0
 	for _, one := range all {
-		if mine[one.ID] && !mine[one.Parent] && !l.running[one.ID] && next == 0 {
+		_, ours := mine[one.ID]
+		_, below := mine[one.Parent]
+		before, was := l.running[one.ID]
+		if ours && !below && (!was || before != one.Started) && next == 0 {
 			next = one.ID
 		}
 	}
 	l.mu.Lock()
-	maps.Copy(l.members, mine)
+	l.members = mine
 	l.mu.Unlock()
 	if nobody && next != 0 {
 		l.follow(life, next)
@@ -278,13 +283,19 @@ func (l *launch) grow(ctx, life context.Context) error {
 
 var browsers = []string{"edge", "firefox", "chrom", "epiphany", "falkon", "konqueror", "brave", "opera", "vivaldi"}
 
+// noPage is true for the title of a browser that shows no page yet.
+func noPage(title string) bool {
+	title = strings.ToLower(strings.TrimSpace(title))
+	return title == "" || title == "firefox" || title == "mozilla firefox" || strings.HasPrefix(title, "new tab") || strings.HasPrefix(title, "untitled") || strings.HasPrefix(title, "about:blank")
+}
+
 // belongs says if a window is one of the app. Nothing is guessed here: without
 // a tie to the app the answer is no.
 func (l *launch) belongs(window helper.Window) bool {
 	l.mu.Lock()
-	member := window.Process != 0 && l.members[window.Process]
+	_, member := l.members[window.Process]
 	l.mu.Unlock()
-	if member {
+	if member && window.Process != 0 {
 		return true
 	}
 	program, class := strings.ToLower(window.Program), strings.ToLower(window.Class)
@@ -293,9 +304,11 @@ func (l *launch) belongs(window helper.Window) bool {
 	}
 	file := baseName(l.app.Path)
 	if l.windows() {
-		// A console program has the window of the terminal, with its path on it.
+		// A console program has the window of the terminal, with its path on it or
+		// the name it has in the start menu.
 		console := class == "consolewindowclass" || class == "cascadia_hosting_window_class"
-		return console && file != "" && strings.Contains(strings.ToLower(window.Title), strings.ToLower(file))
+		return console && (file != "" && strings.Contains(strings.ToLower(window.Title), strings.ToLower(file)) ||
+			l.app.Name != "" && strings.EqualFold(window.Title, l.app.Name))
 	}
 	// The class is the id of the app in the menu, or the name of its program.
 	id := strings.ToLower(l.app.ID)
@@ -313,7 +326,7 @@ func (l *launch) wait(ctx, life context.Context, cantTell bool) (none host.Seen,
 		go func() { lost <- l.helper.WatchWindows(look, newest(lists)) }()
 	}
 	var windows []helper.Window
-	var boxAt, strangeAt, overAt time.Time
+	var boxAt, strangeAt, overAt, blankAt time.Time
 	tick := time.NewTicker(l.pace.look)
 	defer tick.Stop()
 	for {
@@ -332,7 +345,7 @@ func (l *launch) wait(ctx, life context.Context, cantTell bool) (none host.Seen,
 		if err := l.grow(ctx, life); err != nil {
 			return none, err
 		}
-		var box, stranger, old *helper.Window
+		var box, stranger, old, blank *helper.Window
 		for _, window := range windows {
 			mine := l.belongs(window)
 			switch {
@@ -341,6 +354,8 @@ func (l *launch) wait(ctx, life context.Context, cantTell bool) (none host.Seen,
 				if mine {
 					old = &window
 				}
+			case mine && l.url && noPage(window.Title):
+				blank = &window
 			case mine && window.Message == "":
 				return opened(window), nil
 			case mine:
@@ -350,6 +365,13 @@ func (l *launch) wait(ctx, life context.Context, cantTell bool) (none host.Seen,
 			}
 		}
 		now := time.Now()
+		if blank != nil {
+			// The page may have no title.
+			if blankAt = since(blankAt, now); now.Sub(blankAt) >= l.pace.handover {
+				return opened(*blank), nil
+			}
+			continue
+		}
 		over := l.over()
 		if over {
 			// The answer of the last look may be older than the end.
