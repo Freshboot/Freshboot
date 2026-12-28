@@ -135,6 +135,8 @@ function archScore(arch: Arch | null, family: Family): number | null {
   if (arch === null) return 2;
   // Windows runs 32 bit programs, the others need more for that.
   if (arch === "x86") return family === "windows" ? -20 : null;
+  // Our phones translate 64 bit ARM, and nothing older.
+  if (arch === "arm64" && family === "android") return -20;
   return goodArch[arch] ?? null;
 }
 
@@ -217,6 +219,8 @@ const archWords: Partial<Record<Arch, string>> = {
   x86_64: " for 64 bit",
   x86: " for 32 bit",
   universal: " for every processor",
+  // Only Android takes these.
+  arm64: " for ARM, which our phones translate",
 };
 
 function explain(best: Candidate, others: Candidate[], family: Family): string {

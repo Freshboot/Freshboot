@@ -80,6 +80,24 @@ describe("what is never chosen", () => {
   });
 });
 
+describe("phones", () => {
+  const phone = (...names: string[]) => picks(names, ["android-17-phone"])[0];
+
+  it("takes an app for 64 bit ARM when there is nothing better", () => {
+    expect(phone("app-arm64-v8a.apk", "app-armeabi-v7a.apk")).toMatchObject({
+      file: "app-arm64-v8a.apk",
+      why: "An Android package for ARM, which our phones translate, the only file that works on Android",
+    });
+    expect(phone("app-arm64-v8a.apk", "app-x86_64.apk")?.file).toBe(
+      "app-x86_64.apk",
+    );
+  });
+
+  it("takes nothing for 32 bit ARM", () => {
+    expect(phone("app-armeabi-v7a.apk")?.file).toBeNull();
+  });
+});
+
 describe("rules and choices", () => {
   const files = [
     "app-1.0.0-setup.exe",
