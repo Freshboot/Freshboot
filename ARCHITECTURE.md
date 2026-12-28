@@ -1164,6 +1164,7 @@ Everything a machine sends is hostile input. So is everything a person types, a 
 - A machine can read split horizon names (a name that answers differently by who asks) through the host's resolver, since the host looks names up for it. Only the address is used to decide anything; the name is only shown.
 - On a host shared by several people, a build of a private app is cached on that host (`/data/cache`) so the next machine opens faster. Anyone who can open a machine on that host could install that build. Do not put private builds on a host open to others.
 - Development mode (`FRESHBOOT_DEV`) turns off sign in and makes everyone an admin, with only a log warning. It is for local work, never for a reachable server.
+- System source downloads are checked against a checksum before use. Windows and the Android images have the checksum pinned in the catalog; Ubuntu and Fedora fetch a checksum list and verify its publisher GPG signature against a pinned key. Debian's cloud images publish only a checksum list over HTTPS with no GPG signature, so a Debian build trusts the TLS connection to cloud.debian.org for that list. QEMU and ffmpeg are built from pinned, checksummed source tarballs; base images are pinned by digest.
 
 ## The container
 
