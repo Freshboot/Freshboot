@@ -142,6 +142,10 @@ var (
 		`windows\\(?:system32\\wdi|inf\\wmiaprpl|debug)(?:\\|$)`, `windows\\system32\\perf(?:[ch][0-9]+\.dat|stringbackup\.ini)$`,
 		// Only the apps that are a part of Windows have this publisher.
 		`users\\[^\\]+\\appdata\\local\\packages\\(?:[^\\]+_cw5n1h2txyewy|microsoft\.windowsstore_8wekyb3d8bbwe)(?:\\|$)`,
+		// The registry of an app from the store and the folders it gets for its own
+		// settings. Windows makes them when the app starts for the first time.
+		`(?:users\\[^\\]+\\appdata\\local\\packages\\[^\\]+|programdata\\packages\\[^\\]+\\[^\\]+)\\systemappdata(?:\\|$)`,
+		`users\\[^\\]+\\appdata\\local\\packages\\[^\\]+\\localcache\\(?:local|roaming)(?:\\microsoft(?:\\windows(?:\\start menu(?:\\programs)?)?)?)?$`,
 		`users\\[^\\]+\\appdata\\locallow\\microsoft\\cryptneturlcache(?:\\|$)`,
 		`users\\[^\\]+\\appdata\\local\\microsoft\\windows\\powershell\\startupprofiledata[^\\]*$`,
 		`windows\\syswow64\\config(?:\\|$)`, `windows\\systemtemp(?:\\|$)`, `windows\\inf\\[^\\]*(?:\.log|\.pnf)$`,

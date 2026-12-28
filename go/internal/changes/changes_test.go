@@ -245,7 +245,12 @@ func TestFilesOfTheSystem(t *testing.T) {
 		"/var/lib/AccountsService/users/user": System,
 		`C:\Users\User\AppData\Local\Packages\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\LocalState\x`: System,
 		`C:\Users\User\AppData\Local\Packages\Microsoft.PowerShell_8wekyb3d8bbwe\LocalState\x`:        "",
-		`C:\Windows\System32\perfc009.dat`: System, `C:\Windows\System32\performer.dll`: "",
+		`C:\Users\User\AppData\Local\Packages\App_1\SystemAppData\Helium\User.dat`:                    System,
+		`C:\ProgramData\Packages\App_1\S-1-5-21\SystemAppData\Helium`:                                 System,
+		`C:\Users\User\AppData\Local\Packages\App_1\LocalCache\Roaming\Microsoft\Windows\Start Menu`:  System,
+		`C:\Users\User\AppData\Local\Packages\App_1\LocalCache\Roaming\App`:                           "",
+		`C:\Users\User\AppData\Local\Packages\App_1\LocalCache\Local\file`:                            "",
+		`C:\Windows\System32\perfc009.dat`:                                                            System, `C:\Windows\System32\performer.dll`: "",
 	} {
 		found := compare(t, nil, []inventory.Item{item(inventory.File, name)})
 		Hide(found, nil, "FB-1", nil)
