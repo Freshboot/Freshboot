@@ -10,10 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/dialog";
+import { ErrorLine } from "@/components/form-row";
 import { Select } from "@/components/select";
+import { live } from "@/data/live";
 import { errorText } from "@/lib/errors";
 import { navigate } from "@/lib/router";
-import { buildHosts, gigabytes } from "@/lib/systems";
+import { buildHosts, gigabytes, lowDisk } from "@/lib/systems";
 import type { SystemOffer } from "@/types/tests";
 import { startBuild, systemPath } from "./api";
 import { LicenseRows } from "./LicenseRows";
@@ -41,11 +43,13 @@ function BuildForm({
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [choice, setChoice] = useState(NO_CHOICE);
+  const known = live.use(({ hosts }) => hosts);
   const all = chosen === ALL && hosts.length > 1;
   const host = hosts.find(({ id }) => id === chosen) ?? hosts[0];
   const open = accepted ? openLicenses([system], accepted) : null;
   const isWindows = system.family === "windows";
   const source = isWindows ? sourceOf(choice) : undefined;
+  const tight = lowDisk(system, all ? hosts : host ? [host] : [], known);
   const ready =
     host && source !== null && open?.every((license) => checked.has(license));
 
@@ -95,6 +99,11 @@ function BuildForm({
         />
       )}
       {!host && <p className="text-fg-dim">{t("build.noHost")}</p>}
+      {tight.map(({ id, name, free }) => (
+        <ErrorLine key={id}>
+          {t("build.lowDisk", { name, gb: gigabytes(free) })}
+        </ErrorLine>
+      ))}
       {host && isWindows && (
         // A file of one host is not on another.
         <WindowsSource

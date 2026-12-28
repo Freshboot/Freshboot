@@ -1,4 +1,5 @@
 import { live } from "@/data/live";
+import type { Host } from "@/types/api";
 import type { SystemOffer } from "@/types/tests";
 
 export type Readiness =
@@ -28,6 +29,18 @@ export const gigabytes = (mb: number) => Math.round(mb / 1024);
 /** The hosts that can start building it now. */
 export const buildHosts = ({ hosts }: SystemOffer) =>
   hosts.filter((host) => host.connected && !host.build);
+
+/** The free disk in MB, for each host that has too little to build it. The host
+ * checks it again when it starts. */
+export const lowDisk = (
+  { buildMb = 0 }: Pick<SystemOffer, "buildMb">,
+  on: SystemHost[],
+  known: Host[] | null,
+) =>
+  on.flatMap(({ id, name }) => {
+    const free = known?.find((host) => host.id === id)?.health?.diskFreeMb;
+    return free !== undefined && free < buildMb ? [{ id, name, free }] : [];
+  });
 
 /** Whole days until a time, 0 when it is over. */
 export const daysLeft = (time: string) =>

@@ -98,6 +98,9 @@ test("a failed build says why and can be tried again", async ({ page }) => {
 });
 
 test("a license is asked for once, with who and when", async ({ page }) => {
+  await page.goto("/systems/windows-11");
+  await expect(page.getByText("Not built yet")).toBeVisible();
+  await expect(log(page)).toHaveCount(0);
   await page.goto("/tests/new");
   await page.getByRole("button", { name: "Build Windows 11" }).click();
   const dialog = page.getByRole("dialog", { name: "Build Windows 11" });

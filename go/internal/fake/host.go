@@ -227,7 +227,10 @@ func (b *builder) Log(system protocol.SystemID, from int64) (protocol.SystemsLog
 	b.mu.Lock()
 	all, found := b.logs[system]
 	b.mu.Unlock()
-	if !found && !b.empty {
+	if !found && b.empty {
+		return protocol.SystemsLogResult{Next: from}, protocol.Errorf(protocol.CodeNotFound, "Nothing was built yet")
+	}
+	if !found {
 		for _, step := range buildSteps {
 			all += step.message + "\n"
 		}

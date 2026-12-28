@@ -1671,6 +1671,7 @@
     "title": "Build {{name}}",
     "hint": "Freshboot downloads it from its maker and sets it up. This takes a while",
     "hintDisk": "Freshboot downloads it from its maker and sets it up. This takes a while and needs up to {{gb}} GB of free disk",
+    "lowDisk": "{{name}} has only {{gb}} GB free",
     "host": "Host",
     "noHost": "No host can build it right now",
     "start": "Build",

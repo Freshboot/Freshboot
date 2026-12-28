@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CodePreview } from "@/components/pane";
-import { get } from "@/lib/api";
+import { get, RequestFailed } from "@/lib/api";
 import { SystemLog } from "@/types/systems";
 import { logPath } from "./api";
 
@@ -9,9 +9,11 @@ const EVERY_MS = 2000;
 /** The newest part is kept, a build writes a lot. */
 const KEPT = 100_000;
 
-/** The log of the last build, following it while it runs. */
+/** The log of the last build, following it while it runs. Null while it loads,
+ * false when nothing was ever built. */
 function useLog(host: string, system: string, running: boolean) {
   const [text, setText] = useState<string | null>(null);
+  const [none, setNone] = useState(false);
   const next = useRef(0);
   useEffect(() => {
     const load = new AbortController();
@@ -26,12 +28,15 @@ function useLog(host: string, system: string, running: boolean) {
           load.signal,
         );
         next.current = part.next;
+        setNone(false);
         more = part.next > asked && part.text.length > 0;
         setText((old) =>
           ((part.from < asked ? "" : (old ?? "")) + part.text).slice(-KEPT),
         );
-      } catch {
+      } catch (problem) {
         // A host that is away is asked again.
+        if (load.signal.aborted) return;
+        setNone(problem instanceof RequestFailed && problem.status === 404);
       }
       if (load.signal.aborted) return;
       if (running) timer = setTimeout(() => void read(), EVERY_MS);
@@ -43,7 +48,7 @@ function useLog(host: string, system: string, running: boolean) {
       clearTimeout(timer);
     };
   }, [host, system, running]);
-  return text;
+  return none ? false : text;
 }
 
 export function BuildLog({
@@ -64,6 +69,7 @@ export function BuildLog({
     const box = ref.current;
     if (box && follow.current) box.scrollTop = box.scrollHeight;
   }, [text]);
+  if (text === false) return null;
   return (
     <div className="flex flex-col gap-1">
       <h3 className="font-strong">{t("build.log")}</h3>
