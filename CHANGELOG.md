@@ -46,6 +46,10 @@
 - API keys with a role, an end date and allowed addresses
 - Audit log of every change, which shows when somebody tampered with it
 - API with an OpenAPI description at `/api/v1/openapi.json`
+- The `freshboot` command line tool for Linux, macOS and Windows: add builds, open tests, wait for them with exit codes and JUnit results for CI, and use machines from a terminal
+- Sign in the command line tool by approving a short code in the browser, without copying a key
+- Your own server offers the matching command line tool at `/downloads`
+- Scripts can wait for a test with one request, and sending it again with the same key never opens it twice
 - Tests: open several systems at once, add more later, run the same again. A test stays with a timeline after its machines are closed
 - Machines wait in line when there is no room and show their place and the reason
 - Machines keep running when the server restarts

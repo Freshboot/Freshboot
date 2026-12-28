@@ -115,6 +115,18 @@ jobs:
       - name: Build every program
         run: npm run build:go -- --all
 
+      # A release has these files. Until then they are here to try.
+      - name: Keep the command line tool
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: command-line-tool
+          path: |
+            go/bin/freshboot-linux-*
+            go/bin/freshboot-darwin-*
+            go/bin/freshboot-windows-*
+          if-no-files-found: error
+          retention-days: 14
+
       - *install
 
       # Here because it needs both Node and Go.
@@ -278,6 +290,7 @@ jobs:
         image,
         helper-linux,
         helper-windows,
+        tool,
         e2e,
         workflow-lint,
         supply-chain,
@@ -337,6 +350,40 @@ jobs:
         env:
           FRESHBOOT_TEST_INSTALL: ${{ github.workspace }}\out\freshboot-helper.exe
         run: go test -v -timeout 3m ./internal/helper ./internal/guest
+
+  # On Linux the Go and browser test jobs run the same tests.
+  tool:
+    name: Command line tool on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            runner: macos-26
+          - name: Windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *node
+      - *go
+      - *install
+
+      - name: Test the tool
+        working-directory: go
+        run: go test ./cmd/freshboot
+
+      - name: Build the fake host
+        run: node scripts/build-go.mjs freshboot-host
+
+      - name: Install the browser
+        run: npx playwright install chromium
+
+      - name: Test against the server with the fake host
+        run: npx playwright test -c e2e/playwright.config.ts --project=chromium tool.spec.ts
 
   e2e:
     name: Browser tests

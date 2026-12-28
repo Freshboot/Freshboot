@@ -667,6 +667,7 @@ A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fe
 ### Adding
 
 `POST /api/v1/builds` takes uploads or a link, so whatever a person drops or types goes to one place.
+A script can also give `name`, which adds to your app of that name or makes one, and `version` for files that don't say it.
 
 - A file goes up first: `POST /api/v1/app-uploads`, then pieces of at most 8 MB with `PUT /api/v1/app-uploads/:id?offset=N`. What arrived stays, so a cut upload asks where it is and goes on. An upload nobody goes on with is deleted after a day.
 - A Windows ISO goes up the same way, started by an admin with `POST /api/v1/iso-uploads`. `POST /api/v1/iso-uploads/:id` makes what arrived an upload like any other, and its id is the `source.upload` of a build. It does not count as app storage.
@@ -878,6 +879,9 @@ Everything is under `/api/v1`. The UI has no other way in, so whatever the UI ca
 - An answer that is not a 2xx has the body `{"error":{"code":"…","message":"…"}}`. In code, throw a `Problem`.
 - Lists take `limit` and `cursor` and answer `{"items":[…],"next":"…"}`. `next` is null on the last page. A cursor is opaque.
 - Times are ISO 8601 with a zone, sizes are in bytes unless the name says `Mb`, durations end in `Seconds` or `Ms`.
+- Every answer under `/api` has the header `X-Freshboot-Version`.
+- `POST /api/v1/tests` takes an `Idempotency-Key` header. The same key from the same person gives the test it made the first time, and a different body with it is a conflict.
+- `GET /api/v1/tests/:id/wait` is a long poll, so a script needs no loop of its own. It answers when every machine is good or one went wrong (`until=opened`), or when none is still working (`until=settled`), and after `timeout` seconds at the latest. `apps/outcomes.ts` says how each machine did: `opened`, `ready` when there was nothing to open, `install_failed`, `crashed`, `not_opened`, `timed_out`, `problem`, `closed` or `working`. The test gets the worst of them.
 - Sockets for browsers are under `/ws/v1`. A socket with an `Origin` of another page is refused.
 
 ### Who may do what
@@ -907,6 +911,17 @@ Everything is under `/api/v1`. The UI has no other way in, so whatever the UI ca
 - Each event says who may get it, and that is asked again for what a browser missed.
 - The stream ends when the session or key ends or its role changes. The browser comes back and is asked again who it is.
 
+## Command line tool
+
+`go/cmd/freshboot` is one static program for Linux, macOS and Windows that only uses the API. The image has all six builds and the server offers them without sign in at `GET /api/v1/downloads` and `/downloads/:file`, so people get the version that fits their server.
+
+- `login` asks for a code (`POST /api/v1/auth/tool-logins`), the person checks it on `/approve` and approves it, and the tool picks up a new API key once with its secret (`POST /api/v1/auth/tool-key`). Codes live 10 minutes and only in memory.
+- The key is in `freshboot/config.json` in the config folder of the user, readable only by them. It is only sent to the server it was made for. `FRESHBOOT_URL` and `FRESHBOOT_TOKEN` go first.
+- Exit codes are part of its contract, `freshboot help` lists them. `test --wait` takes them from the outcome of the wait route.
+- What comes from a machine is printed without control characters in a terminal.
+- `logs -f` collects the logs every few seconds and deletes each file it made (`DELETE /api/v1/artifacts/:id`, only logs).
+- Its tests are Go tests beside it, and `e2e/tool.spec.ts` runs each command against the server with the fake host. CI runs both on Linux, macOS and Windows. The fake host builds there too, real machines only on Linux.
+
 ## Accounts and sign in
 
 `src/backend/auth` and `src/backend/users`.
@@ -917,6 +932,7 @@ Everything is under `/api/v1`. The UI has no other way in, so whatever the UI ca
 - A session is a random token in a cookie. It ends after a time without use and after a time in total, both are settings. A new password ends the other sessions.
 - An API key starts with `fbk_` and is sent as `Authorization: Bearer`. It has a role of its own, but never more than its owner has right now.
 - Invites and links for a new password work once. The token is after the `#`, so it is not in the log of a proxy.
+- A tool like the command line tool gets its key by approval in the browser, see [Command line tool](#command-line-tool). The key has the role that was asked for, at most that of who approves, and is listed with the other keys.
 - The database only has hashes of tokens and keys.
 - `arrive` in `auth/arrivals.ts` is where every way to sign in ends. It starts the session, or says that a code is missing. Until that comes, a sealed cookie that lasts 10 minutes knows who it is. A new password makes it worthless.
 - Turning on codes, linking an account and the like ask for the password again, so a browser left open is not enough.
