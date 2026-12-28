@@ -21,10 +21,16 @@ echo '[ "$(tty)" = /dev/tty1 ] && exec startx' > /home/user/.bash_profile
 cat > /home/user/.xinitrc <<'Y'
 xset s off -dpms
 /usr/libexec/freshboot-helper signed-in
-{ xterm; echo "the terminal ended with $?"; } > terminal.log 2>&1 &
-exec openbox
+exec openbox --startup /home/user/terminal
 Y
-chown user: /home/user/.bash_profile /home/user/.xinitrc
+# Openbox starts it when it is ready. Before that the window may never show.
+cat > /home/user/terminal <<'Y'
+#!/bin/sh
+xterm -geometry +0+0 > terminal.log 2>&1
+echo "the terminal ended with $?" >> terminal.log
+Y
+chmod +x /home/user/terminal
+chown user: /home/user/.bash_profile /home/user/.xinitrc /home/user/terminal
 # A new machine should be quiet, so nothing is in the way of the person.
 apt-get purge -y unattended-upgrades
 systemctl mask serial-getty@ttyS0.service apt-daily.timer apt-daily-upgrade.timer dpkg-db-backup.timer e2scrub_all.timer fstrim.timer
