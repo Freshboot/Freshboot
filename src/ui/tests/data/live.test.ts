@@ -39,7 +39,10 @@ const system = (id: string, buildMb: number): SystemOffer => ({
   hosts: [],
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it("keeps news that arrives while it is loading", async () => {
   fakeServer({ "/tests": { items: [test], next: null } });
@@ -72,5 +75,22 @@ it("keeps the order of the systems when one of them changes", async () => {
     ["android-16-phone", 3000],
     ["fedora-45", 6000],
   ]);
+  stop();
+});
+
+it("loads again when a request failed and the stream stayed open", async () => {
+  fakeServer({ "/tests": { items: [test], next: null } });
+  const works = fetch;
+  vi.stubGlobal("fetch", () =>
+    Promise.reject(new TypeError("Failed to fetch")),
+  );
+  vi.useFakeTimers();
+  const stop = startLive(false);
+  FakeEventSource.last.send("reset", {});
+  await vi.advanceTimersByTimeAsync(0);
+  expect(live.get()).toMatchObject({ error: "Failed to fetch", tests: null });
+  vi.stubGlobal("fetch", works);
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(live.get()).toMatchObject({ error: null, tests: [{ id: "t_1" }] });
   stop();
 });

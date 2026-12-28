@@ -130,8 +130,8 @@ interface EventHandlers {
   on: { [E in ServerEvent]?: (data: ServerEventData<E>) => void };
 }
 
-/** How long to wait after the browser itself gives up on the stream. */
-const AGAIN_MS = 3000;
+/** How long to wait before asking again when no answer came. */
+export const AGAIN_MS = 3000;
 
 /** Follows a shared link. The browser connects again by itself. */
 export function followShared(

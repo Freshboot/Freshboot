@@ -1,6 +1,6 @@
 import { createStore } from "@/data/store";
 import { refreshSession } from "@/data/session";
-import { followEvents, get } from "@/lib/api";
+import { AGAIN_MS, followEvents, get } from "@/lib/api";
 import {
   Host,
   pageOf,
@@ -180,12 +180,14 @@ function dispatch(name: ServerEvent | "reset", data: unknown) {
 /** Follows the server while somebody is signed in. */
 export function startLive(admin: boolean): () => void {
   let load = new AbortController();
+  let again: ReturnType<typeof setTimeout> | undefined;
   /** News that came while loading, applied on top of what was loaded. */
   let waiting: [ServerEvent, unknown][] | null = [];
   live.set(EMPTY);
 
   const reload = async () => {
     load.abort();
+    clearTimeout(again);
     load = new AbortController();
     const { signal } = load;
     waiting ??= [];
@@ -213,6 +215,8 @@ export function startLive(admin: boolean): () => void {
     } catch (problem) {
       if (signal.aborted) return;
       live.set({ error: (problem as Error).message });
+      // The stream can stay open when only a request fails, so no reset comes.
+      again = setTimeout(() => void reload(), AGAIN_MS);
     }
     const queued = waiting ?? [];
     waiting = null;
@@ -244,6 +248,7 @@ export function startLive(admin: boolean): () => void {
   });
   return () => {
     load.abort();
+    clearTimeout(again);
     stop();
     live.set(EMPTY);
   };

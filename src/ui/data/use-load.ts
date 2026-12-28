@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { z } from "zod";
 import { onServerEvent } from "@/data/live";
-import { get, getAll } from "@/lib/api";
+import { AGAIN_MS, get, getAll } from "@/lib/api";
 import type { ServerEvent } from "@/types/api";
 
 /** Loads a whole list, every page of it, and keeps it current like `useLoad`. */
@@ -45,6 +45,7 @@ function useLoaded<D>(
   useEffect(() => {
     if (path === null) return;
     const load = new AbortController();
+    let again: ReturnType<typeof setTimeout> | undefined;
     request(load.signal).then(
       (data) => setResult({ path, data, error: null }),
       (problem: Error) => {
@@ -54,12 +55,17 @@ function useLoaded<D>(
           data: old.path === path ? old.data : null,
           error: problem.message,
         }));
+        // This is what fetch throws when no answer came at all.
+        if (problem instanceof TypeError) again = setTimeout(reload, AGAIN_MS);
       },
     );
-    return () => load.abort();
+    return () => {
+      load.abort();
+      clearTimeout(again);
+    };
     // What is asked for follows from the path.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, turn]);
+  }, [path, turn, reload]);
 
   const names = events.join(" ");
   useEffect(() => {
