@@ -320,6 +320,7 @@ func (e *Engine) Open(ctx context.Context, image Image, spec Spec) (*VM, error) 
 
 func (e *Engine) openFrom(ctx context.Context, dir string, image Image, spec Spec) (*VM, error) {
 	spec.Media = nil
+	e.lastOpen.Store(time.Now().UnixNano())
 	touched, err := os.ReadFile(filepath.Join(dir, touchedFile))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err

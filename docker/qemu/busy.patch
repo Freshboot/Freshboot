@@ -10,7 +10,7 @@
  
  OBJECT_DECLARE_SIMPLE_TYPE(HostMemoryBackendFile, MEMORY_BACKEND_FILE)
  
-@@ -34,8 +37,114 @@
+@@ -34,8 +37,125 @@
      bool is_pmem;
      bool readonly;
      OnOffAuto rom;
@@ -27,6 +27,12 @@
 + */
 +#define BUSY_PART (2 * MiB)
 +#define BUSY_THREADS 8
++/*
++ * Linux may have to move other memory out of the way for a huge page, which
++ * takes long. Then the rest gets small pages. In microseconds.
++ */
++#define BUSY_PART_TIME 5000
++#define BUSY_MOST_LATE (20000 * BUSY_THREADS)
 +
 +typedef struct Busy {
 +    uint8_t *ram;
@@ -35,6 +41,7 @@
 +    size_t count;
 +    size_t next;
 +    int error;
++    int late;
 +    int threads;
 +    QemuThread thread[BUSY_THREADS];
 +} Busy;
@@ -48,8 +55,12 @@
 +
 +    while ((i = qatomic_fetch_inc(&busy.next)) < busy.count) {
 +        off_t from = le32_to_cpu(busy.parts[i]) * (off_t)BUSY_PART;
++        int64_t began = g_get_monotonic_time();
 +        size_t done = 0;
 +
++        if (qatomic_read(&busy.late) < BUSY_MOST_LATE) {
++            qemu_madvise(busy.ram + from, BUSY_PART, QEMU_MADV_HUGEPAGE);
++        }
 +        while (done < BUSY_PART) {
 +            ssize_t got = pread(busy.fd, busy.ram + from + done,
 +                                BUSY_PART - done, from + done);
@@ -62,6 +73,8 @@
 +            }
 +            done += got;
 +        }
++        qatomic_add(&busy.late, MAX(0, g_get_monotonic_time() - began -
++                                       BUSY_PART_TIME));
 +    }
 +    return NULL;
 +}
@@ -98,8 +111,6 @@
 +            error_setg_errno(errp, errno, "can't make the busy parts");
 +            return false;
 +        }
-+        /* Small pages work too, so it does not matter when this fails. */
-+        qemu_madvise(ram, BUSY_PART, QEMU_MADV_HUGEPAGE);
 +    }
 +    busy.threads = MIN(g_get_num_processors(), BUSY_THREADS);
 +    for (i = 0; i < busy.threads; i++) {
@@ -125,7 +136,7 @@
  static bool
  file_backend_memory_alloc(HostMemoryBackend *backend, Error **errp)
  {
-@@ -89,9 +198,12 @@
+@@ -89,9 +209,12 @@
      ram_flags |= backend->guest_memfd ? RAM_GUEST_MEMFD : 0;
      ram_flags |= fb->is_pmem ? RAM_PMEM : 0;
      ram_flags |= RAM_NAMED_FILE;
@@ -141,7 +152,7 @@
  #endif
  }
  
-@@ -116,6 +228,17 @@
+@@ -116,6 +239,17 @@
      fb->mem_path = g_strdup(str);
  }
  
@@ -159,7 +170,7 @@
  static bool file_memory_backend_get_discard_data(Object *o, Error **errp)
  {
      return MEMORY_BACKEND_FILE(o)->discard_data;
-@@ -281,6 +404,7 @@
+@@ -281,6 +415,7 @@
          file_memory_backend_get_discard_data, file_memory_backend_set_discard_data);
      object_class_property_add_str(oc, "mem-path",
          get_mem_path, set_mem_path);
@@ -167,7 +178,7 @@
      object_class_property_add(oc, "align", "int",
          file_memory_backend_get_align,
          file_memory_backend_set_align,
-@@ -309,6 +433,7 @@
+@@ -309,6 +444,7 @@
      HostMemoryBackendFile *fb = MEMORY_BACKEND_FILE(o);
  
      g_free(fb->mem_path);

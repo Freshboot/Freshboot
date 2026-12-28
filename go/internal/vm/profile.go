@@ -134,7 +134,8 @@ func (h hardware) args() []string {
 			// are private.
 			ram += ",share=off,readonly=on,rom=off"
 			if h.Busy != "" {
-				ram += ",busy=" + h.Busy
+				// Huge pages only work when both sides start on one.
+				ram += ",align=2M,busy=" + h.Busy
 			}
 		}
 	}

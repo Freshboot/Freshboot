@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/Freshboot/Freshboot/go/internal/process"
@@ -57,6 +58,10 @@ type Engine struct {
 	mu     sync.Mutex
 	open   map[*VM]struct{}
 	states map[string]*state
+
+	// lastOpen is when a copy was opened last, in nanoseconds.
+	lastOpen atomic.Int64
+	stop     context.CancelFunc
 }
 
 // Spec is what one machine gets.
@@ -86,6 +91,8 @@ func New(ctx context.Context, config Config) (*Engine, error) {
 		e.Close()
 		return nil, err
 	}
+	ctx, e.stop = context.WithCancel(context.WithoutCancel(ctx))
+	go e.keepStock(ctx)
 	return e, nil
 }
 
@@ -97,6 +104,9 @@ func (e *Engine) Version() string {
 
 // Close closes every machine.
 func (e *Engine) Close() {
+	if e.stop != nil {
+		e.stop()
+	}
 	e.mu.Lock()
 	var open []*VM
 	for v := range e.open {

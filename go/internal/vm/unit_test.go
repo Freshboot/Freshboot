@@ -266,3 +266,12 @@ func TestBusiest(t *testing.T) {
 		t.Errorf("copies %d of %d parts", len(got), len(used))
 	}
 }
+
+func TestCountParts(t *testing.T) {
+	const list = `Node 0, zone      DMA      1      1      1      1      1      1      1      1      2      2      1
+Node 0, zone   Normal    277    621  12911   7053   4127   2169   1101    577    353      1     56
+`
+	if got := countParts(list); got != 2+2+1+2*56 {
+		t.Errorf("got %d", got)
+	}
+}
