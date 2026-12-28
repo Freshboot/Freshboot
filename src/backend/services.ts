@@ -8,6 +8,7 @@ import { AppUploads } from "./apps/uploads.ts";
 import { AuditLog } from "./audit/audit.ts";
 import { MainGate, type Gate } from "./auth/gate.ts";
 import { ApiKeys } from "./auth/keys.ts";
+import { ToolLogins } from "./auth/tool-logins.ts";
 import { OneTimeLinks } from "./auth/links.ts";
 import { SecondSteps } from "./auth/second-step.ts";
 import { DAY_MS, Sessions } from "./auth/sessions.ts";
@@ -59,6 +60,7 @@ export interface Services {
   users: Users;
   sessions: Sessions;
   keys: ApiKeys;
+  toolLogins: ToolLogins;
   links: OneTimeLinks;
   desk: SignInDesk;
   secondSteps: SecondSteps;
@@ -272,6 +274,7 @@ export function createServices(config: Config): Services {
     users,
     sessions,
     keys,
+    toolLogins: new ToolLogins(),
     links,
     desk: new SignInDesk({ db, settings, users, sessions, links, audit }),
     secondSteps: new SecondSteps({ db, users, vault, settings, audit }),

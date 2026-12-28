@@ -231,6 +231,58 @@ export const NewApiKey = z.object({
 });
 export type NewApiKey = z.output<typeof NewApiKey>;
 
+/** A tool, like the command line tool, asks to be signed in. */
+export const NewToolLogin = z.object({
+  /** The name of the computer it runs on. A person reads it to decide. */
+  computer: z
+    .string()
+    .trim()
+    .regex(/^[^\p{Cc}\p{Cf}]{1,64}$/u),
+  /** The most its key may do. Missing means what the person may. */
+  role: Role.optional(),
+});
+export type NewToolLogin = z.output<typeof NewToolLogin>;
+
+export const ToolLoginStarted = z.object({
+  /** Short, for the person to compare. */
+  code: z.string(),
+  /** Only the tool has it, to get the key. */
+  secret: z.string(),
+  expiresAt: Time,
+  intervalSeconds: z.int(),
+});
+export type ToolLoginStarted = z.infer<typeof ToolLoginStarted>;
+
+/** What a person is asked to approve. */
+export const ToolLoginRequest = z.object({
+  code: z.string(),
+  computer: z.string(),
+  /** What the key may do. */
+  role: Role,
+  /** Where the request came from. */
+  address: z.string(),
+  createdAt: Time,
+  expiresAt: Time,
+});
+export type ToolLoginRequest = z.infer<typeof ToolLoginRequest>;
+
+export const ToolLoginAnswer = z.object({
+  approve: z.boolean(),
+  /** How long the key counts. Null means until somebody deletes it. */
+  days: z
+    .union([z.literal(30), z.literal(90), z.literal(365)])
+    .nullable()
+    .default(90),
+});
+export type ToolLoginAnswer = z.infer<typeof ToolLoginAnswer>;
+
+export const ToolKey = z.object({
+  state: z.enum(["waiting", "approved", "denied"]),
+  /** The API key, only when approved. */
+  key: z.string().nullable(),
+});
+export type ToolKey = z.infer<typeof ToolKey>;
+
 export const CreatedApiKey = z.object({
   key: ApiKey,
   /** The key itself. It is shown only in this answer. */

@@ -49,6 +49,20 @@
       "session": true,
       "note": "Only your own."
     },
+    "POST /api/v1/auth/tool-logins": { "access": "public" },
+    "POST /api/v1/auth/tool-key": {
+      "access": "public",
+      "note": "Needs the secret of the request"
+    },
+    "GET /api/v1/auth/tool-logins/:code": {
+      "access": "viewer",
+      "session": true
+    },
+    "POST /api/v1/auth/tool-logins/:code": {
+      "access": "viewer",
+      "session": true,
+      "note": "The key can do no more than you"
+    },
     "GET /api/v1/keys": {
       "access": "viewer",
       "note": "Your own. An admin can also see those of others."

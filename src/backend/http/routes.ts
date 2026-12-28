@@ -1,3 +1,4 @@
+import { toolLoginRoutes } from "../auth/routes/tool-logins.ts";
 import { z } from "zod";
 import { appRoutes } from "../apps/routes/apps.ts";
 import { auditRoutes } from "../audit/routes/audit.ts";
@@ -41,6 +42,7 @@ export function allRoutes(services: Services, rules: Rules): Route[] {
     ...myRoutes(services),
     ...ssoRoutes(services),
     ...keyRoutes(services),
+    ...toolLoginRoutes(services),
     ...userRoutes(services),
     ...inviteRoutes(services),
     ...settingsRoutes(services),
