@@ -354,7 +354,7 @@ export function SystemsPage() {
                       hasIt(system)
                         .map((host) => host.name)
                         .join(", "),
-                    width: 180,
+                    width: 160,
                     dim: true,
                   },
                   {

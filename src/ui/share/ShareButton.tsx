@@ -316,9 +316,7 @@ function ShareForm({
       </AdvancedBlock>
       <p className="text-small text-fg-dim">
         {t(
-          (fresh ? anyone : rules.guests)
-            ? "share.forAnyone"
-            : "share.forAccounts",
+          `share.${(fresh ? anyone : rules.guests) ? "forAnyone" : "forAccounts"}${password && "Password"}`,
         )}
       </p>
       {failed && <ErrorLine>{failed}</ErrorLine>}

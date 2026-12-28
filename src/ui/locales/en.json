@@ -1627,8 +1627,10 @@
       "starts": "Opened in total",
       "startsPerAddress": "Opened per address"
     },
-    "forAnyone": "Anyone with the link can open it.",
-    "forAccounts": "Only people with an account here can open it.",
+    "forAnyone": "Anyone with the link can open it",
+    "forAnyonePassword": "Anyone with the link and the password can open it",
+    "forAccounts": "Only people with an account here can open it",
+    "forAccountsPassword": "Only people with an account here and the password can open it",
     "links": "Links to this",
     "none": "No shared links",
     "stopped": "Stopped",

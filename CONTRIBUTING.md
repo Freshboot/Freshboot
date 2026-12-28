@@ -71,6 +71,12 @@ node scripts/bench/endure.mjs --account admin.json --container freshboot --hours
 
 They open machines from a click to the first answer, install apps, count processor and memory, kill every program in every phase, and use machines for hours. "How long it takes" in ARCHITECTURE.md has our results.
 
+The pictures of the README, the home page and the docs come from a real server too, one that nobody else uses:
+
+```bash
+node scripts/screenshots/run.mjs --account admin.json --app https://github.com/o/r
+```
+
 ## Making a change
 
 1. Fork the repo and create a branch from `main`.

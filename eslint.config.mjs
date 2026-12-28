@@ -26,7 +26,7 @@ export default defineConfig([
   },
   {
     // Also run code inside the page, with a helper that they put there.
-    files: ["scripts/bench/*.mjs"],
+    files: ["scripts/{bench,screenshots}/*.mjs"],
     languageOptions: {
       globals: { ...globals.node, ...globals.browser, bench: "readonly" },
     },
