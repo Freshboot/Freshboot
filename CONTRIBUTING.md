@@ -56,7 +56,7 @@ e2e/apps/programs/build.sh /tmp/programs
 FRESHBOOT_KEY=<key> node e2e/apps/run.ts --url http://localhost:8400 --files /tmp/apps --programs /tmp/programs --only debian-13
 ```
 
-It downloads public apps into the folder of `--files`, about 2.5 GB for all of them. `e2e/apps/cases.ts` has the cases with what has to come out.
+It downloads public apps into the folder of `--files`, about 2.5 GB for all of them. `e2e/apps/cases.ts` has the cases with what has to come out. `e2e/apps/changes.ts` takes the same options and checks the lists of what apps changed.
 
 ## Making a change
 

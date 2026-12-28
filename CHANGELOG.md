@@ -106,6 +106,9 @@
 - Search and filter logs, and jump from the timeline to that moment in the log or video
 - Mark a test or machine as works or problem, add notes, and compare two tests of the same app
 - Download everything of a test as one zip with a report that opens without a server
+- See what an installer added, changed and removed: files, programs, services, startup items, scheduled tasks, firewall rules, certificates, PATH, file types and registry settings. What the system does on its own is kept apart
+- See what an app leaves behind after it is uninstalled, and what a new version does that the last one did not
+- Lists of changes as JSON and CSV, in the zip of a test and in shared results
 - Results are removed after 30 days or when they need too much room, pinned ones stay
 - Share a running machine or a whole test with a link, to watch or to control, also with people who have no account
 - Share a result with only the parts you pick. Logs are off unless you add them

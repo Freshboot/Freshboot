@@ -11,11 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import {
-  CHUNK_BYTES,
-  type AppUpload,
-  type Build,
-} from "../../src/types/apps.ts";
+import type { Build } from "../../src/types/apps.ts";
 import type { HostResult } from "../../src/types/host-protocol.ts";
 import { keyCodes } from "../../src/types/keys.ts";
 import type { MachineState } from "../../src/types/machines.ts";
@@ -27,6 +23,7 @@ import type {
 import { client } from "../lib/client.ts";
 import { cases, type Case } from "./cases.ts";
 import { appFile } from "./files.ts";
+import { giver } from "./give.ts";
 
 const { values } = parseArgs({
   options: {
@@ -41,34 +38,7 @@ const { values } = parseArgs({
 const headers = { Authorization: `Bearer ${process.env.FRESHBOOT_KEY ?? ""}` };
 const api = client(values.url, headers);
 
-const builds = new Map<string, Promise<string>>();
-
-/** Gives an app to the server, once for all cases with it. */
-function addBuild(file: string): Promise<string> {
-  const add = async () => {
-    const content = await fs.openAsBlob(file);
-    const { id } = await api.call<AppUpload>("POST", "/app-uploads", {
-      name: path.basename(file),
-      size: content.size,
-    });
-    for (let at = 0; at < content.size; at += CHUNK_BYTES) {
-      const response = await fetch(
-        `${values.url}/api/v1/app-uploads/${id}?offset=${at}`,
-        {
-          method: "PUT",
-          headers: { ...headers, "Content-Type": "application/octet-stream" },
-          body: content.slice(at, at + CHUNK_BYTES),
-        },
-      );
-      if (!response.ok) throw new Error(await response.text());
-    }
-    const build = await api.call<Build>("POST", "/builds", { uploads: [id] });
-    return build.id;
-  };
-  const adding = builds.get(file) ?? add();
-  builds.set(file, adding);
-  return adding;
-}
+const addBuild = giver(values.url, headers);
 
 const ends = ["opened", "no_window", "unverified", "failed"];
 

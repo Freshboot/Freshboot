@@ -51,6 +51,7 @@ browser  -- /api/v1, /ws/v1 -->  server  <-- /host/v1 --  freshboot-host  -- ser
 | `guest`     | The helper itself: what runs inside a machine                                             |
 | `systems`   | The list of systems, how to build them and where they are kept                            |
 | `inventory` | The format of the list of everything in a system                                          |
+| `changes`   | Compares two of these lists, and knows what a system does by itself                       |
 | `iso`       | Writes the small CD a system is set up with, and reads the CDs of Windows and its drivers |
 | `fake`      | Made up systems and machines for development and CI. The only place that makes up things  |
 
@@ -81,6 +82,7 @@ A build runs these steps:
 | `compact`  | Makes the disk small. After this step a build survives a restart of the host                            |
 | `save`     | `Prepare`: boots it again, waits until it is quiet and saves it while it runs                           |
 | `test`     | Opens a copy, looks for an empty screen or open windows, runs the checks again and makes the clean list |
+| `learn`    | Leaves a copy alone for 15 minutes and notes what changes in it by itself                               |
 
 The first two are the same for every system, the others come from the `Maker`. The table has the ones of `desktop`, which is for Linux and Windows. Its scripts end in `.sh` for Linux and `.ps1` for Windows. The ones of `android` are in [Phones and tablets](#phones-and-tablets).
 
@@ -134,7 +136,11 @@ The installer itself unpacks with one processor, so nothing outside of it makes 
 
 ### The clean list
 
-`clean.gz` in the folder of a system has everything a new machine has: files, packages or programs, services, what starts by itself, accounts and settings. It is made in the test copy, so it has what every copy has. `Link.Inventory` makes the same list of any machine, and both are in the same order, so they can be compared side by side. The format is in the package `inventory`. A file has its size and time, and a hash only when it is smaller than 64 kB and in a folder where people and programs keep settings. The store of Windows with its own parts, `WinSxS`, is left out.
+`clean-2.gz` in the folder of a system has everything a new machine has: files, packages or programs, services, what starts by itself, accounts and settings. It is made in the test copy, so it has what every copy has. `Link.Inventory` makes the same list of any machine, and both are in the same order, so they can be compared side by side. The format is in the package `inventory`. A file has its size and time, and a hash only when it is smaller than 64 kB and in a folder where people and programs keep settings. The store of Windows with its own parts, `WinSxS`, is left out.
+
+The number in the name goes up when the format changes. A system with an older one works, but can't say what an app changed until it is built again or `freshboot-host systems learn` ran.
+
+`noise.txt` beside it has the names of what changes in a machine that nobody uses, one on a line. The step `learn` finds them by comparing a copy with the clean list after 1, 5 and 15 minutes. A `#` stands for a number and a `@` for the name of the computer.
 
 ## How a machine opens
 
@@ -199,7 +205,7 @@ Without a server, machines go on for 10 minutes, or `FRESHBOOT_SERVER_LOST_AFTER
 
 | File                            | What                                                       |
 | ------------------------------- | ---------------------------------------------------------- |
-| `clean.gz`                      | The clean list                                             |
+| `clean-2.gz`, `noise.txt`       | The clean list, and what changes by itself                 |
 | `image.json`                    | The id, profile and disk size                              |
 | `disk.qcow2`, `vars.fd`         | The installed disk and the settings of the firmware        |
 | `saved/<cpus>x<MB>/`            | A saved state, for machines of this size                   |
@@ -345,6 +351,39 @@ An error has one sentence as `message` and up to 20 lines as `details`, the ones
 ### Testing it
 
 `e2e/apps/run.ts` puts real apps on real machines over the API and compares what Freshboot says, see `CONTRIBUTING.md`. `e2e/apps/programs` has the source of small programs that fail in each way. `scripts/test-host.sh` runs the ones for Linux in every pull request.
+
+## Changes
+
+What an app added, changed and removed on a machine is the difference between the clean list of its system and a new list. A host makes one by itself after each install and uninstall, and when somebody asks with `machine.changes`. It is an artifact of the kind `changes`.
+
+- The helper reads the lists with low priority, so the person can go on. Windows takes the registry through its API, never the text of a command.
+- Another install or uninstall ends a list that is being made by itself, since what it finds is about to change.
+- After an uninstall the list has what is left. What is in the profile of a person is marked `personal`, many programs leave that on purpose.
+- Nothing is left out. What nobody has to look at is marked `hidden` with the reason: `idle` (it changes on an idle machine too, from `noise.txt`), `system` (the system notes it for itself, the rules are in `changes/noise.go`) or `freshboot` (we did it, like copying the installer).
+- `by` names the program something belongs to. It is only there when the system says so: the packages of Linux and the parts of an MSI.
+- Phones only list the apps that were added, with version, size and what they ask for.
+- It is information. Nothing in it says that an app is good or bad.
+
+### The format
+
+A text file with one JSON object on a line. The first is the summary, then comes one for each entry. `src/types/changes.ts` has every field.
+
+```json
+{"format":"freshboot.changes","version":1,"system":"windows-11","family":"windows","at":"2026-12-28T18:00:00Z","tookMs":9000,"total":{"added":2,"changed":0,"removed":0},"sections":{"services":{"added":1,"changed":0,"removed":0},"files":{"added":1,"changed":0,"removed":0}},"addedBytes":2048,"removedBytes":0,"marks":{"starts_by_itself":1},"personal":{"added":0,"changed":0,"removed":0},"hidden":{"idle":12},"truncated":false}
+{"section":"services","change":"added","name":"Example","value":"C:\\Program Files\\Example\\example.exe","start":"automatic","account":"LocalSystem","marks":["starts_by_itself"]}
+{"section":"files","change":"added","name":"C:\\Program Files\\Example\\example.exe","size":2048}
+```
+
+- The numbers count everything that is not hidden, also when `truncated` says that the file does not have all of it. It has up to 100,000 entries, 20,000 hidden ones and 32 MB.
+- New fields, sections and marks can come at any time, and a reader skips what it does not know. `version` only goes up when something that was there changes its meaning.
+
+### Reading it
+
+`GET /api/v1/artifacts/:id/changes` gives entries in pages with filters, `/changes/tree` one level of the files and folders, and `/changes/download` all of it as JSON or CSV. The same routes are below `/api/v1/shared/:share`. The zip of a test has the file and a CSV, and its report the numbers.
+
+`against` compares with another list, like the one of an earlier version. An entry is then `new`, `gone` or `different`. Names count as the same when only the version of the app or an id in them is another one.
+
+`e2e/apps/changes.ts` checks the lists on real machines: an idle one has to be empty, and an installer that is known to the last file has to match.
 
 ## The network of a machine
 
@@ -535,7 +574,7 @@ A wipe is a close and an open with the same id. `run` counts from 1 and goes up 
 
 - To a machine: the request has a `FileRef` with name, size, SHA-256 and a path below `/host/v1/files/`. The host gets it with a plain `GET` and its token. The path only works for this file. The host checks size and hash before using it, and keeps up to 10 GB in `/data/cache`, so a build is only downloaded once. A broken download goes on where it stopped.
 - From a machine: screenshots, recordings, logs and lists of changes are artifacts. The host keeps an artifact until the server fetched it over a stream, checked its hash and sent `artifact.delete`. Proof is not lost when a connection breaks or a machine closes.
-- The host also takes some by itself. A screenshot once the window of an app has drawn itself, between 1 and 4 seconds after it opened (or a second after no window was seen), one when something failed and one right before closing, each with that `moment`. The log of a machine right before closing, with 5 seconds to read it at most. A log starts when its machine did, so what the system wrote while it was built is not in it.
+- The host also takes some by itself. A screenshot once the window of an app has drawn itself, between 1 and 4 seconds after it opened (or a second after no window was seen), one when something failed and one right before closing, each with that `moment`. The log of a machine right before closing, with 5 seconds to read it at most. A list of what changed after each install and uninstall, see [Changes](#changes). A log starts when its machine did, so what the system wrote while it was built is not in it.
 - A recording is announced with `recording.started`. A stream of its artifact gives what is there so far, so the server can bring it over while the machine runs. `artifact.ready` or `artifact.dropped` ends it, and `artifact.list` names the ones still being made.
 
 ### Errors
@@ -596,7 +635,7 @@ Built systems are not copied between hosts. A saved state only works on the proc
 
 ### Actions
 
-Slow ones (install, launch, uninstall, command, file, screenshot, logs) make an operation: `running`, then `done`, `failed`, `timed_out`, `not_supported`, `cancelled` or `unknown`. `unknown` means the host was lost in between. The route answers when it is over, or with 202 after `wait` seconds, and `GET /api/v1/operations/:id` tells the rest. The host answers an operation even when the server restarted meanwhile.
+Slow ones (install, launch, uninstall, command, file, screenshot, logs, changes) make an operation: `running`, then `done`, `failed`, `timed_out`, `not_supported`, `cancelled` or `unknown`. `unknown` means the host was lost in between. The route answers when it is over, or with 202 after `wait` seconds, and `GET /api/v1/operations/:id` tells the rest. The host answers an operation even when the server restarted meanwhile.
 
 A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fetch a file while an operation for one of its machines needs it. Installing without a file takes the one the test's build has for that system, again.
 
