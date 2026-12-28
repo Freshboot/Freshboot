@@ -177,6 +177,13 @@ export function extractBoxes() {
     return float ? 1 + layerOf(float.parentElement) : 0;
   };
 
+  // Two floats over each other, like a notice over a panel, meet by chance.
+  const floats = [
+    ...document.querySelectorAll("[data-area=float], [data-sonner-toast]"),
+  ];
+  const floatOf = (el) =>
+    floats.indexOf(el.closest("[data-area=float], [data-sonner-toast]"));
+
   const boxes = [];
   const all = document.body.querySelectorAll("*");
   for (const el of all) {
@@ -276,6 +283,7 @@ export function extractBoxes() {
       },
       clip,
       layer: layerOf(el),
+      float: floatOf(el),
       area,
       areaBg,
       bg,
@@ -564,6 +572,7 @@ export function analyzeBoxes({ tokens, boxes, fields = [], menus = [] }) {
         const b = list[j];
         if (b.pos - a.pos >= 3) break;
         if (a.box.layer !== b.box.layer) continue;
+        if (a.box.float !== b.box.float) continue;
         if (a.box === b.box && a.side === b.side) continue;
         if (overlap(a.from, a.to, b.from, b.to) <= 1) continue;
         if (byChance(a, b)) continue;

@@ -15,6 +15,7 @@ import path from "node:path";
 import { chromium } from "@playwright/test";
 import { createServer } from "vite";
 import { openApp, openView } from "../lib/app.mjs";
+import { pool } from "../lib/pool.mjs";
 import { runAxe } from "./axe.mjs";
 import { explain } from "./findings.mjs";
 import { walkFocus } from "./keyboard.mjs";
@@ -55,18 +56,9 @@ const screenOptions = (size) => {
   return { viewport: { width, height }, hasTouch: phone, isMobile: phone };
 };
 
-async function pool(jobs, work) {
-  const waiting = [...jobs];
-  await Promise.all(
-    Array.from({ length: JOBS }, async () => {
-      while (waiting.length) await work(waiting.shift());
-    }),
-  );
-}
-
 async function checkViews(browser, views) {
   const results = [];
-  await pool(views, async (view) => {
+  await pool(JOBS, views, async (view) => {
     const result = { ...view, findings: [] };
     results.push(result);
     let context;

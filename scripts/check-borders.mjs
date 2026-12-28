@@ -16,6 +16,7 @@
  *
  * --app runs every screen of scripts/lib/app.mjs in dark and light at the
  * three sizes, against the built app (npm run build && npm run build:go).
+ * --jobs says how many at the same time.
  * Options: --scroll walks the page's main scroll box from top to bottom,
  * --shots <dir> saves a picture of each page checked, --dark or --light
  * sets the color scheme the browser reports, --match <text> runs only the
@@ -26,6 +27,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { analyzeBoxes, extractBoxes } from "./lib/borders-core.mjs";
+import { pool } from "./lib/pool.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.join(here, "__fixtures__", "borders");
@@ -294,38 +296,43 @@ async function selfTest(browser) {
 }
 
 /** Every app screen in dark and light at the three sizes. */
-async function appRuns(browser, shots, match) {
+async function appRuns(browser, { shots, match, jobs }) {
   const { openApp, openView } = await import("./lib/app.mjs");
   const app = await openApp(browser);
-  let ok = true;
+  const runs = ["dark", "light"]
+    .flatMap((scheme) =>
+      GALLERY_SIZES.flatMap((size) => {
+        const phone = parseSize(size).width < 768;
+        return app.views
+          .filter((view) => phone || !view.phoneOnly)
+          .map((view) => ({
+            view,
+            label: `${view.screen} ${scheme} ${size}`,
+            options: {
+              viewport: parseSize(size),
+              hasTouch: phone,
+              isMobile: phone,
+              colorScheme: scheme,
+            },
+          }));
+      }),
+    )
+    .filter(({ label }) => !match || label.includes(match));
+  if (!runs.length) console.log(`FAIL  no screen matches ${match}`);
+  let ok = runs.length > 0;
   try {
-    for (const scheme of ["dark", "light"]) {
-      for (const size of GALLERY_SIZES) {
-        for (const view of app.views) {
-          const viewport = parseSize(size);
-          const phone = viewport.width < 768;
-          const label = `${view.screen} ${scheme} ${size}`;
-          if (view.phoneOnly && !phone) continue;
-          if (match && !label.includes(match)) continue;
-          const { context, page, errors } = await openView(browser, view, {
-            viewport,
-            hasTouch: phone,
-            isMobile: phone,
-            colorScheme: scheme,
-          });
-          await settle(page);
-          const shot =
-            shots && path.join(shots, `${label.replace(/ /g, "_")}.png`);
-          const faults = await checkPage(page, { shot, scroll: true });
-          for (const message of errors) {
-            faults.push({ kind: "page-error", message });
-          }
-          await context.close();
-          report(label, faults);
-          if (faults.length) ok = false;
-        }
+    await pool(jobs, runs, async ({ view, label, options }) => {
+      const { context, page, errors } = await openView(browser, view, options);
+      await settle(page);
+      const shot = shots && path.join(shots, `${label.replace(/ /g, "_")}.png`);
+      const faults = await checkPage(page, { shot, scroll: true });
+      for (const message of errors) {
+        faults.push({ kind: "page-error", message });
       }
-    }
+      await context.close();
+      report(label, faults);
+      if (faults.length) ok = false;
+    });
   } finally {
     await app.stop();
   }
@@ -341,7 +348,11 @@ async function main() {
     } else if (flag("--app")) {
       const shots = arg("--shots");
       if (shots) fs.mkdirSync(shots, { recursive: true });
-      failed = !(await appRuns(browser, shots, arg("--match")));
+      failed = !(await appRuns(browser, {
+        shots,
+        match: arg("--match"),
+        jobs: Number(arg("--jobs", "4")),
+      }));
     } else {
       const shots = arg("--shots");
       if (shots) fs.mkdirSync(shots, { recursive: true });

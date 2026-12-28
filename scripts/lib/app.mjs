@@ -246,7 +246,7 @@ function networkViews(url, { id, machine }) {
     view("network-own", {
       async prepare(page) {
         await menu(page);
-        await page.getByRole("menuitem", { name: "Own values..." }).click();
+        await page.getByRole("menuitem", { name: "Custom..." }).click();
         await page.getByRole("dialog").waitFor();
       },
     }),
