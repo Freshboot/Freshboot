@@ -127,18 +127,36 @@ func (e *Engine) Forget(image Image, size protocol.MachineSize) error {
 // when there is no state that fits, which takes about a minute, and reads the
 // state into memory. A host calls it for each system at the start.
 func (e *Engine) Prepare(ctx context.Context, image Image, size protocol.MachineSize) error {
-	if err := e.save(ctx, image, size); err != nil {
+	if err := e.save(ctx, image, size, false); err != nil {
 		return err
 	}
 	return e.warm(ctx, image, size)
 }
 
-// save makes a new state when there is none that fits.
-func (e *Engine) save(ctx context.Context, image Image, size protocol.MachineSize) error {
-	if e.Fits(image, size) == nil {
+// SavedAt says when a system was saved, or nothing when it never was.
+func (e *Engine) SavedAt(image Image, size protocol.MachineSize) time.Time {
+	var was saved
+	if readJSON(filepath.Join(image.saved(size), savedFile), &was) != nil {
+		return time.Time{}
+	}
+	return was.SavedAt
+}
+
+// Renew saves a system again. Copies are made of the old state until the new one
+// is complete.
+func (e *Engine) Renew(ctx context.Context, image Image, size protocol.MachineSize) error {
+	if err := e.save(ctx, image, size, true); err != nil {
+		return err
+	}
+	return e.warm(ctx, image, size)
+}
+
+// save makes a new state when there is none that fits, or always with again.
+func (e *Engine) save(ctx context.Context, image Image, size protocol.MachineSize, again bool) error {
+	dir := image.saved(size)
+	if !again && e.Fits(image, size) == nil {
 		return nil
 	}
-	dir := image.saved(size)
 	s := e.state(dir)
 	select {
 	case s.saving <- struct{}{}:
@@ -148,7 +166,10 @@ func (e *Engine) save(ctx context.Context, image Image, size protocol.MachineSiz
 	}
 	why := e.Fits(image, size) // Someone else may have saved it while we waited.
 	if why == nil {
-		return nil
+		if !again {
+			return nil
+		}
+		why = errors.New("the last time was long ago")
 	}
 	e.config.Log.Info("saving a system", "system", image.System, "cpus", size.CPUs, "memoryMb", size.MemoryMb, "why", why)
 	started := time.Now()
@@ -287,7 +308,7 @@ func (v *VM) migrate(ctx context.Context, command, path string) error {
 // When there is no state that fits this host, Open saves the system first. Ask
 // Fits before, to tell people why it takes long.
 func (e *Engine) Open(ctx context.Context, image Image, spec Spec) (*VM, error) {
-	if err := e.save(ctx, image, spec.Size); err != nil {
+	if err := e.save(ctx, image, spec.Size, false); err != nil {
 		return nil, err
 	}
 	dir := image.saved(spec.Size)

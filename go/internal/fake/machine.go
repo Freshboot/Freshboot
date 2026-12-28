@@ -36,6 +36,10 @@ func (runner) Fits(protocol.System, protocol.MachineSize) error { return nil }
 // Prepare implements host.Runner.
 func (runner) Prepare(context.Context, protocol.System, protocol.MachineSize) error { return nil }
 
+func (runner) Old(protocol.System, protocol.MachineSize) bool { return false }
+
+func (runner) Renew(context.Context, protocol.System, protocol.MachineSize) error { return nil }
+
 // Open implements host.Runner. It takes a quarter of the whole time.
 func (runner) Open(ctx context.Context, spec host.Spec) (host.Machine, error) {
 	m := &machine{spec: spec, whole: openTime, done: make(chan struct{})}

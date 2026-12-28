@@ -158,6 +158,9 @@ func (h *Host) schedule() {
 	if h.stopping {
 		return
 	}
+	if len(h.queue) > 0 || h.opening > 0 {
+		h.putOff()
+	}
 	full := ""
 	for at := 0; at < len(h.queue); {
 		r := h.queue[at]
@@ -245,6 +248,39 @@ type preparation struct {
 	warmed bool
 	// missing is what it waits for itself.
 	missing string
+	// old is set when it should be prepared again, once nobody needs the host.
+	old bool
+	// stop ends that when somebody does.
+	stop context.CancelFunc
+}
+
+// renewEvery is how often we look for systems that were prepared long ago.
+const renewEvery = time.Hour
+
+// findOld looks for them while the host has nothing to do.
+func (h *Host) findOld() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if len(h.machines) > 0 || len(h.builds) > 0 {
+		return
+	}
+	for key, p := range h.prepared {
+		if p.ready && !p.running {
+			p.old = h.config.Runners[p.system.Family].Old(p.system, key.size)
+		}
+	}
+	h.schedule()
+}
+
+// putOff leaves old systems for later, since somebody opens a machine. The
+// caller holds the lock.
+func (h *Host) putOff() {
+	for _, p := range h.prepared {
+		p.old = false
+		if p.stop != nil {
+			p.stop()
+		}
+	}
 }
 
 // preparation starts to look after a system. The caller holds the lock.
@@ -275,15 +311,16 @@ func (h *Host) prepareNext() {
 		if p.running {
 			return
 		}
-		if (!p.ready || !p.warmed) && (next == nil || p.wanted && !next.wanted) {
+		if (!p.ready || !p.warmed) && (next == nil || next.old || p.wanted && !next.wanted) || p.old && next == nil {
 			next, key = p, k
 		}
 	}
 	if next == nil {
 		return
 	}
+	renews := next.ready && next.warmed
 	var room *claim
-	if !next.ready {
+	if !next.ready || renews {
 		need := needs(next.system, key.size)
 		if next.missing = h.missing(need); next.missing != "" {
 			if next.wanted || h.fitsWithoutSpares(need) {
@@ -293,7 +330,24 @@ func (h *Host) prepareNext() {
 		}
 		room = h.take(need)
 	}
-	next.running = true
+	next.running, next.old = true, false
+	if renews {
+		ctx, stop := context.WithCancel(h.ctx)
+		next.stop = stop
+		h.work.Go(func() {
+			err := h.config.Runners[next.system.Family].Renew(ctx, next.system, key.size)
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			if err != nil && ctx.Err() == nil {
+				h.log.Warn("could not prepare an old system again", "system", key.system, "error", err)
+			}
+			stop()
+			delete(h.claims, room)
+			next.running, next.stop = false, nil
+			h.schedule()
+		})
+		return
+	}
 	h.work.Go(func() {
 		err := h.config.Runners[next.system.Family].Prepare(h.ctx, next.system, key.size)
 		h.mu.Lock()
@@ -359,7 +413,7 @@ func (h *Host) fillSpares() {
 	}
 	for key, p := range h.prepared {
 		// The room goes to a system that has to be saved first.
-		if !p.ready && !p.running && h.fitsWithoutSpares(needs(p.system, key.size)) {
+		if (!p.ready || p.old) && !p.running && h.fitsWithoutSpares(needs(p.system, key.size)) {
 			return
 		}
 	}

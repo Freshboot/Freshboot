@@ -162,6 +162,31 @@ func (r *Runner) Prepare(ctx context.Context, system protocol.System, size proto
 	return r.engine.Prepare(ctx, image, size)
 }
 
+// oldAfter is when a saved Windows is old. More and more becomes due in its
+// copies, and they do all of that when they open. After 7 days it also looks for
+// updates.
+const oldAfter = 6 * 24 * time.Hour
+
+// Old implements host.Runner.
+func (r *Runner) Old(system protocol.System, size protocol.MachineSize) bool {
+	image, done, err := r.image(system)
+	if err != nil {
+		return false
+	}
+	defer done()
+	return image.Profile == protocol.Windows && time.Since(r.engine.SavedAt(image, size)) > oldAfter
+}
+
+// Renew implements host.Runner.
+func (r *Runner) Renew(ctx context.Context, system protocol.System, size protocol.MachineSize) error {
+	image, done, err := r.image(system)
+	if err != nil {
+		return err
+	}
+	defer done()
+	return r.engine.Renew(ctx, image, size)
+}
+
 // Open implements host.Runner.
 func (r *Runner) Open(ctx context.Context, spec host.Spec) (host.Machine, error) {
 	image, done, err := r.image(spec.System)

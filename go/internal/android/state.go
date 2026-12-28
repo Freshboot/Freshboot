@@ -246,6 +246,12 @@ func (r *Runner) Fits(system protocol.System, size protocol.MachineSize) error {
 	return err
 }
 
+// Old implements host.Runner. A saved phone does nothing special when it is old.
+func (r *Runner) Old(protocol.System, protocol.MachineSize) bool { return false }
+
+// Renew implements host.Runner.
+func (r *Runner) Renew(context.Context, protocol.System, protocol.MachineSize) error { return nil }
+
 // Prepare implements host.Runner.
 func (r *Runner) Prepare(ctx context.Context, system protocol.System, size protocol.MachineSize) error {
 	i, done, err := r.image(system)

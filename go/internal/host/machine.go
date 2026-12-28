@@ -22,6 +22,11 @@ type Runner interface {
 	// Prepare makes copies of a system open fast. It may take minutes and as
 	// much memory as a machine when Fits gives an error, and little otherwise.
 	Prepare(ctx context.Context, system protocol.System, size protocol.MachineSize) error
+	// Old says if copies open slower because the system was prepared long ago.
+	Old(system protocol.System, size protocol.MachineSize) bool
+	// Renew prepares an old system again. Until it is done, or when ctx ends
+	// before, copies are made like before.
+	Renew(ctx context.Context, system protocol.System, size protocol.MachineSize) error
 	// Open returns as soon as the copy runs. The copy is closed when ctx ends
 	// before that.
 	Open(ctx context.Context, spec Spec) (Machine, error)

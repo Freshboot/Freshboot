@@ -39,6 +39,8 @@ type lab struct {
 	opened   []Spec
 	fits     error
 	prepares int
+	old      bool
+	renews   int
 	broken   error
 	started  time.Duration
 }
@@ -192,6 +194,25 @@ func (l *lab) Prepare(ctx context.Context, _ protocol.System, _ protocol.Machine
 		l.fits = nil
 	}
 	return l.broken
+}
+
+func (l *lab) Old(protocol.System, protocol.MachineSize) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.old
+}
+
+func (l *lab) Renew(ctx context.Context, _ protocol.System, _ protocol.MachineSize) error {
+	select {
+	case <-time.After(4 * time.Minute):
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.old = false
+	l.renews++
+	return nil
 }
 
 func (l *lab) Open(ctx context.Context, spec Spec) (Machine, error) {
@@ -671,6 +692,38 @@ func TestSparesWaitUntilSystemsAreSaved(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An old system is saved again when nobody needs the host, and whoever comes in
+// the meantime does not wait for that.
+func TestRenewsOldSystems(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := newLab(t, func(l *lab, _ *Config) { l.old = true })
+		renewed := func(times int) {
+			t.Helper()
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			if l.renews != times {
+				t.Errorf("saved %d times again, not %d", l.renews, times)
+			}
+		}
+		l.start("a")
+		time.Sleep(renewEvery + 10*time.Minute)
+		renewed(0)
+		l.close("a")
+		// The next look finds nobody, but then somebody comes.
+		time.Sleep(renewEvery - 9*time.Minute)
+		l.start("b")
+		time.Sleep(3 * time.Second)
+		l.expect("b", "starting, ready")
+		time.Sleep(10 * time.Minute)
+		renewed(0)
+		l.close("b")
+		time.Sleep(renewEvery)
+		renewed(1)
+		time.Sleep(2 * renewEvery)
+		renewed(1)
+	})
 }
 
 func TestLowMemory(t *testing.T) {

@@ -131,6 +131,7 @@ func (h *Host) Start(send func(protocol.Event) bool) {
 	h.mu.Unlock()
 	h.work.Go(func() { h.every(tickEvery, h.tick) })
 	h.work.Go(func() { h.every(flushEvery, h.flushConnections) })
+	h.work.Go(func() { h.every(renewEvery, h.findOld) })
 	h.work.Go(func() {
 		h.every(healthEvery, func() {
 			h.mu.Lock()
