@@ -4,18 +4,23 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
 
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
+	"github.com/Freshboot/Freshboot/go/internal/screen"
 )
 
 // slowBackend answers machine.exec when it is told to. Every other request
@@ -269,5 +274,20 @@ func TestBadSettings(t *testing.T) {
 	}
 	if _, err := NewServer("http://a", ""); err == nil {
 		t.Error("an empty token was taken")
+	}
+}
+
+func TestNormalEnd(t *testing.T) {
+	for _, err := range []error{
+		screen.ErrClosed, context.Canceled, fmt.Errorf("write: %w", net.ErrClosed),
+		&net.OpError{Op: "write", Err: os.NewSyscallError("write", syscall.EPIPE)},
+		websocket.CloseError{Code: websocket.StatusNormalClosure},
+	} {
+		if !isNormalEnd(err) {
+			t.Errorf("%v is a problem", err)
+		}
+	}
+	if isNormalEnd(errors.New("the disk is broken")) {
+		t.Error("a problem is no problem")
 	}
 }

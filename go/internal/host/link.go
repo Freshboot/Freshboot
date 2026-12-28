@@ -7,15 +7,18 @@ import (
 	"log/slog"
 	"maps"
 	"math/rand/v2"
+	"net"
 	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/coder/websocket"
 
 	"github.com/Freshboot/Freshboot/go/internal/protocol"
+	"github.com/Freshboot/Freshboot/go/internal/screen"
 )
 
 // Variables so a test does not have to wait for them.
@@ -356,6 +359,16 @@ func (l *Link) answer(ctx context.Context, request protocol.Envelope) (result an
 	return handler(ctx, request.Params)
 }
 
+// isNormalEnd says if a stream only ended because one side left.
+func isNormalEnd(err error) bool {
+	for _, normal := range []error{context.Canceled, screen.ErrClosed, net.ErrClosed, syscall.EPIPE, syscall.ECONNRESET} {
+		if errors.Is(err, normal) {
+			return true
+		}
+	}
+	return websocket.CloseStatus(err) != -1 || strings.Contains(err.Error(), "EOF")
+}
+
 func (l *Link) openStream(ctx context.Context, params protocol.StreamOpenParams) (protocol.None, error) {
 	serve, err := l.backend.OpenStream(ctx, params.Target)
 	if err != nil {
@@ -372,7 +385,7 @@ func (l *Link) openStream(ctx context.Context, params protocol.StreamOpenParams)
 		if err != nil && params.Target.Kind != protocol.StreamScreen {
 			_ = stream.SendJSON(ctx, protocol.StreamError{Type: "error", Error: protocol.AsError(err)})
 		}
-		if err != nil && !errors.Is(err, context.Canceled) && websocket.CloseStatus(err) == -1 && !strings.Contains(err.Error(), "EOF") {
+		if err != nil && !isNormalEnd(err) {
 			l.log.Warn("a stream ended with an error", "kind", params.Target.Kind, "error", err)
 		}
 		_ = conn.Close(websocket.StatusNormalClosure, "")
