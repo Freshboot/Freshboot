@@ -76,7 +76,14 @@
 - Name, version, icon and processor are read from Windows, Linux and Android packages
 - Each system gets the file that fits it, with the reason, and your own pick is remembered for later builds
 - Open a test from any build: every machine installs it and opens the app
-- Install settings for each app and system: quiet or by hand, installer options, what to open and how long to wait
+- Install settings for each app and system: how to install, installer options, what to open and how long to wait
+- Install for me, let me do it, or only copy the file, chosen for each test and remembered for the app
+- Quiet installs of NSIS, Inno, MSI, WiX, Squirrel and MSIX on Windows, and of .deb, .rpm, Flatpak, snap and AppImage files on Linux. Archives are unpacked and their program is opened
+- An app is only shown as open when its window was seen. Otherwise it says if the app runs without a window, ended, crashed, or if nobody can tell
+- An app that crashes later is noticed too
+- When something fails there is one plain sentence and the log lines that explain it, like a missing package, a missing .NET version or the exit code in words
+- An installer that waits for a click says so and shows its window
+- List of what was installed on a machine, with a button to open or uninstall each app, and to pick the one that is always opened
 - Keep only the newest builds of an app, limit the room for apps and keep an app private
 - GitHub token for private repos and higher limits, stored sealed
 - Links to private addresses are refused unless an admin allows them

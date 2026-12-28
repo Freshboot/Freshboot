@@ -49,6 +49,15 @@ scripts/build-image.sh freshboot:local && scripts/test-image.sh freshboot:local
 
 The first one tests QEMU, the second one the whole host program with a small Debian desktop. The last one builds the Docker image and uses it like a person would.
 
+To see what Freshboot says about real apps, start a server with the systems you want to test and make an API key:
+
+```bash
+e2e/apps/programs/build.sh /tmp/programs
+FRESHBOOT_KEY=<key> node e2e/apps/run.ts --url http://localhost:8400 --files /tmp/apps --programs /tmp/programs --only debian-13
+```
+
+It downloads public apps into the folder of `--files`, about 2.5 GB for all of them. `e2e/apps/cases.ts` has the cases with what has to come out.
+
 ## Making a change
 
 1. Fork the repo and create a branch from `main`.

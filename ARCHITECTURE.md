@@ -2,7 +2,7 @@
 
 How Freshboot is built and the rules its parts agree on. When code and this file disagree, one of them is a bug. Change both in the same commit.
 
-Freshboot is in early development. The server and the host program work for Linux, Windows and Android machines, and all systems are built from nothing. Installing apps on Windows and Linux only has its interface so far.
+Freshboot is in early development. The server and the host program work for Linux, Windows and Android machines, all systems are built from nothing, and apps are installed, opened and uninstalled on each of them.
 
 ## The parts
 
@@ -277,6 +277,75 @@ Like QEMU, each emulator has its own user, from the ids 61100 to 61183, a folder
 - Android 17 has 4 GB of memory, since the emulator gives it that much whatever we ask for. Android 16 has 2.5 GB.
 - Bluetooth and UWB are off. For them the emulator would start more programs and look for servers on the computer it runs on. An app sees Bluetooth that is turned off, and turning it on does not work.
 
+## Installing and opening apps
+
+`go/internal/apps` does it for Windows and Linux, through the helper. `go/internal/android` does it for phones. The server looked into the file before and sends its kind and the tool that made the installer.
+
+There are three ways, chosen for a test and remembered for the app and system:
+
+- `quiet`: Freshboot installs it without questions, then it is opened.
+- `manual`: the file goes on the desktop and is opened like with a double click, so people see what their users see. On Windows it has the mark of a download, so SmartScreen asks too. Nothing is opened after that.
+- `copy`: the file goes on the desktop, and that is all.
+
+The file is on its way while the machine still starts: `machine.open` has it as `file`. It is copied before anything is installed.
+
+### Installing
+
+| File                              | What runs                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| NSIS                              | `/S`                                                                                                   |
+| Inno                              | `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-` with a log                                             |
+| MSI                               | `msiexec /i … /qn /norestart` with a full log                                                          |
+| WiX bundle                        | `/quiet /norestart` with a log                                                                         |
+| Squirrel                          | `--silent`                                                                                             |
+| MSIX, APPX                        | `Add-AppxPackage`                                                                                      |
+| `.zip`, `.tar.*`                  | Unpacked beside the file. The program that fits the name best is the app                               |
+| Other `.exe`                      | With setup or install in its name it is opened for the person. Otherwise it is the app and only opened |
+| `.deb`, `.rpm`                    | `apt-get install` and `dnf install`                                                                    |
+| `.flatpak`, `.snap`               | `flatpak install` and `snap install --dangerous`                                                       |
+| AppImage and other Linux programs | Allowed to run, then opened                                                                            |
+
+Installers run as the person, and as an administrator when Windows asks for one. The options of a person go behind ours.
+
+Nothing is fixed quietly. When users would have to install another package, a runtime or FUSE first, the answer is a failure that names it.
+
+An installer that shows a window and does nothing for 15 seconds waits for a click. The progress says so with the title of the window. After 2 more minutes the install fails with `installer_waiting`, and its window stays open for the person.
+
+### What to open
+
+The list of what is installed is taken before and after: the start menu, installed packages and services on Windows, `.desktop` files on Linux. What is new are the apps. The one that fits the name of the app best comes first, uninstallers and readmes are left out. The setting "What to open" is the name of one of them or a path.
+
+`machine.apps` lists what is new since the machine was clean, also what a person installed.
+
+### Was it opened
+
+`opened` needs a visible window that belongs to the app. It belongs when its process is the app, was started by it or is a program in its folder. On Linux the class of the window counts too, and a console program is known by its path in the title of the terminal. The host never guesses:
+
+| What is seen                                              | State                    |
+| --------------------------------------------------------- | ------------------------ |
+| A window of the app                                       | `opened`                 |
+| A new window that nothing ties to the app, for 15 seconds | `unverified`             |
+| It runs, but there is no window until the time is over    | `no_window`              |
+| It ended with code 0, and nothing took over in 15 seconds | `no_window`              |
+| It ended with another code, or crashed                    | `failed`                 |
+| Only a message box, for 3 seconds                         | `failed` or `unverified` |
+
+A web address opens in the default browser. The machine asks for the page itself at the same time, and its answer decides when the page can't be reached.
+
+The host keeps watching. When the app ends with an error or crashes later, the state is `failed` with the step `running`.
+
+### Why it failed
+
+An error has one sentence as `message` and up to 20 lines as `details`, the ones that say the most. They come from the log of the installer, the output of the app, the event log, Windows Error Reporting, core dumps and logcat. The full log is kept as an artifact for every failure. People with a share link see the lines only when the link shows logs.
+
+### Uninstalling
+
+`machine.uninstall` does what the settings of the system do, and is done when the app is gone from the list. An app that runs without being installed has nothing to uninstall, and the answer says so.
+
+### Testing it
+
+`e2e/apps/run.ts` puts real apps on real machines over the API and compares what Freshboot says, see `CONTRIBUTING.md`. `e2e/apps/programs` has the source of small programs that fail in each way. `scripts/test-host.sh` runs the ones for Linux in every pull request.
+
 ## The network of a machine
 
 QEMU sends the network frames of a machine over a local socket to `netwall`, which has a small network stack (gVisor) for each machine. No packet of a machine ever touches the network of the host. Every connection ends in that stack, and the host makes a new one to the real address if the rules allow it.
@@ -437,17 +506,18 @@ A request goes on when the connection breaks, for example an install while the s
 
 The server asks the host:
 
-| Methods                                                           | For                                                                |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `systems.list`, `.build`, `.cancel`, `.delete`, `.log`            | Systems of this host. A build answers at once and reports by event |
-| `systems.files`                                                   | The `.iso` files in the folder `iso` of its data folder            |
-| `machine.open`, `.list`, `.wipe`, `.close`, `.limits`             | The life of a machine. The server makes the id                     |
-| `machine.put_file`, `.list_files`, `.install`, `.launch`, `.exec` | Files, apps and commands                                           |
-| `machine.input`, `.clipboard`, `.screenshot`, `.logs`, `.record`  | What a person can do, for the API                                  |
-| `machine.phone`                                                   | Dark mode, text size, language and location of a phone             |
-| `machine.network`, `.changes`                                     | Rules and slow connections, and what an app changed                |
-| `stream.open`                                                     | Asks the host to dial back with a data stream                      |
-| `artifact.list`, `.delete`                                        | Files a machine left behind                                        |
+| Methods                                                          | For                                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `systems.list`, `.build`, `.cancel`, `.delete`, `.log`           | Systems of this host. A build answers at once and reports by event |
+| `systems.files`                                                  | The `.iso` files in the folder `iso` of its data folder            |
+| `machine.open`, `.list`, `.wipe`, `.close`, `.limits`            | The life of a machine. The server makes the id                     |
+| `machine.put_file`, `.list_files`, `.exec`                       | Files and commands                                                 |
+| `machine.install`, `.launch`, `.apps`, `.uninstall`              | Apps                                                               |
+| `machine.input`, `.clipboard`, `.screenshot`, `.logs`, `.record` | What a person can do, for the API                                  |
+| `machine.phone`                                                  | Dark mode, text size, language and location of a phone             |
+| `machine.network`, `.changes`                                    | Rules and slow connections, and what an app changed                |
+| `stream.open`                                                    | Asks the host to dial back with a data stream                      |
+| `artifact.list`, `.delete`                                       | Files a machine left behind                                        |
 
 `hello` is the only request a host sends. Its events are `systems.changed`, `machine.state`, `machine.progress`, `machine.connections`, `machine.closing_soon`, `recording.started`, `artifact.ready`, `artifact.dropped` and `host.health`.
 
@@ -462,26 +532,26 @@ A wipe is a close and an open with the same id. `run` counts from 1 and goes up 
 
 ### Errors
 
-Every error has a `code` for programs and a `message` for people. The common codes are in `src/types/common.ts`. A failed install, start or launch has its own code, like `installer_failed`. An unknown code is shown with its message.
+Every error has a `code` for programs and a `message` for people. The common codes are in `src/types/common.ts`. A failed install, start or launch has its own code, like `installer_failed`. An unknown code is shown with its message. `details` are lines of a log that explain it, 20 at most.
 
 ## Machine states
 
 The table is in `src/types/machines.ts`, `go/internal/protocol/machines.go` and `protocol/states.json`.
 
-| State        | It is only said when                                                                    | Next                                     |
-| ------------ | --------------------------------------------------------------------------------------- | ---------------------------------------- |
-| `queued`     | There is no room yet. It has the place in line and the reason                           | `starting`                               |
-| `starting`   | The copy is being made                                                                  | `ready`                                  |
-| `ready`      | The helper answered and set the identity, or the phone finished booting                 | `copying`, `installing`, `opening`       |
-| `copying`    | The file of the app is on its way in                                                    | `installing`, `opening`, `ready`         |
-| `installing` | The installer runs                                                                      | `ready`, `opening`                       |
-| `opening`    | The app was started and we look for its window                                          | `opened`, `no_window`, `unverified`      |
-| `opened`     | A window of the app was seen. The state carries its title                               | everything after `ready`, or `no_window` |
-| `no_window`  | We looked for the whole time and there was none                                         | everything after `ready`, or `opened`    |
-| `unverified` | The system can't tell if there is a window                                              | everything after `ready`, or `opened`    |
-| `failed`     | A step went wrong. It has the step, a code and a message, and if the machine still runs | another try, or `closing`                |
-| `closing`    | The end has begun, with the reason                                                      | `closed`                                 |
-| `closed`     | Everything the machine had is deleted                                                   | nothing                                  |
+| State        | It is only said when                                                                                            | Next                                     |
+| ------------ | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `queued`     | There is no room yet. It has the place in line and the reason                                                   | `starting`                               |
+| `starting`   | The copy is being made                                                                                          | `ready`                                  |
+| `ready`      | The helper answered and set the identity, or the phone finished booting. After an install it can have a message | `copying`, `installing`, `opening`       |
+| `copying`    | The file of the app is on its way in                                                                            | `installing`, `opening`, `ready`         |
+| `installing` | The installer runs                                                                                              | `ready`, `opening`                       |
+| `opening`    | The app was started and we look for its window                                                                  | `opened`, `no_window`, `unverified`      |
+| `opened`     | A window of the app was seen. The state carries its title                                                       | everything after `ready`, or `no_window` |
+| `no_window`  | We looked for the whole time and there was none                                                                 | everything after `ready`, or `opened`    |
+| `unverified` | The system can't tell if there is a window                                                                      | everything after `ready`, or `opened`    |
+| `failed`     | A step went wrong. It has the step, a code and a message, and if the machine still runs                         | another try, or `closing`                |
+| `closing`    | The end has begun, with the reason                                                                              | `closed`                                 |
+| `closed`     | Everything the machine had is deleted                                                                           | nothing                                  |
 
 Every state before `closing` can also go to `failed` or `closing`.
 
@@ -518,7 +588,7 @@ Built systems are not copied between hosts. A saved state only works on the proc
 
 ### Actions
 
-Slow ones (install, launch, command, file, screenshot, logs) make an operation: `running`, then `done`, `failed`, `timed_out`, `not_supported`, `cancelled` or `unknown`. `unknown` means the host was lost in between. The route answers when it is over, or with 202 after `wait` seconds, and `GET /api/v1/operations/:id` tells the rest. The host answers an operation even when the server restarted meanwhile.
+Slow ones (install, launch, uninstall, command, file, screenshot, logs) make an operation: `running`, then `done`, `failed`, `timed_out`, `not_supported`, `cancelled` or `unknown`. `unknown` means the host was lost in between. The route answers when it is over, or with 202 after `wait` seconds, and `GET /api/v1/operations/:id` tells the rest. The host answers an operation even when the server restarted meanwhile.
 
 A file for a machine is sent to `POST /api/v1/uploads` first. A host can only fetch a file while an operation for one of its machines needs it. Installing without a file takes the one the test's build has for that system, again.
 
@@ -576,7 +646,7 @@ Files are in `/data/apps/blobs`, named by their SHA-256, so the same content is 
 
 ### Opening a build
 
-A test with a `build` gets its file on every machine (`apps/opening.ts`). Once a machine is ready it installs the file, then opens what the installer added, or the web address. Both are operations like any other, so they are in the timeline, and a wiped machine gets the app again. Each app has settings per system: quiet or by hand, installer options, what to open and how long to wait for a window.
+A test with a `build` gets its file on every machine (`apps/opening.ts`). Once a machine is ready it installs the file, then opens what the installer added, or the web address. After an install by hand it opens nothing. Both are operations like any other, so they are in the timeline, and a wiped machine gets the app again. Each app has settings per system: how to install, installer options, what to open and how long to wait for a window.
 
 ## Following releases
 
@@ -970,4 +1040,4 @@ Rootless Docker and rootless Podman work too. There the person who runs the cont
 
 With `--fake-empty` nothing is built yet, a build takes 20 seconds and the first one of Fedora fails.
 
-To see the unhappy paths, put one of these in the name of the file you install: `slow`, `fail-install`, `fail-launch` or `no-window`. With `video` the app plays a film with sound. `go/internal/fake/machine.go` has all of them.
+To see the unhappy paths, put one of these in the name of the file you install: `slow`, `fail-install`, `wait-install`, `fail-launch`, `crash-later`, `no-window` or `fail-uninstall`. With `video` the app plays a film with sound. `go/internal/fake/host.go` has all of them.
