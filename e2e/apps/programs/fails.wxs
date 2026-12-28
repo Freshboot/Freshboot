@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!-- An MSI with a step that fails, so Windows Installer ends with 1603. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="Freshboot Demo" Language="1033" Version="1.2.3"
+           Manufacturer="Freshboot" UpgradeCode="7d3f1c86-52b4-4f0e-9a0b-6c1f0a7e2d11">
+    <Package InstallerVersion="200" Compressed="yes" />
+    <Media Id="1" Cabinet="a.cab" EmbedCab="yes" />
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="Freshboot Demo">
+          <Component Id="Main" Guid="7d3f1c86-52b4-4f0e-9a0b-6c1f0a7e2d12" Win64="yes">
+            <File Id="Demo" Name="demo.exe" Source="ends.exe" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="All"><ComponentRef Id="Main" /></Feature>
+    <CustomAction Id="SetUpDemo" FileKey="Demo" ExeCommand="" Execute="deferred" Impersonate="no" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="SetUpDemo" After="InstallFiles">NOT Installed</Custom>
+    </InstallExecuteSequence>
+  </Product>
+</Wix>

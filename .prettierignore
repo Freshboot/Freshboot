@@ -9,3 +9,4 @@ go
 # Written by drizzle.
 drizzle
 src/ui/theme/tokens.css
+e2e/apps/programs/*.wxs
