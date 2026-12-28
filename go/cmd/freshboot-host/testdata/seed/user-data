@@ -21,7 +21,7 @@ echo '[ "$(tty)" = /dev/tty1 ] && exec startx' > /home/user/.bash_profile
 cat > /home/user/.xinitrc <<'Y'
 xset s off -dpms
 /usr/libexec/freshboot-helper signed-in
-xterm &
+{ xterm; echo "the terminal ended with $?"; } > terminal.log 2>&1 &
 exec openbox
 Y
 chown user: /home/user/.bash_profile /home/user/.xinitrc

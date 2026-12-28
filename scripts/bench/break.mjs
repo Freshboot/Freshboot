@@ -44,7 +44,7 @@ function slowApp() {
   fs.writeFileSync(`${folder}/slow/DEBIAN/postinst`, "#!/bin/sh\nsleep 15\n", {
     mode: 0o755,
   });
-  execFileSync("dpkg-deb", ["--build", `${folder}/slow`, `${folder}/slow.deb`]);
+  execFileSync("dpkg-deb", ["--root-owner-group", "--build", `${folder}/slow`, `${folder}/slow.deb`]);
   return `${folder}/slow.deb`;
 }
 

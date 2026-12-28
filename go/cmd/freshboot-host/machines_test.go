@@ -211,7 +211,9 @@ func oneMachine(t *testing.T, data string) {
 		}
 	}
 	if picture.Bounds().Dx() != 1280 || picture.Bounds().Dy() != 800 || len(colors) < 3 {
-		t.Errorf("the picture is %v with %d colors", picture.Bounds(), len(colors))
+		// Sometimes the terminal is not there. This tells why.
+		why := s.execAs("one", protocol.AsAdmin, "cat /home/user/terminal.log; ps ax | grep -v ']$'; dmesg | grep -i 'killed\\|segfault' || true")
+		t.Errorf("the picture is %v with %d colors\n%s", picture.Bounds(), len(colors), why)
 	}
 	must[protocol.None](s, "artifact.delete", protocol.ArtifactParams{Artifact: shot.ID})
 	look(s, "one")
