@@ -13,7 +13,7 @@ const deb = fs.readFileSync(
   path.join(import.meta.dirname, "fixtures/files/hello.deb"),
 );
 
-async function addDeb(server: TestServer): Promise<Build> {
+async function addDeb(server: TestServer, more: object = {}): Promise<Build> {
   const { body: upload } = await server.ask("POST /app-uploads", {
     body: { name: "hello.deb", size: deb.length },
   });
@@ -22,7 +22,7 @@ async function addDeb(server: TestServer): Promise<Build> {
     headers: { "Content-Type": "application/octet-stream" },
     body: new Uint8Array(deb),
   });
-  return person(server).must("POST /builds", { uploads: [upload.id] });
+  return person(server).must("POST /builds", { uploads: [upload.id], ...more });
 }
 
 /** A host that installs and opens. `install` is what the installer says. */
@@ -413,5 +413,26 @@ describe("waiting for a test", () => {
     await expect(wait(me, stopped)).resolves.toMatchObject({
       outcome: "closed",
     });
+  });
+});
+
+describe("a build with a name and a version", () => {
+  it("goes to the app of that name, and makes it once", async () => {
+    const { server, me } = await start();
+    const one = await addDeb(server, { name: "Greeter", version: "2.0" });
+    const two = await addDeb(server, { name: "greeter" });
+    expect(one.version).toBe("2.0");
+    expect(two.app).toEqual(one.app);
+    await expect(me.must(`GET /apps/${one.app.id}`)).resolves.toMatchObject({
+      name: "Greeter",
+      builds: 2,
+    });
+
+    const both = await me.ask("POST /builds", {
+      uploads: ["u_none"],
+      app: one.app.id,
+      name: "Greeter",
+    });
+    expect(both.status).toBe(400);
   });
 });

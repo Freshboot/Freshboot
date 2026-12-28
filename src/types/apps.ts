@@ -223,6 +223,10 @@ export const NewBuild = z
     uploads: z.array(Id).min(1).max(50).optional(),
     /** Adds the build to this app. Missing finds the app or makes one. */
     app: Id.optional(),
+    /** Adds it to your app of this name, and makes one if you have none. */
+    name: z.string().trim().min(1).max(100).optional(),
+    /** The version of this build. Missing reads it from the files. */
+    version: z.string().trim().min(1).max(64).optional(),
     /** For a new app: only you and admins can see it. */
     private: z.boolean().default(false),
     /** "web" opens the link in the browser of a machine, whatever it is. */
@@ -230,6 +234,9 @@ export const NewBuild = z
   })
   .refine(({ link, uploads }) => (link === undefined) !== !uploads, {
     message: "Give a link or uploads",
+  })
+  .refine(({ app, name }) => app === undefined || name === undefined, {
+    message: "Give app or name, not both",
   });
 export type NewBuild = z.output<typeof NewBuild>;
 

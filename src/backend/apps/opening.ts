@@ -21,11 +21,7 @@ import { log } from "../log.ts";
 import type { Operations } from "../machines/operations.ts";
 import type { Machines } from "../machines/machines.ts";
 import type { Records } from "../machines/records.ts";
-import type {
-  MachineRow,
-  OperationRow,
-  TestRow,
-} from "../machines/tables.ts";
+import type { MachineRow, OperationRow, TestRow } from "../machines/tables.ts";
 import type { Apps } from "./apps.ts";
 import type { AppStore } from "./store.ts";
 import type { AppRow, BuildRow } from "./tables.ts";

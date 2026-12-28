@@ -30,8 +30,7 @@ const target = ({ id, name }: Pick<TestRow, "id" | "name">) => ({
 });
 
 export function testRoutes(services: Services): Route[] {
-  const { artifacts, audit, connections, outcomes, records, tests } =
-    services;
+  const { artifacts, audit, connections, outcomes, records, tests } = services;
   const systemsOf = ({ setup }: Test) => ({
     systems: setup.systems.map(({ system }) => system),
   });

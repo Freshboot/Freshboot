@@ -4,7 +4,7 @@
  */
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { FileInfo, NewBuild } from "../../types/apps.ts";
 import type { ErrorBody } from "../../types/common.ts";
 import type { UserCaller } from "../auth/caller.ts";
@@ -78,12 +78,21 @@ interface Job {
   abort: AbortController;
   /** The app is new, so what the files say may still name it. */
   madeApp: boolean;
+  /** A person chose the name of the new app, so it stays. */
+  named?: boolean;
   /** A link that was already asked, for the first file. */
   opened?: Extract<Looked, { kind: "file" }> | undefined;
   done: Promise<void>;
 }
 
-interface NewApp {
+/** What the person said about the build, over what the files say. */
+interface Said {
+  /** The name of a new app, when the person chose it. */
+  named?: string | undefined;
+  version?: string | undefined;
+}
+
+interface NewApp extends Said {
   given: AppRow | null;
   key: string | null;
   name: string;
@@ -227,8 +236,18 @@ export class Builds {
     const { apps } = this.parts;
     // Said before anything is fetched.
     const given =
-      input.app === undefined ? null : apps.get(input.app, caller, "change");
-    const to = { given, private: input.private, owner: caller.id };
+      input.app !== undefined
+        ? apps.get(input.app, caller, "change")
+        : input.name === undefined
+          ? null
+          : (this.appNamed(input.name, caller.id) ?? null);
+    const to = {
+      given,
+      private: input.private,
+      owner: caller.id,
+      named: given ? undefined : input.name,
+      version: input.version,
+    };
     if (input.uploads) return this.addUploads(input.uploads, to);
     if (!limitsFor(caller.role, this.parts.settings).links) {
       throw new Problem(
@@ -248,6 +267,20 @@ export class Builds {
     return this.addLink(url, looked, to);
   }
 
+  private appNamed(name: string, owner: string): AppRow | undefined {
+    return this.parts.db
+      .select()
+      .from(appTable)
+      .where(
+        and(
+          eq(appTable.ownerId, owner),
+          sql`lower(${appTable.name}) = lower(${name})`,
+        ),
+      )
+      .orderBy(asc(appTable.createdAt))
+      .get();
+  }
+
   /** Finds the app a build belongs to or makes it, and adds the build. */
   private insert(
     app: NewApp,
@@ -258,7 +291,8 @@ export class Builds {
     return atomic(db, () => {
       let row =
         app.given ??
-        (app.key === null
+        // A name that nothing has yet means a new app.
+        (app.key === null || app.named !== undefined
           ? undefined
           : db
               .select()
@@ -275,7 +309,7 @@ export class Builds {
         .insert(appTable)
         .values({
           id: newId("p"),
-          name: app.name.slice(0, 100),
+          name: (app.named ?? app.name).slice(0, 100),
           ownerId: app.owner,
           private: app.private,
           key: app.key ?? "",
@@ -295,6 +329,7 @@ export class Builds {
         .insert(builds)
         .values({
           ...build,
+          ...(app.version !== undefined && { version: app.version }),
           id: newId("b"),
           appId: row.id,
           number,
@@ -430,7 +465,7 @@ export class Builds {
         },
       ],
     );
-    this.start(build.id, madeApp, looked);
+    this.start(build.id, madeApp, looked, to.named);
     return this.announce(build);
   }
 
@@ -487,7 +522,7 @@ export class Builds {
       releaseFiles(assets, token),
     );
     this.wantNeeded(build, all);
-    this.start(build.id, madeApp);
+    this.start(build.id, madeApp, undefined, to.named);
     return this.announce(build);
   }
 
@@ -631,10 +666,12 @@ export class Builds {
     buildId: string,
     madeApp: boolean,
     opened?: Extract<Looked, { kind: "file" }>,
+    named?: string,
   ) {
     const job: Job = {
       abort: new AbortController(),
       madeApp,
+      named: named !== undefined,
       opened,
       done: Promise.resolve(),
     };
@@ -823,7 +860,7 @@ export class Builds {
       const stem = appStem(info.name);
       db.update(appTable)
         .set({
-          name: info.name.slice(0, 100),
+          name: job.named ? app.name : info.name.slice(0, 100),
           // A name like download.exe says nothing, then what is inside does.
           ...(app.key === "" && stem && { key: `file:${stem.toLowerCase()}` }),
         })
