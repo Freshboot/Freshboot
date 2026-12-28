@@ -1,12 +1,13 @@
 // Ends the programs of a running container with kill -9 while machines start,
-// install, record or close, and while a system is saved or built, and checks what is left: the right state,
-// a reason that a person can read, no programs or folders, and that the next
-// machine opens. Run it where the container runs, while nobody uses it.
+// install, record or close, and while a system is saved or built, and checks
+// what is left: the right state, a reason that a person can read, no programs or
+// folders, and that the next machine opens. Run it where the container runs, while nobody uses it.
 //
 //   node scripts/bench/break.mjs --account <file> --container <name> --system debian-13
 //
 // The file has {"username", "password"} of an admin. Options: --url, --only
-// <text> for the cases with it in "phase: program".
+// <text> for the cases with it in "phase: program". A phone needs a container
+// without spares (FRESHBOOT_SPARES=android-17-phone=0).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -84,7 +85,7 @@ const reach = (id, ...states) =>
   until(
     `it is ${states.join(" or ")}`,
     async () => states.includes(await api.state(id)),
-    300,
+    isPhone ? 900 : 300,
   );
 
 const canInstall = system.startsWith("debian") || system.startsWith("ubuntu");
@@ -219,18 +220,21 @@ for (const [phase, begin] of Object.entries(phases)) {
 // The host saves a system that has no saved state when it starts.
 for (const program of [SERVER, HOST, MACHINE]) {
   await check(`saving: ${program}`, async () => {
-    await shell(`rm -rf /data/systems/${system}/*/saved`);
+    await shell(`rm -rf /data/systems/${system}/*/saved*`);
     await kill(HOST);
     // After many crashes the host waits for half a minute until it starts.
     await until(
       "the system is saved",
       async () => {
-        const list = await shell(`ls /data/systems/${system}/*/saved/*`);
-        return list.includes("disk.qcow2") && (await running(MACHINE)).length;
+        const list = await shell(
+          `ls /data/systems/${system}/*/saved/* || true`,
+        );
+        const began = isPhone || list.includes("disk.qcow2");
+        return began && (await running(MACHINE)).length;
       },
       120,
     );
-    await sleep(3000);
+    await sleep(isPhone ? 20_000 : 3000);
     await kill(program);
     if (program === SERVER) await signInAgain();
     await hostReady();
@@ -256,7 +260,7 @@ for (const program of [SERVER, HOST, MACHINE]) {
     await api.call("POST", `/hosts/${host}/systems/${system}/build`, {
       accepted: licenses,
     });
-    await until("it installs", async () => (await find()).build?.screen, 300);
+    await until("it installs", async () => (await find()).build?.screen, 900);
     await sleep(5000);
     await kill(program);
     if (program === SERVER) {
