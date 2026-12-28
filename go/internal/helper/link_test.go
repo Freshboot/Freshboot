@@ -204,6 +204,57 @@ func TestCutInTheMiddle(t *testing.T) {
 	}
 }
 
+// A machine that is connected can stop in the middle of any answer. The request
+// has to end with its time, and the next one gets a new connection.
+func TestStuckAnswer(t *testing.T) {
+	host, machine := net.Pipe()
+	link := New(host)
+	t.Cleanup(func() { _ = link.Close(); _ = machine.Close() })
+	go func() {
+		var decoder Decoder
+		chunk := make([]byte, 4096)
+		for {
+			n, err := machine.Read(chunk)
+			if err != nil {
+				return
+			}
+			var heard []byte
+			decoder.Feed(chunk[:n], func(data []byte) { heard = append(heard, data...) }, func(_ byte, id string) {
+				_, _ = machine.Write(Mark(MarkReply, id))
+			})
+			switch {
+			case bytes.Contains(heard, []byte(MethodLogs)):
+				// The start of twelve bytes for the first stream, and then nothing.
+				_, _ = machine.Write([]byte{0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 12})
+			case bytes.Contains(heard, []byte(MethodFacts)):
+				answer := []byte(`{"version":"again"}`)
+				message := append([]byte{KindResult, 0, 0, 0, byte(len(answer))}, answer...)
+				_, _ = machine.Write(append([]byte{0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, byte(len(message))}, message...))
+			}
+		}
+	}()
+	if err := link.connect(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	ended := make(chan error, 1)
+	go func() { ended <- link.Logs(ctx, time.Time{}, func(protocol.LogEntry) bool { return true }) }()
+	select {
+	case err := <-ended:
+		if code(err) != protocol.CodeTimedOut {
+			t.Fatalf("got %v", err)
+		}
+	case <-time.After(stuckTime + 5*time.Second):
+		t.Fatal("still waiting")
+	}
+	ctx, cancel = context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if facts, err := link.Facts(ctx); err != nil || facts.Version != "again" {
+		t.Fatalf("after that: %+v, %v", facts, err)
+	}
+}
+
 func TestHostileAnswers(t *testing.T) {
 	noise := make([]byte, 1<<20)
 	random := rand.NewChaCha8([32]byte{1})

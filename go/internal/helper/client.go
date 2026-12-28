@@ -21,6 +21,9 @@ import (
 // shortTime is enough for every question that has its answer ready.
 const shortTime = 30 * time.Second
 
+// stuckTime is how long a read may go on after its request is over.
+const stuckTime = 3 * time.Second
+
 // Link is the Client over the serial port of a machine.
 type Link struct {
 	conn net.Conn
@@ -56,22 +59,39 @@ func (l *Link) Connect(ctx context.Context) (Facts, error) {
 	if err := l.connect(ctx); err != nil {
 		return Facts{}, err
 	}
-	l.mu.Lock()
-	mux := l.mux
-	l.mu.Unlock()
-	// A helper that stops in the middle of an answer, like the old one of an
-	// update, leaves a read that no time limit of its stream reaches. Only ending
-	// the whole connection does.
-	ctx, cancel := context.WithTimeout(ctx, shortTime)
-	defer cancel()
-	stop := context.AfterFunc(ctx, func() { _ = mux.Close() })
-	defer stop()
 	return l.Facts(ctx)
 }
 
 func (l *Link) connect(ctx context.Context) error {
 	l.connecting.Lock()
 	defer l.connecting.Unlock()
+	return l.reconnect(ctx)
+}
+
+// session gives the connection. One that was ended because the machine stopped
+// in the middle of a message is made again.
+func (l *Link) session(ctx context.Context) (*yamux.Session, error) {
+	l.connecting.Lock()
+	defer l.connecting.Unlock()
+	l.mu.Lock()
+	mux := l.mux
+	l.mu.Unlock()
+	if mux == nil {
+		return nil, protocol.Errorf(protocol.CodeNotReady, "The helper in the machine is not connected")
+	}
+	if !mux.IsClosed() {
+		return mux, nil
+	}
+	if err := l.reconnect(ctx); err != nil {
+		return nil, err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.mux, nil
+}
+
+// reconnect needs the lock connecting.
+func (l *Link) reconnect(ctx context.Context) error {
 	l.mu.Lock()
 	old := l.mux
 	l.mux = nil
@@ -212,25 +232,23 @@ func gone(err error) error {
 // request is one running question.
 type request struct {
 	ctx    context.Context
+	mux    *yamux.Session
 	stream *yamux.Stream
 	stop   func() bool
 }
 
 func (l *Link) start(ctx context.Context, method string, params any) (*request, error) {
-	l.mu.Lock()
-	mux := l.mux
-	l.mu.Unlock()
-	if mux == nil {
-		return nil, protocol.Errorf(protocol.CodeNotReady, "The helper in the machine is not connected")
-	}
 	if err := ctx.Err(); err != nil {
 		return nil, ended(ctx, err)
+	}
+	mux, err := l.session(ctx)
+	if err != nil {
+		return nil, err
 	}
 	message := Request{Method: method}
 	if end, ok := ctx.Deadline(); ok {
 		message.TimeoutMs = max(1, time.Until(end).Milliseconds())
 	}
-	var err error
 	if message.Params, err = protocol.Encode(params); err != nil {
 		return nil, err
 	}
@@ -238,10 +256,11 @@ func (l *Link) start(ctx context.Context, method string, params any) (*request, 
 	if err != nil {
 		return nil, gone(err)
 	}
-	r := &request{ctx: ctx, stream: stream}
+	r := &request{ctx: ctx, mux: mux, stream: stream}
 	r.stop = context.AfterFunc(ctx, func() {
-		_ = stream.Close()
+		// Closing waits when the machine takes nothing, so it comes last.
 		_ = stream.SetDeadline(time.Unix(1, 0))
+		_ = stream.Close()
 	})
 	if err := WriteJSON(stream, KindRequest, message); err != nil {
 		defer r.close()
@@ -251,13 +270,32 @@ func (l *Link) start(ctx context.Context, method string, params any) (*request, 
 }
 
 func (r *request) close() {
-	r.stop()
-	_ = r.stream.Close()
+	if r.stop() {
+		_ = r.stream.Close()
+	}
+}
+
+// read reads a message. When the machine stops in the middle of a frame, yamux
+// waits for the rest of it with a lock that no time limit of the stream gets
+// past. Then only ending the whole connection helps, or a machine could keep
+// its host waiting forever.
+func (r *request) read() (byte, []byte, error) {
+	done := make(chan struct{})
+	defer close(done)
+	stop := context.AfterFunc(r.ctx, func() {
+		select {
+		case <-done:
+		case <-time.After(stuckTime):
+			_ = r.mux.Close()
+		}
+	})
+	defer stop()
+	return ReadMessage(r.stream)
 }
 
 // next reads a message. An error from the helper comes back as an error.
 func (r *request) next() (byte, []byte, error) {
-	kind, payload, err := ReadMessage(r.stream)
+	kind, payload, err := r.read()
 	if err != nil {
 		return 0, nil, ended(r.ctx, err)
 	}
