@@ -90,7 +90,7 @@ The first two are the same for every system, the others come from the `Maker`. T
 - A download has to have a checksum that the publisher signed, with the key in the folder of the system. Debian does not sign the checksums of its cloud images. There only the encrypted connection to debian.org vouches for them.
 - A line like `::progress 40 Installing the desktop` from a script is what people see. Everything else goes to `build.log`, which `systems.log` gives in parts. While a machine is being set up, people can watch its screen with a stream of the kind `build`.
 - `::version` and `::expires` say what was installed and until when it works. `build.json` in the folder of the build keeps both, and where the files came from.
-- An update (`refresh`) starts with a copy of the disk that is there and runs `update` instead of `setup`. The setting `systems.monthlyUpdates` does that for systems older than 30 days. It is off at first.
+- An update (`refresh`) starts with a copy of the disk that is there and runs `update` instead of `setup`. The setting `systems.monthlyUpdates` does that for systems older than 30 days. It is off at first. Android is left out: Google's images are pinned, so only a newer Freshboot changes them.
 - The progress of a build has a `plan` with what each step does, and `screen` says there is something to watch. The server passes that screen to admins on `/ws/v1/hosts/:id/systems/:system/screen`. It is only to watch, no input reaches the machine.
 - A license a system needs is accepted once. The server keeps who did and when (`accepted_licenses`) and sends it with every later build. A build that did not start keeps nothing.
 - `resultGb` in `system.json` is about what the built system takes, as measured, so people know before they build.

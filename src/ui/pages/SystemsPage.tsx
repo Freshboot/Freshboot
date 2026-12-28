@@ -168,6 +168,7 @@ function useActions() {
             void onEach(busy, (host) => cancelBuild(host, system.id)),
         },
       admin &&
+        system.family !== "android" &&
         ready.length > 0 && {
           id: "refresh",
           label: t("systems.refresh.action"),

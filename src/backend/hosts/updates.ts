@@ -34,12 +34,16 @@ export class SystemUpdates {
       if (!host.settled || !enabled) continue;
       if (systems.some(({ build }) => build)) continue;
       const age = (time: string) => Date.now() - Date.parse(host.ourTime(time));
-      const old = systems.find(({ id, state, builtAt, expiresAt }) => {
+      const old = systems.find(({ id, family, state, builtAt, expiresAt }) => {
         const tried = this.tried.get(`${host.id} ${id}`) ?? 0;
         if (state !== "ready" || Date.now() - tried <= DAY_MS) return false;
         return (
           (expiresAt !== undefined && age(expiresAt) > -RENEW_MS) ||
-          (monthly && builtAt !== undefined && age(builtAt) > OLD_MS)
+          (monthly &&
+            // Google's images are pinned, so a phone has nothing to update.
+            family !== "android" &&
+            builtAt !== undefined &&
+            age(builtAt) > OLD_MS)
         );
       });
       if (old) void this.update(host, old.id);

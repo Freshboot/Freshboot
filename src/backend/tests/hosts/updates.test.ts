@@ -31,6 +31,7 @@ it("updates one system that is a month old", async () => {
   const { request, updates } = start([
     { ...debian, id: "new", builtAt: daysAgo(29) },
     { ...debian, id: "missing", state: "not_built" },
+    { ...debian, id: "phone", family: "android", builtAt: daysAgo(90) },
     { ...debian, id: "old", builtAt: daysAgo(31) },
     { ...debian, id: "older", builtAt: daysAgo(90) },
   ]);
