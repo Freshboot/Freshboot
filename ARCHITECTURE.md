@@ -203,6 +203,15 @@ From the request to open a test with an app until its file is in the machine, it
 | VSCodium on Fedora 45              | 1.1, 1.7 | 17.0, 18.0 | 18.1, 19.0 | 47.7, 67.6   |
 | VLC on Android 17, without a spare | 6.6, 8.8 | 14.1, 18.2 | 17.0, 21.8 |              |
 
+Apps that come with a system, from the request to open one until its window is there, in a new machine that is a second old. Again in seconds, half of 5 machines and then the slowest:
+
+| System       | Browser           | Files or Notepad |
+| ------------ | ----------------- | ---------------- |
+| Windows 11   | Edge, 12.7, 21.3  | 2.6, 4.1         |
+| Debian 13    | Firefox, 2.0, 2.1 | 0.2, 0.3         |
+| Ubuntu 26.04 | Firefox, 5.3, 7.4 | 2.4, 3.0         |
+| Fedora 45    | Firefox, 2.1, 6.2 | 1.5, 1.6         |
+
 What it takes, with nothing open or one machine on the page that nobody touches. Memory is what a program has for itself, in MB, and 100% is one core:
 
 |                      | Processor | Memory                   |
