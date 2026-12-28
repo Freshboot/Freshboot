@@ -7,7 +7,7 @@
     "scripts/*.mjs",
     "scripts/release/*.mjs",
     "scripts/bench/{apps,break,cost,endure,speed}.mjs",
-    "scripts/screenshots/run.mjs",
+    "scripts/screenshots/{run,video}.mjs",
     "src/**/tests/**/*.test.{ts,tsx}",
     "scripts/**/*.test.ts",
     "e2e/**/*.spec.ts",
@@ -17,12 +17,13 @@
   ],
   "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.{mjs,ts}", "e2e/**/*.ts"],
   "ignoreBinaries": [
-    "go",
-    "gofmt",
+    "Xvfb",
     "dpkg-deb",
-    "golangci-lint",
     "ffmpeg",
     "ffprobe",
+    "go",
+    "gofmt",
+    "golangci-lint",
     "openssl"
   ]
 }
