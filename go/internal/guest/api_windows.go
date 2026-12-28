@@ -21,6 +21,7 @@ var (
 	procGetWindowText        = user32.NewProc("GetWindowTextW")
 	procGetWindowRect        = user32.NewProc("GetWindowRect")
 	procIsIconic             = user32.NewProc("IsIconic")
+	procGetWindow            = user32.NewProc("GetWindow")
 	procGetDlgCtrlID         = user32.NewProc("GetDlgCtrlID")
 	procOpenClipboard        = user32.NewProc("OpenClipboard")
 	procCloseClipboard       = user32.NewProc("CloseClipboard")

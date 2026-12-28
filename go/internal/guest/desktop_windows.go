@@ -69,6 +69,8 @@ func listWindows() ([]helper.Window, error) {
 	// The list goes from the front to the back. What is behind the desktop can't
 	// be seen, and that is where a window goes that may not come to the front.
 	behind := false
+	listed := map[windows.HWND]int{}
+	owners := []windows.HWND{}
 	for _, window := range all {
 		// Every program has many windows that were never meant to be seen.
 		if !windows.IsWindowVisible(window) || isCloaked(window) {
@@ -98,12 +100,20 @@ func listWindows() ([]helper.Window, error) {
 		if class == "#32770" {
 			message = messageIn(window)
 		}
+		owner, _, _ := procGetWindow.Call(uintptr(window), 4) // GW_OWNER
+		listed[window] = len(list)
+		owners = append(owners, windows.HWND(owner))
 		list = append(list, helper.Window{
 			Class: class, Message: message,
 			ID:    strconv.FormatUint(uint64(window), 16),
 			Title: helper.Clean(windows.UTF16ToString(title), 1000), Program: programName(int(id)), Process: int(id),
 			Width: width, Height: height, Visible: small == 0 && !behind,
 		})
+	}
+	for i, owner := range owners {
+		at, found := listed[owner]
+		// Some programs own their windows with one nobody can see.
+		list[i].Owned = found && list[at].Visible
 	}
 	return list, nil
 }

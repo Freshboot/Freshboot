@@ -126,6 +126,28 @@ func TestLaunchSaysWhatItSaw(t *testing.T) {
 			},
 			want: codeMissing, message: "It needs a .NET version that Windows 11 does not have",
 		},
+		"the reason for a message is only in the log": {
+			then: func(f *fake) {
+				f.later(time.Second, func() {
+					window := mine
+					window.Title, window.Message = "Joplin.exe", " "
+					f.show(window)
+					f.logs = append(f.logs, protocol.LogEntry{Level: "error", Source: ".NET Runtime", Text: "Description: A .NET application failed.\nApplication: Joplin.exe\n\nMessage: You must install .NET to run this application.\n\nArchitecture: x64\n.NET location: Not found"})
+				})
+			},
+			want: codeMissing, message: "It needs a .NET version that Windows 11 does not have",
+		},
+		"a bubble on its window": {
+			then: func(f *fake) {
+				f.later(time.Second, func() {
+					bubble := mine
+					bubble.ID, bubble.Title, bubble.Owned = "8", "Translate this page?", true
+					f.show(bubble)
+					f.show(mine)
+				})
+			},
+			want: "opened", message: "Joplin",
+		},
 		"only a message with an error": {
 			then: func(f *fake) {
 				f.later(time.Second, func() {
@@ -232,6 +254,24 @@ func TestLaunchOnLinux(t *testing.T) {
 				f.end(helper.Ended{Process: 10, Name: "KeePassXC.AppImage", ExitCode: code(127)})
 				f.logs = append(f.logs, protocol.LogEntry{Level: "info", Source: "KeePassXC.AppI", Text: "nothing of ours"},
 					protocol.LogEntry{Level: "info", Source: "KeePassXC.AppIm", Text: "keepassxc: error while loading shared libraries: libcrypto.so.3: cannot open shared object file"})
+			})
+			_, err := open(t, f, m)
+			if known := problem(t, err); known.Code != codeMissing || known.Message != "It needs the library libcrypto.so.3, and Debian 13 does not have it" || len(known.Details) != 1 {
+				t.Errorf("got %+v", known)
+			}
+			if want := (protocol.LaunchTarget{Kind: protocol.LaunchPath, Path: image}); !slices.Equal(f.opened, []protocol.LaunchTarget{want}) {
+				t.Errorf("the helper was told to open %+v", f.opened)
+			}
+		})
+	})
+	t.Run("a missing library, and it ended before the log knew its name", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			f, m := newFake(t, protocol.Linux)
+			f.open = func() (int, error) { return f.run(helper.Process{ID: 10, Path: image}), nil }
+			f.later(time.Second, func() {
+				f.end(helper.Ended{Process: 10, Name: "KeePassXC.AppImage", ExitCode: code(127)})
+				f.logs = append(f.logs, protocol.LogEntry{Level: "info", Source: "KeePassXC.AppI", Text: "nothing of ours"},
+					protocol.LogEntry{Level: "info", Source: helper.SourceApp, Text: "keepassxc: error while loading shared libraries: libcrypto.so.3: cannot open shared object file"})
 			})
 			_, err := open(t, f, m)
 			if known := problem(t, err); known.Code != codeMissing || known.Message != "It needs the library libcrypto.so.3, and Debian 13 does not have it" || len(known.Details) != 1 {
@@ -354,6 +394,18 @@ func TestUninstall(t *testing.T) {
 			has: []helper.App{codium, {Kind: helper.AppPackage, ID: `user\codium`, Name: "VSCodium (User)", Folder: codium.Folder, Quietly: true, Remove: `"` + codium.Folder + `\unins000.exe" /SILENT`}},
 			answers: []answer{
 				{has: "taskkill.exe /PID 7", then: func(f *fake) { f.processes = nil }},
+				{has: "/VERYSILENT /SUPPRESSMSGBOXES", then: func(f *fake) {
+					if len(f.processes) == 0 {
+						gone(f)
+					}
+				}},
+			},
+		},
+		"inno, and it does not close": {
+			family: protocol.Windows, app: codium.ID,
+			has: []helper.App{codium, {Kind: helper.AppPackage, ID: `user\codium`, Name: "VSCodium (User)", Folder: codium.Folder, Quietly: true, Remove: `"` + codium.Folder + `\unins000.exe" /SILENT`}},
+			answers: []answer{
+				{has: "taskkill.exe /F /PID 7", then: func(f *fake) { f.processes = nil }},
 				{has: "/VERYSILENT /SUPPRESSMSGBOXES", then: func(f *fake) {
 					if len(f.processes) == 0 {
 						gone(f)

@@ -137,6 +137,11 @@ func (m *Machine) closeFirst(ctx context.Context, app, entry helper.App) error {
 			return err
 		}
 	}
+	if err == nil && len(ids) > 0 {
+		m.say("warning", "%s does not close by itself, so it is ended", app.Name)
+		_, _ = m.quietly(ctx, `C:\Windows\System32\taskkill.exe /F `+strings.Join(ids, " "), protocol.AsAdmin)
+		err = pause(ctx, m.pace.look)
+	}
 	return err
 }
 

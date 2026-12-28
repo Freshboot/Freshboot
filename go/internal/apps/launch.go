@@ -356,6 +356,8 @@ func (l *launch) wait(ctx, life context.Context, cantTell bool) (none host.Seen,
 				}
 			case mine && l.url && noPage(window.Title):
 				blank = &window
+			case mine && window.Owned:
+				// The window it belongs to is there as well and says more.
 			case mine && window.Message == "":
 				return opened(window), nil
 			case mine:
@@ -465,8 +467,8 @@ func short(window helper.Window) protocol.Window {
 func (l *launch) onlyBox(ctx context.Context, box helper.Window) (host.Seen, error) {
 	text := helper.Clean(strings.TrimSpace(box.Message), protocol.MaxDetail)
 	box.Title = short(box).Title
-	lines := l.trouble(ctx)
-	if words := recognize(box.Title+"\n"+text+"\n"+strings.Join(lines, "\n"), l.system.Name); words != "" {
+	lines, words := l.trouble(ctx)
+	if words = cmp.Or(recognize(box.Title+"\n"+text, l.system.Name), words); words != "" {
 		return host.Seen{}, failed(codeMissing, detailsOf(text, lines), "%s", words)
 	}
 	said := fmt.Sprintf("It only showed the message %q", strings.TrimSpace(box.Title+": "+text))
@@ -501,18 +503,18 @@ func (l *launch) explain(ctx context.Context, ended helper.Ended, when string) e
 	if err := pause(ctx, l.pace.report); err != nil {
 		return err
 	}
-	lines := l.trouble(ctx)
+	lines, words := l.trouble(ctx)
 	if len(lines) == 0 {
 		lines = l.printed(ctx)
 	}
-	if words := recognize(strings.Join(lines, "\n"), l.system.Name); words != "" {
+	if words != "" {
 		return failed(codeMissing, lines, "%s", words)
 	}
 	how, code := "ended", codeEnded
 	if ended.Crashed {
 		how, code = "crashed", codeCrashed
 	}
-	words := ended.Reason
+	words = ended.Reason
 	if ended.ExitCode != nil {
 		if known := statusCodes[uint32(*ended.ExitCode)]; known != "" { //nolint:gosec // The same bits.
 			words = known + " (" + codeText(*ended.ExitCode) + ")"
@@ -564,6 +566,9 @@ func (l *launch) about(entry protocol.LogEntry) (mine, own bool) {
 	}
 	l.mu.Unlock()
 	source, text := strings.ToLower(entry.Source), strings.ToLower(entry.Text)
+	if source == helper.SourceApp && !l.windows() {
+		return true, true
+	}
 	for _, name := range names {
 		// Linux only keeps 15 characters.
 		if source != "" && (source == name || source == name[:min(15, len(name))]) {
@@ -576,8 +581,9 @@ func (l *launch) about(entry protocol.LogEntry) (mine, own bool) {
 	return slices.ContainsFunc(names, func(name string) bool { return strings.Contains(text, name[:min(15, len(name))]) }), false
 }
 
-// trouble gives the lines about a problem with the app, the most useful ones.
-func (l *launch) trouble(ctx context.Context) []string {
+// trouble gives the lines about a problem with the app, the most useful ones,
+// and the reason in words when all of them together tell a known one.
+func (l *launch) trouble(ctx context.Context) (lines []string, words string) {
 	var text strings.Builder
 	l.entries(ctx, func(entry protocol.LogEntry) {
 		mine, own := l.about(entry)
@@ -585,7 +591,7 @@ func (l *launch) trouble(ctx context.Context) []string {
 			text.WriteString(entry.Text + "\n")
 		}
 	})
-	return useful(text.String())
+	return useful(text.String()), recognize(text.String(), l.system.Name)
 }
 
 // printed gives the last lines the app wrote itself.
@@ -622,7 +628,7 @@ func (l *launch) after(ctx, life context.Context, outcome protocol.StateName, sh
 				return err
 			}
 			for _, window := range windows {
-				if outcome != protocol.Opened && window.Visible && !l.before[window.ID] && window.Message == "" && l.belongs(window) {
+				if outcome != protocol.Opened && window.Visible && !window.Owned && !l.before[window.ID] && window.Message == "" && l.belongs(window) {
 					outcome = protocol.Opened
 					showed(short(window))
 				}

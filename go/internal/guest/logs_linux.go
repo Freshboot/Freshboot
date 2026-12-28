@@ -2,6 +2,7 @@ package guest
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -88,9 +89,9 @@ func journalEntry(line []byte) (protocol.LogEntry, bool) {
 	}
 	// What an app prints comes through our own service or that of the desktop.
 	// The name of the program says more.
-	if command := journalText(fields.Command); command != "" &&
-		(entry.Source == "" || journalText(fields.Transport) == "stdout" && strings.HasPrefix(entry.Source, "freshboot-helper")) {
-		entry.Source = helper.Clean(command, 256)
+	// A program that ended at once has none, the journal was too late to ask.
+	if entry.Source == "" || journalText(fields.Transport) == "stdout" && strings.HasPrefix(entry.Source, "freshboot-helper") {
+		entry.Source = cmp.Or(helper.Clean(journalText(fields.Command), 256), helper.SourceApp)
 	}
 	return entry, entry.Text != ""
 }

@@ -133,6 +133,10 @@ type TerminalSize struct {
 	Rows int `json:"rows"`
 }
 
+// SourceApp is the source of a line in the log of Linux that something printed
+// which had ended before the system asked for its name.
+const SourceApp = "app"
+
 // Window is a top level window.
 type Window struct {
 	// ID stays the same as long as the window is there.
@@ -150,6 +154,8 @@ type Window struct {
 	// Message is the text when it is only a box with a message and buttons, and
 	// the system can tell. A box without text it can read has a space.
 	Message string `json:"message,omitzero"`
+	// Owned is true for a dialog or bubble of another window in the list.
+	Owned bool `json:"owned,omitzero"`
 }
 
 // Process is a running program.
