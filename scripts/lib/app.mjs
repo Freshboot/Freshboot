@@ -666,6 +666,14 @@ export async function openApp(browser) {
           await page.getByRole("button", { name: /^Uninstall/ }).waitFor();
         },
       }),
+      signedIn("machine-changes", "", {
+        async prepare(page) {
+          await page.goto(`${own.url}/tests/${ids.problems}/${ids.opened}`);
+          await page.getByRole("button", { name: "Machine details" }).click();
+          await page.getByRole("tab", { name: "Changes" }).click();
+          await page.getByRole("list", { name: "What changed" }).waitFor();
+        },
+      }),
       ...networkViews(several.url, network),
       signedIn("apps", "/apps"),
       signedIn("app-add", "/apps", {
