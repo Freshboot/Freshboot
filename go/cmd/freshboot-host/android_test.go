@@ -167,8 +167,11 @@ func (b *builtSystem) hasBadNetwork(machine protocol.ID) {
 	}
 	set(protocol.NetworkConditions{})
 	// Android sometimes leaves a name server alone for some seconds after it was silent.
-	if took() == 0 && took() == 0 && took() == 0 {
-		b.Error("it does not come back")
+	for try := 1; took() == 0; try++ {
+		if try == 3 {
+			b.Error("it does not come back")
+			break
+		}
 	}
 }
 
