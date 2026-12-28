@@ -27,7 +27,11 @@ export function DownloadsPage() {
         const files = data?.items.filter((file) => file.os === os) ?? [];
         return (
           files.length > 0 && (
-            <SectionCard key={os} title={t(`downloads.os.${os}`)}>
+            <SectionCard
+              key={os}
+              title={t(`downloads.os.${os}`)}
+              help={{ core: "commandLine" }}
+            >
               {files.map((file) => (
                 <div key={file.id} className="flex items-center gap-3">
                   <span className="min-w-0 flex-1">

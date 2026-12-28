@@ -19,7 +19,10 @@ export function ServerSettings() {
   return (
     <>
       <StatusCard />
-      <SectionCard title={t("settings.server.address")}>
+      <SectionCard
+        title={t("settings.server.address")}
+        help={{ core: "https" }}
+      >
         <FormRow
           label={t("settings.server.publicUrl")}
           hint={t("settings.server.publicUrlHint")}

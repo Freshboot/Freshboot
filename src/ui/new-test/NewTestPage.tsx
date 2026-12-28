@@ -284,6 +284,7 @@ export function NewTestPage() {
   const member = useCan("member");
   return (
     <Page
+      docs="firstTest"
       crumbs={[
         { label: t("nav.tests"), path: "/tests", icon: <BeakerIcon /> },
         { label: t("nav.newTest") },

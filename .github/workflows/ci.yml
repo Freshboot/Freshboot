@@ -49,6 +49,17 @@ jobs:
       - name: Unused code
         run: npm run knip
 
+      - name: Checkout the docs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Freshboot/Docs
+          path: docs-site
+          persist-credentials: false
+
+      # Every help button must lead to a page that is there.
+      - name: Check the help links
+        run: node docs-site/scripts/check-app-links.mjs .
+
   types:
     name: Types
     runs-on: ubuntu-24.04

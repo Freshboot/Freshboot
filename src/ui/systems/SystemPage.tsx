@@ -171,6 +171,7 @@ export function SystemPage({ id }: { id: string }) {
   );
   return (
     <Page
+      docs={system?.family}
       crumbs={[
         {
           label: t("nav.systems"),

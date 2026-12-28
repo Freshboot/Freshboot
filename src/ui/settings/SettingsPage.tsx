@@ -96,6 +96,7 @@ export default function SettingsPage({
 
   return (
     <Page
+      docs={shown && "docs" in shown ? shown.docs : undefined}
       crumbs={[
         {
           label: t("settings.title"),

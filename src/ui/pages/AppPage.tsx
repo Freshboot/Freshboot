@@ -43,7 +43,7 @@ export function AppPage({ id }: { id: string }) {
   const error = app.error ?? builds.error;
   if (!app.data || !builds.data) {
     return (
-      <Page crumbs={crumbs}>
+      <Page crumbs={crumbs} docs="apps">
         <Waiting error={error} />
       </Page>
     );
@@ -119,7 +119,7 @@ export function AppPage({ id }: { id: string }) {
   );
 
   return (
-    <Page crumbs={crumbs}>
+    <Page crumbs={crumbs} docs="apps">
       <DropZone
         onFiles={change ? setAdding : undefined}
         className="flex min-h-0 min-w-0 flex-1"

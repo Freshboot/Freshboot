@@ -123,7 +123,7 @@ export function ResultsPage() {
   );
   if (tests && !tests.length && !query && !typed) {
     return (
-      <Page crumbs={crumbs}>
+      <Page crumbs={crumbs} docs="results">
         <EmptyState
           icon={ChecklistIcon}
           title={t("results.empty")}
@@ -133,7 +133,7 @@ export function ResultsPage() {
     );
   }
   return (
-    <Page crumbs={crumbs}>
+    <Page crumbs={crumbs} docs="results">
       <TableLayout
         actions={
           <>

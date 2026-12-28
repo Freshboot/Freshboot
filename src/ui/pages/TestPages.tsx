@@ -59,6 +59,7 @@ function TestWall({ test }: { test: Test }) {
         { label: test.name },
       ]}
       tools={<TestTools test={test} canChange={canChange} />}
+      docs="wall"
     >
       {files.dialog}
       <TestBar

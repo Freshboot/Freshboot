@@ -199,6 +199,7 @@ export function MachineView({
 
   return (
     <Page
+      docs="wall"
       crumbs={[
         {
           label: test.name,

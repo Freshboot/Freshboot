@@ -27,6 +27,7 @@
   "people": "run/people/",
   "sso": "run/sso/",
   "limits": "run/limits/",
+  "metrics": "run/metrics/",
   "security": "run/security/",
   "backup": "run/backup/",
   "troubleshooting": "run/troubleshooting/"

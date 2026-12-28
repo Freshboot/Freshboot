@@ -285,7 +285,10 @@ export function SystemsPage() {
     systems?.find((system) => system.id === id) ?? null;
   const nothingBuilt = systems?.every((system) => !hasIt(system).length);
   return (
-    <Page crumbs={[{ label: t("nav.systems"), icon: <DeviceDesktopIcon /> }]}>
+    <Page
+      crumbs={[{ label: t("nav.systems"), icon: <DeviceDesktopIcon /> }]}
+      docs="sizes"
+    >
       {!systems ? (
         <Waiting error={error} />
       ) : (

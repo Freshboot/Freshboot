@@ -176,7 +176,7 @@ export function AppsPage() {
   const rows = apps?.filter((app) => app.name.toLowerCase().includes(needle));
 
   return (
-    <Page crumbs={[{ label: t("nav.apps"), icon: <AppsIcon /> }]}>
+    <Page crumbs={[{ label: t("nav.apps"), icon: <AppsIcon /> }]} docs="apps">
       <DropZone
         onFiles={member ? (files) => open(files) : undefined}
         className="flex min-h-0 min-w-0 flex-1 flex-col"

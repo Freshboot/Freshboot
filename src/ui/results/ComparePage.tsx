@@ -127,7 +127,7 @@ export function ComparePage({ a, b }: { a: string; b: string }) {
   ];
   if (!left.test || !right.test) {
     return (
-      <Page crumbs={crumbs}>
+      <Page crumbs={crumbs} docs="results">
         <Waiting error={left.error ?? right.error} />
       </Page>
     );
@@ -151,7 +151,7 @@ export function ComparePage({ a, b }: { a: string; b: string }) {
   });
 
   return (
-    <Page crumbs={crumbs}>
+    <Page crumbs={crumbs} docs="results">
       <div
         data-slot="compare"
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3"

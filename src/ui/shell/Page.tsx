@@ -1,8 +1,10 @@
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/button";
+import { DocsLink } from "@/components/docs-link";
 import { ChevronRightIcon } from "@/components/icons";
 import { Pane, ToolRow } from "@/components/pane";
+import type { DocsPage } from "@/lib/docs";
 import { navigate } from "@/lib/router";
 import { useTitle } from "@/lib/title";
 
@@ -17,11 +19,14 @@ export interface Crumb {
 export function Page({
   crumbs,
   tools,
+  docs,
   children,
 }: {
   crumbs: Crumb[];
   /** Buttons at the right of the tool row. */
   tools?: ReactNode;
+  /** The docs page about this one, shown as a help button. */
+  docs?: DocsPage;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -61,9 +66,10 @@ export function Page({
             </Fragment>
           ))}
         </nav>
-        {tools && (
+        {(tools || docs) && (
           <div className="ms-auto flex shrink-0 items-center gap-1">
             {tools}
+            {docs && <DocsLink core={docs} />}
           </div>
         )}
       </ToolRow>

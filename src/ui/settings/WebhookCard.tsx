@@ -36,7 +36,11 @@ export function WebhookCard({ path }: { path: string }) {
   };
 
   return (
-    <SectionCard title={t("webhook.title")} className="shrink-0">
+    <SectionCard
+      title={t("webhook.title")}
+      className="shrink-0"
+      help={{ core: "apps" }}
+    >
       <form className="flex flex-col gap-3" onSubmit={save}>
         <p className="text-fg-dim">{t("webhook.hint")}</p>
         <FormRow

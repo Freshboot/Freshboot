@@ -68,7 +68,10 @@ export function StatusCard() {
 export function DiagnosticsCard() {
   const { t } = useTranslation();
   return (
-    <SectionCard title={t("diagnostics.title")}>
+    <SectionCard
+      title={t("diagnostics.title")}
+      help={{ core: "troubleshooting" }}
+    >
       <p className="text-fg-dim">{t("diagnostics.hint")}</p>
       <FormActions>
         <Button onClick={() => download("/api/v1/server/diagnostics")}>
@@ -107,7 +110,7 @@ export function MetricsCard() {
   };
 
   return (
-    <SectionCard title={t("metrics.title")}>
+    <SectionCard title={t("metrics.title")} help={{ core: "metrics" }}>
       <p className="text-fg-dim">{t("metrics.hint")}</p>
       {error && <ErrorLine>{error}</ErrorLine>}
       {data?.on && (

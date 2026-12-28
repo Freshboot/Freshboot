@@ -179,6 +179,7 @@ export function AddHostPage() {
   const admin = useCan("admin");
   return (
     <Page
+      docs="extraHosts"
       crumbs={[
         {
           label: t("nav.systems"),

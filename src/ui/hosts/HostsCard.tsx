@@ -35,6 +35,7 @@ export function HostsCard({ hosts }: { hosts: Host[] }) {
   return (
     <SectionCard
       title={t("hosts.title")}
+      help={{ core: "extraHosts" }}
       className="shrink-0"
       actions={
         <AddButton label={t("hosts.add")} onClick={() => navigate(ADD_HOST)} />
