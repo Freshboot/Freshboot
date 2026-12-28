@@ -1,4 +1,6 @@
 import { once } from "node:events";
+import fs from "node:fs";
+import path from "node:path";
 import { WebSocket } from "ws";
 import {
   readFrame,
@@ -6,6 +8,11 @@ import {
   type ScreenFrame,
   type ViewerFrame,
 } from "../../src/types/screen-protocol.ts";
+import {
+  CHUNK_BYTES,
+  type AppUpload,
+  type Build,
+} from "../../src/types/apps.ts";
 import type {
   Machine,
   NewTest,
@@ -43,6 +50,26 @@ export function client(url: string, headers: Record<string, string> = {}) {
     open: (test: z.input<typeof NewTest>) => call<Test>("POST", "/tests", test),
     upload: (name: string, content: Buffer) =>
       call<Upload>("POST", `/uploads?name=${name}`, content),
+    /** Gives an app to the server. Its build is the answer. */
+    async addBuild(file: string): Promise<Build> {
+      const content = await fs.openAsBlob(file);
+      const { id } = await call<AppUpload>("POST", "/app-uploads", {
+        name: path.basename(file),
+        size: content.size,
+      });
+      for (let at = 0; at < content.size; at += CHUNK_BYTES) {
+        const response = await fetch(
+          `${url}/api/v1/app-uploads/${id}?offset=${at}`,
+          {
+            method: "PUT",
+            headers: { ...headers, "Content-Type": "application/octet-stream" },
+            body: content.slice(at, at + CHUNK_BYTES),
+          },
+        );
+        if (!response.ok) throw new Error(await response.text());
+      }
+      return call<Build>("POST", "/builds", { uploads: [id] });
+    },
     /** Does something with a machine and waits for how it went. */
     act: (id: string, what: string, body: object = {}) =>
       call<Operation>("POST", `/machines/${id}/${what}?wait=60`, body),

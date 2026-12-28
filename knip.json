@@ -5,6 +5,7 @@
     "src/backend/main.ts",
     "src/types/*.ts",
     "scripts/*.mjs",
+    "scripts/bench/{break,cost,endure,speed}.mjs",
     "src/**/tests/**/*.test.{ts,tsx}",
     "scripts/**/*.test.ts",
     "e2e/**/*.spec.ts",
@@ -15,6 +16,7 @@
   "ignoreBinaries": [
     "go",
     "gofmt",
+    "dpkg-deb",
     "golangci-lint",
     "ffmpeg",
     "ffprobe",

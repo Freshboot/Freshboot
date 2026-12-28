@@ -25,6 +25,13 @@ export default defineConfig([
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
+    // Also run code inside the page, with a helper that they put there.
+    files: ["scripts/bench/*.mjs"],
+    languageOptions: {
+      globals: { ...globals.node, ...globals.browser, bench: "readonly" },
+    },
+  },
+  {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     plugins: { "unused-imports": unusedImports },

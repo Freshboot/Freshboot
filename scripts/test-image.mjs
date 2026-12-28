@@ -1,14 +1,26 @@
 // Uses the image with one real machine, over the API. scripts/test-image.sh
 // starts it with a volume that has the system test-linux.
 //   node scripts/test-image.mjs <image> <volume> [port] [options for docker run]
-// DOCKER=podman uses Podman.
+// DOCKER=podman uses Podman. FRESHBOOT_TEST_PICTURE is the most that p95 of 10
+// machines may take from the click to the first picture in a browser, in ms.
 import assert from "node:assert/strict";
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { promisify } from "node:util";
-import { client } from "../e2e/lib/client.ts";
+import {
+  docker,
+  HOST,
+  look,
+  MACHINE,
+  run,
+  SERVER,
+  signIn,
+  until,
+} from "../e2e/lib/container.ts";
 
 const [image, volume, port = "8400", ...options] = process.argv.slice(2);
 assert(image && volume, "needs an image and a volume");
@@ -18,25 +30,7 @@ const account = {
   username: "admin",
   password: randomBytes(16).toString("hex"),
 };
-const docker = process.env.DOCKER ?? "docker";
-const run = async (...args) =>
-  (await promisify(execFile)(docker, args)).stdout.trim();
-
-/** Tries until it is true, and says what it waited for when it never is. */
-async function until(what, check, seconds = 60) {
-  const end = Date.now() + seconds * 1000;
-  let last;
-  while (Date.now() < end) {
-    try {
-      const value = await check();
-      if (value) return value;
-    } catch (error) {
-      last = error;
-    }
-    await sleep(200);
-  }
-  throw new Error(`waited ${seconds} s for: ${what}`, { cause: last });
-}
+const { programs, the, crash } = look(name);
 
 const say = (text) => console.log(`ok: ${text}`);
 
@@ -57,53 +51,6 @@ async function start() {
   // In an object, or this would wait for the end.
   return { ended };
 }
-
-/** The programs in the container with their user and rights. */
-async function programs() {
-  const list = await run(
-    ...["exec", name, "sh", "-c"],
-    "for p in /proc/[0-9]*; do echo pid ${p#/proc/}; echo Program: $(basename \"$(tr '\\0' '\\n' < $p/cmdline | head -n 1)\"); cat $p/status; done 2>/dev/null",
-  );
-  return list.split(/^pid /m).flatMap((text) => {
-    const field = (key) =>
-      new RegExp(`^${key}:\\s+(\\S+)`, "m").exec(text)?.[1] ?? "";
-    return field("Program")
-      ? [
-          {
-            pid: Number.parseInt(text),
-            name: field("Program"),
-            uid: Number(field("Uid")),
-            rights: Number.parseInt(field("CapBnd"), 16),
-            effective: Number.parseInt(field("CapEff"), 16),
-            noNewPrivileges: field("NoNewPrivs") === "1",
-            seccomp: field("Seccomp"),
-          },
-        ]
-      : [];
-  });
-}
-
-const the = async (part) => {
-  const found = (await programs()).filter(({ name }) => name === part);
-  assert.equal(found.length, 1, `there is one ${part}`);
-  return found[0];
-};
-const crash = async (part) =>
-  run("exec", name, "sh", "-c", `kill -9 ${(await the(part)).pid}`);
-const SERVER = "node";
-const HOST = "freshboot-host";
-const MACHINE = "qemu-system-x86_64";
-
-const signIn = async (path) => {
-  const response = await fetch(`${url}/api/v1/auth/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(account),
-  });
-  assert(response.ok, `${path} answered ${response.status}`);
-  const cookie = response.headers.getSetCookie()[0]?.split(";")[0] ?? "";
-  return client(url, { Cookie: cookie });
-};
 
 const systemReady = (api) =>
   until(
@@ -138,7 +85,7 @@ const shell = async (api, id, command) => {
 
 let { ended } = await start();
 try {
-  let api = await signIn("setup");
+  let api = await signIn(url, account, "setup");
   await systemReady(api);
   say("it starts and takes the first account");
 
@@ -250,7 +197,7 @@ try {
     `for f in $(find /data/systems -name saved.json); do sed -i 's/\\("qemu": *"\\)/\\1older-/I' $f; done; grep -rq older- /data/systems`,
   );
   ({ ended } = await start());
-  api = await signIn("sign-in");
+  api = await signIn(url, account);
   const upgrade = Date.now();
   await systemReady(api);
   await open(api);
@@ -261,6 +208,28 @@ try {
   );
   assert.equal(left, "", "the system was saved again");
   say(`with another QEMU the system is saved again, in ${seconds} s`);
+
+  const most = process.env.FRESHBOOT_TEST_PICTURE;
+  if (most) {
+    const { items } = await api.call("GET", "/tests");
+    for (const test of items.filter(({ state }) => state !== "finished"))
+      await api.call("POST", `/tests/${test.id}/close`);
+    const folder = mkdtempSync(path.join(tmpdir(), "freshboot-"));
+    writeFileSync(`${folder}/account`, JSON.stringify(account), {
+      mode: 0o600,
+    });
+    const bench = spawn(
+      process.execPath,
+      // prettier-ignore
+      ["scripts/bench/speed.mjs", "--url", url, "--account", `${folder}/account`,
+        "--systems", "Test Linux", "--opens", "10", "--most", most],
+      { stdio: "inherit" },
+    );
+    const [code] = await once(bench, "exit");
+    rmSync(folder, { recursive: true });
+    assert.equal(code, 0, "machines open as fast as before");
+    say(`machines show their screen in under ${most} ms`);
+  }
 } finally {
   await run("rm", "--force", name).catch(() => {});
 }
