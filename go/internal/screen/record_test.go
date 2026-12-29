@@ -116,13 +116,16 @@ func TestRecording(t *testing.T) {
 	// What is on the disk now is what a crash leaves. A crash can also cut a
 	// piece in half. A slow computer needs longer to have some of them.
 	var now []byte
-	for end := time.Now().Add(10 * time.Second); bytes.Count(now, []byte("moof")) < 3; time.Sleep(50 * time.Millisecond) {
+	for end := time.Now().Add(10 * time.Second); bytes.Count(now, []byte("moof")) < 4; time.Sleep(50 * time.Millisecond) {
 		if now, err = os.ReadFile(path); err != nil || time.Now().After(end) {
 			t.Fatalf("the recording has %d bytes and too few pieces, %v", len(now), err)
 		}
 	}
-	start := bytes.LastIndex(now, []byte("moof"))
-	for name, cut := range map[string][]byte{"whole pieces": now, "half a piece": now[:start+(len(now)-start)/2]} {
+	// The last one is still being written, so the one before is cut, inside its
+	// pictures. The name of a box comes after 4 bytes for its size.
+	whole := now[:bytes.LastIndex(now, []byte("moof"))-4]
+	start := bytes.LastIndex(whole, []byte("mdat"))
+	for name, cut := range map[string][]byte{"whole pieces": whole, "half a piece": whole[:start+(len(whole)-start)/2]} {
 		cutPath := filepath.Join(folder, name+".mp4")
 		if err := os.WriteFile(cutPath, cut, 0o600); err != nil {
 			t.Fatal(err)
