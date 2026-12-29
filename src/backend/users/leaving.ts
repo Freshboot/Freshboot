@@ -57,7 +57,7 @@ export function settleThings(
   if (things === "keep") return;
   for (const app of theirApps) {
     for (const { id } of apps.builds(app, { limit: 200 }).items)
-      builds.cancel(id);
+      builds.fetching.cancel(id);
     apps.remove(app);
   }
 }

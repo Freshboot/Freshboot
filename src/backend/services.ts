@@ -171,7 +171,7 @@ export function createServices(config: Config): Services {
     vault,
     githubApi: config.githubApi,
   });
-  builds.resume();
+  builds.fetching.resume();
   const tests = new Tests({
     hosts,
     apps,
@@ -325,7 +325,7 @@ export function createServices(config: Config): Services {
     hostToken,
     leaveHosts() {
       follows.close();
-      builds.close();
+      builds.fetching.close();
       opening.close();
       outcomes.close();
       queue.close();
@@ -343,7 +343,7 @@ export function createServices(config: Config): Services {
       uploads.close();
       follows.close();
       notify.close();
-      builds.close();
+      builds.fetching.close();
       appUploads.close();
       gate.close();
       close();

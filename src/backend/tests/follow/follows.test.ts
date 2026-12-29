@@ -113,7 +113,7 @@ async function setup(first?: FakeRelease[]) {
   const check = async (laterMs = 0) => {
     follows.now = () => Date.now() + laterMs;
     await follows.check(app);
-    for (const build of await list()) await builds.settled(build.id);
+    for (const build of await list()) await builds.fetching.settled(build.id);
     await new Promise((resolve) => setImmediate(resolve));
     return (await me.must(`GET /apps/${app}/follow`)).follow as Follow;
   };

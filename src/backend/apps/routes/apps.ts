@@ -97,7 +97,7 @@ export function appRoutes(services: Services): Route[] {
       handle: ({ caller, client, params }) => {
         const app = apps.get(params.id, caller, "change");
         for (const build of apps.builds(app, { limit: 200 }).items) {
-          builds.cancel(build.id);
+          builds.fetching.cancel(build.id);
         }
         apps.remove(app);
         audit.write(
@@ -219,7 +219,7 @@ export function appRoutes(services: Services): Route[] {
       params: byId,
       handle: ({ caller, client, params }) => {
         const { app, build } = apps.getBuild(params.id, caller, "change");
-        builds.cancel(build.id);
+        builds.fetching.cancel(build.id);
         apps.removeBuild(app, build);
         audit.write(
           { caller, client },
@@ -335,7 +335,7 @@ export function appRoutes(services: Services): Route[] {
       summary: "Whether you saved a GitHub token",
       response: GitHubToken,
       handle: ({ caller }) => ({
-        set: builds.tokenOf(userOf(caller).id) !== null,
+        set: builds.tokens.of(userOf(caller).id) !== null,
       }),
     }),
     defineRoute({
@@ -348,7 +348,7 @@ export function appRoutes(services: Services): Route[] {
       response: GitHubToken,
       handle: ({ caller, client, body }) => {
         const { id, name } = userOf(caller);
-        builds.setToken(id, body.token);
+        builds.tokens.set(id, body.token);
         audit.write(
           { caller, client },
           {
@@ -368,7 +368,7 @@ export function appRoutes(services: Services): Route[] {
       response: GitHubToken,
       handle: ({ caller, client }) => {
         const { id, name } = userOf(caller);
-        builds.setToken(id, null);
+        builds.tokens.set(id, null);
         audit.write(
           { caller, client },
           {

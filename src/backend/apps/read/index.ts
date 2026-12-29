@@ -3,6 +3,7 @@
  * a memory and time limit, so a hostile file cannot stop the server.
  */
 import { Worker } from "node:worker_threads";
+import { AtOnce } from "../../at-once.ts";
 import type { Found } from "./source.ts";
 import type { FromWorker } from "./worker.ts";
 
@@ -23,8 +24,7 @@ const script = new URL(
   import.meta.url,
 );
 
-let running = 0;
-const waiting: (() => void)[] = [];
+const places = new AtOnce(AT_ONCE);
 
 function run(path: string, name: string, limitMs: number): Promise<ReadResult> {
   return new Promise((resolve) => {
@@ -62,20 +62,8 @@ const restored = (found: Found): Found =>
       }
     : found;
 
-export async function readFile(
+export const readFile = (
   path: string,
   name: string,
   limitMs: number = TIME_LIMIT_MS,
-): Promise<ReadResult> {
-  // A finishing read hands its place to the next one, so the count stays.
-  if (running >= AT_ONCE) {
-    await new Promise<void>((next) => waiting.push(next));
-  } else running++;
-  try {
-    return await run(path, name, limitMs);
-  } finally {
-    const next = waiting.shift();
-    if (next) next();
-    else running--;
-  }
-}
+): Promise<ReadResult> => places.run(() => run(path, name, limitMs));

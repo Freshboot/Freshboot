@@ -108,7 +108,9 @@ export class Follows {
   constructor(parts: Parts) {
     this.parts = parts;
     this.timer = setInterval(() => void this.tick(), TICK_MS).unref();
-    parts.builds.news.on("finished", (id) => this.soon(() => this.built(id)));
+    parts.builds.fetching.news.on("finished", (id) =>
+      this.soon(() => this.built(id)),
+    );
     parts.records.news.on("changed", ({ testId }) =>
       this.soon(() => this.watchTest(testId)),
     );
@@ -209,7 +211,7 @@ export class Follows {
     if (own !== null) return own;
     const { githubApi } = this.parts.builds.where(null);
     return row.api === githubApi
-      ? this.parts.builds.tokenOf(app.ownerId)
+      ? this.parts.builds.tokens.of(app.ownerId)
       : null;
   }
 

@@ -83,7 +83,7 @@ async function addLink(server: TestServer, link: string, more: object = {}) {
     body: { link, ...more },
   });
   if (answer.status !== 200) return answer;
-  await server.services.builds.settled(answer.body.id);
+  await server.services.builds.fetching.settled(answer.body.id);
   return server.ask(`GET /builds/${answer.body.id}`);
 }
 

@@ -5,6 +5,7 @@ import {
   type Argon2Parameters,
 } from "node:crypto";
 import { promisify } from "node:util";
+import { AtOnce } from "../at-once.ts";
 import { Problem } from "../http/errors.ts";
 
 /** The second recommendation of RFC 9106 for memory, on one thread. */
@@ -15,26 +16,13 @@ const AT_ONCE = 2;
 const MAX_WAITING = 50;
 
 const derive = promisify(argon2);
-let running = 0;
-const waiting: (() => void)[] = [];
+const places = new AtOnce(AT_ONCE);
 
 async function argon2id(parameters: Argon2Parameters): Promise<Buffer> {
-  if (running >= AT_ONCE) {
-    if (waiting.length >= MAX_WAITING) {
-      throw new Problem("too_many_requests", "Too many sign ins at once");
-    }
-    // The one that ends hands its place over.
-    await new Promise<void>((go) => waiting.push(go));
-  } else {
-    running++;
+  if (places.waiting >= MAX_WAITING) {
+    throw new Problem("too_many_requests", "Too many sign ins at once");
   }
-  try {
-    return await derive("argon2id", parameters);
-  } finally {
-    const next = waiting.shift();
-    if (next) next();
-    else running--;
-  }
+  return places.run(() => derive("argon2id", parameters));
 }
 
 const text = (bytes: Buffer) => bytes.toString("base64").replaceAll("=", "");
