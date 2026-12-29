@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -328,6 +329,36 @@ func TestWhatGoesWrongLeavesTheOldSystem(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestABuildThatWaitsIsKept(t *testing.T) {
+	w := newWorkshop(t)
+	order := Order{System: testID, Accepted: []protocol.Accepted{}}
+	for range 2 {
+		if err := w.Wait(order); err != nil {
+			t.Fatal(err)
+		}
+		w.restart()
+		if left := w.Unfinished(); !reflect.DeepEqual(left, []Order{order}) || w.folders() != 1 {
+			t.Fatalf("after a restart: %+v", left)
+		}
+	}
+	if err := w.build(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	w.works()
+	if w.folders() != 1 {
+		t.Error("something is left of the wait")
+	}
+
+	if err := w.Wait(order); err != nil {
+		t.Fatal(err)
+	}
+	w.Forget(testID)
+	if len(w.Unfinished()) != 0 || w.folders() != 1 {
+		t.Error("a cancelled build is still there")
+	}
+	w.works()
 }
 
 func TestABuildGoesOnAfterACrash(t *testing.T) {

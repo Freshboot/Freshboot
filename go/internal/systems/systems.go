@@ -23,8 +23,12 @@ type Builder interface {
 	// build that fails or is cancelled never touches a system that works.
 	// Machines may use the old one until they close.
 	Build(ctx context.Context, order Order, watch Watch) (protocol.System, error)
-	// Unfinished are builds that ended with the host program. Build goes on
-	// where they were.
+	// Wait keeps an order that has to wait for room, so a restart doesn't
+	// forget it. Forget is for when somebody cancels it before Build.
+	Wait(order Order) error
+	Forget(system protocol.SystemID)
+	// Unfinished are builds that ended with the host program, or never began.
+	// Build goes on where they were.
 	Unfinished() []Order
 	// Written is how much of the disk the build of a system takes so far, in MB.
 	Written(system protocol.SystemID) int

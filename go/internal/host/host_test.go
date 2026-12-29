@@ -351,6 +351,10 @@ func (testBuilder) List() ([]protocol.System, error) {
 	}}, nil
 }
 
+func (testBuilder) Wait(systems.Order) error { return nil }
+
+func (testBuilder) Forget(protocol.SystemID) {}
+
 func (testBuilder) Unfinished() []systems.Order { return nil }
 
 // Written says that the first build has written everything it needs.
@@ -942,6 +946,62 @@ func TestRoomBesideABuild(t *testing.T) {
 		l.expect("a", "starting, ready")
 		l.close("a")
 	})
+}
+
+// restarted is a builder with a build that the last host program left.
+type restarted struct {
+	testBuilder
+	written int
+	kept    []string
+}
+
+func (r *restarted) Unfinished() []systems.Order   { return []systems.Order{{System: testSystem}} }
+func (r *restarted) Written(protocol.SystemID) int { return r.written }
+func (r *restarted) Wait(order systems.Order) error {
+	r.kept = append(r.kept, "wait "+string(order.System))
+	return nil
+}
+func (r *restarted) Forget(id protocol.SystemID) { r.kept = append(r.kept, "forget "+string(id)) }
+
+func TestBuildsAfterARestart(t *testing.T) {
+	all := systems.DiskToBuild(testSystem)
+	for name, test := range map[string]struct {
+		written int
+		waits   bool
+	}{
+		"it has most of it already": {written: all - 100},
+		"it never began":            {waits: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				b := &restarted{written: test.written}
+				l := newLab(t, func(l *lab, c *Config) {
+					c.Builder = b
+					l.usage.Free.DiskMb = c.Reserve.DiskMb + machineDisk
+				})
+				time.Sleep(3 * tickEvery)
+				list, err := l.ListSystems(t.Context(), protocol.None{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				now := list.Systems[0].Build
+				if waits := now != nil && now.Step == "wait"; waits != test.waits {
+					t.Errorf("it waits: %+v", now)
+				}
+				if _, err := l.CancelBuild(t.Context(), protocol.SystemParams{System: testSystem}); err != nil {
+					t.Fatal(err)
+				}
+				synctest.Wait()
+				var want []string
+				if test.waits {
+					want = []string{"wait " + testSystem, "forget " + testSystem}
+				}
+				if !slices.Equal(b.kept, want) {
+					t.Errorf("the builder was told %v", b.kept)
+				}
+			})
+		})
+	}
 }
 
 // Many people click everything at once. Nothing may be left or stuck.

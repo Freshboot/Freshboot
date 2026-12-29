@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -189,23 +190,31 @@ func (b *build) Used() Room { return Room{DiskMb: b.host.config.Builder.Written(
 // withRoom waits until there is room for the build.
 func (b *build) withRoom(ctx context.Context, system protocol.System) (protocol.System, error) {
 	h := b.host
-	need := Room{needs(system, system.Sizes[0]).MemoryMb, systems.DiskToBuild(system.ID)}
-	if message := h.neverFits(need); message != "" {
+	all := Room{needs(system, system.Sizes[0]).MemoryMb, systems.DiskToBuild(system.ID)}
+	if message := h.neverFits(all); message != "" {
 		return system, protocol.Errorf(protocol.CodeNoRoom, "%s", message)
 	}
 	started := protocol.Now()
 	for said := ""; ; {
+		// One that goes on after a restart has a part already.
+		used := b.Used()
+		need := Room{all.MemoryMb, max(0, all.DiskMb-used.DiskMb)}
 		h.mu.Lock()
 		missing, left := h.missing(need), h.left(h.config.Usage())
 		var room *claim
 		if missing == "" {
-			room = h.take(need)
-			room.copy = b
+			room = h.take(all)
+			room.copy, room.used = b, used
 		}
 		h.mu.Unlock()
 		if room != nil {
 			defer h.release(room)
 			break
+		}
+		if said == "" {
+			if err := h.config.Builder.Wait(b.order); err != nil {
+				return system, err
+			}
 		}
 		free := left.MemoryMb
 		if missing == waitDisk {
@@ -217,6 +226,9 @@ func (b *build) withRoom(ctx context.Context, system protocol.System) (protocol.
 		}
 		select {
 		case <-ctx.Done():
+			if errors.Is(context.Cause(ctx), systems.ErrCancelled) {
+				h.config.Builder.Forget(system.ID)
+			}
 			return system, ctx.Err()
 		case <-time.After(tickEvery):
 		}

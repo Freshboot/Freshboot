@@ -187,6 +187,8 @@ type unfinished struct {
 	Made   Made   `json:"made,omitzero"`
 }
 
+func newFolder() string { return time.Now().UTC().Format("20060102-150405.000") }
+
 // builds gives the folders of builds of a system.
 func (f *Factory) builds(id protocol.SystemID) []string {
 	entries, _ := os.ReadDir(f.folder(id))
@@ -231,6 +233,29 @@ func (f *Factory) left(id protocol.SystemID) (folder string, was unfinished) {
 		}
 	}
 	return "", unfinished{}
+}
+
+// Wait implements Builder.
+func (f *Factory) Wait(order Order) error {
+	if folder, _ := f.left(order.System); folder != "" {
+		return nil
+	}
+	dir := filepath.Join(f.folder(order.System), newFolder())
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return writeJSON(filepath.Join(dir, unfinishedFile), unfinished{Order: order})
+}
+
+// Forget implements Builder.
+func (f *Factory) Forget(id protocol.SystemID) {
+	folder, _ := f.left(id)
+	if folder == "" {
+		return
+	}
+	if err := os.RemoveAll(filepath.Join(f.folder(id), folder)); err != nil {
+		f.logger.Warn("could not delete a build", "folder", folder, "error", err)
+	}
 }
 
 // Unfinished implements Builder.
@@ -279,14 +304,14 @@ func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none pro
 	if was.Hash != hash || was.Order.Refresh != order.Refresh || !reflect.DeepEqual(was.Order.Source, order.Source) || starts >= maxStarts {
 		was, starts = unfinished{}, 0
 	}
-	now := time.Now().UTC()
+	now := time.Now()
 	if was.Done == "" {
 		if folder != "" {
 			if err := os.RemoveAll(filepath.Join(f.folder(d.ID), folder)); err != nil {
 				return none, err
 			}
 		}
-		folder, was = now.Format("20060102-150405.000"), unfinished{Order: order, Hash: hash}
+		folder, was = newFolder(), unfinished{Order: order, Hash: hash}
 	}
 	was.Starts = starts + 1
 	dir := filepath.Join(f.folder(d.ID), folder)

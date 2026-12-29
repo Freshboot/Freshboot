@@ -94,7 +94,7 @@ The first two are the same for every system, the others come from the `Maker`. T
 - The progress of a build has a `plan` with what each step does, and `screen` says there is something to watch. The server passes that screen to admins on `/ws/v1/hosts/:id/systems/:system/screen`. It is only to watch, no input reaches the machine.
 - A license a system needs is accepted once. The server keeps who did and when (`accepted_licenses`) and sends it with every later build. A build that did not start keeps nothing.
 - `resultGb` in `system.json` is about what the built system takes, as measured, so people know before they build.
-- A build that the host program took down goes on by itself, at most 3 times.
+- A build that the host program took down goes on by itself, at most 3 times. One that still waited for room waits again.
 
 The account of Linux systems is `user` with the password `freshboot`. It is signed in by itself. Its keyring has no password, or the first app that keeps a secret would ask for one.
 

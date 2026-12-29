@@ -219,6 +219,12 @@ func (b *builder) write(system protocol.SystemID, line string, start bool) {
 	b.logs[system] += line + "\n"
 }
 
+// Wait implements systems.Builder.
+func (*builder) Wait(systems.Order) error { return nil }
+
+// Forget implements systems.Builder.
+func (*builder) Forget(protocol.SystemID) {}
+
 // Unfinished implements systems.Builder.
 func (*builder) Unfinished() []systems.Order { return nil }
 
