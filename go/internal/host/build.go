@@ -182,6 +182,10 @@ func (b *build) run(ctx context.Context, was protocol.System) {
 	h.schedule()
 }
 
+// Used is the room the build takes so far. Its memory is left out, so that is
+// counted twice while it builds.
+func (b *build) Used() Room { return Room{DiskMb: b.host.config.Builder.Written(b.order.System)} }
+
 // withRoom waits until there is room for the build.
 func (b *build) withRoom(ctx context.Context, system protocol.System) (protocol.System, error) {
 	h := b.host
@@ -196,6 +200,7 @@ func (b *build) withRoom(ctx context.Context, system protocol.System) (protocol.
 		var room *claim
 		if missing == "" {
 			room = h.take(need)
+			room.copy = b
 		}
 		h.mu.Unlock()
 		if room != nil {

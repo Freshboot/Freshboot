@@ -342,6 +342,12 @@ func TestABuildGoesOnAfterACrash(t *testing.T) {
 		w.restart()
 	}
 	crash()
+	if err := os.WriteFile(filepath.Join(w.folder(testID), w.builds(testID)[0], "disk"), make([]byte, 3<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if mb := w.Written(testID); mb != 3 {
+		t.Errorf("the build has written %d MB", mb)
+	}
 	if left := w.Unfinished(); len(left) != 1 || left[0].System != testID {
 		t.Fatalf("to go on with: %+v", left)
 	}
@@ -350,6 +356,9 @@ func TestABuildGoesOnAfterACrash(t *testing.T) {
 	}
 	if want := []string{"save", "end"}; !slices.Equal(w.maker.did, want) {
 		t.Errorf("it did %v", w.maker.did)
+	}
+	if mb := w.Written(testID); mb != 0 {
+		t.Errorf("without a build, %d MB are written", mb)
 	}
 	w.works()
 

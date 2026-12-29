@@ -353,6 +353,9 @@ func (testBuilder) List() ([]protocol.System, error) {
 
 func (testBuilder) Unfinished() []systems.Order { return nil }
 
+// Written says that the first build has written everything it needs.
+func (testBuilder) Written(id protocol.SystemID) int { return systems.DiskToBuild(id) }
+
 func (testBuilder) Log(protocol.SystemID, int64) (none protocol.SystemsLogResult, _ error) {
 	return none, nil
 }
@@ -911,6 +914,33 @@ func TestBuilds(t *testing.T) {
 		if now := system(); now.State != protocol.SystemNotBuilt {
 			t.Errorf("after deleting: %+v", now)
 		}
+	})
+}
+
+// What a build has written is not free anymore, so it does not count again.
+func TestRoomBesideABuild(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := newLab(t, nil)
+		free := func(disk int) {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			l.usage.Free.DiskMb = l.config.Reserve.DiskMb + disk
+		}
+		time.Sleep(2 * tickEvery) // Until the system is prepared.
+		free(systems.DiskToBuild(testSystem))
+		if _, err := l.BuildSystem(t.Context(), protocol.SystemsBuildParams{System: testSystem}); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if len(l.builds) != 1 || len(l.claims) != 1 {
+			t.Fatalf("%d builds have %d claims", len(l.builds), len(l.claims))
+		}
+		free(machineDisk)
+		time.Sleep(2 * tickEvery)
+		l.start("a")
+		time.Sleep(tickEvery)
+		l.expect("a", "starting, ready")
+		l.close("a")
 	})
 }
 

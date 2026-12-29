@@ -222,6 +222,9 @@ func (b *builder) write(system protocol.SystemID, line string, start bool) {
 // Unfinished implements systems.Builder.
 func (*builder) Unfinished() []systems.Order { return nil }
 
+// Written implements systems.Builder.
+func (*builder) Written(protocol.SystemID) int { return 0 }
+
 // Log implements systems.Builder.
 func (b *builder) Log(system protocol.SystemID, from int64) (protocol.SystemsLogResult, error) {
 	b.mu.Lock()

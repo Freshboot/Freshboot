@@ -26,6 +26,8 @@ type Builder interface {
 	// Unfinished are builds that ended with the host program. Build goes on
 	// where they were.
 	Unfinished() []Order
+	// Written is how much of the disk the build of a system takes so far, in MB.
+	Written(system protocol.SystemID) int
 	// Delete returns the system as it is without its files.
 	Delete(system protocol.System) (protocol.System, error)
 	// Log reads a part of what the last build of a system wrote.

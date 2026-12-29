@@ -35,7 +35,8 @@ const (
 type claim struct {
 	room Room
 	used Room
-	copy Machine
+	// copy tells what is in use, nil when nothing is yet.
+	copy interface{ Used() Room }
 }
 
 // kind is what can stand in for each other: a system in one size.

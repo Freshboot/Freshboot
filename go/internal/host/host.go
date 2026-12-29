@@ -212,7 +212,7 @@ func (h *Host) Hello() protocol.HelloParams {
 // tick looks after everything that changes by itself.
 func (h *Host) tick() {
 	h.mu.Lock()
-	copies := map[*claim]Machine{}
+	copies := map[*claim]interface{ Used() Room }{}
 	for one := range h.claims {
 		if one.copy != nil {
 			copies[one] = one.copy

@@ -244,6 +244,15 @@ func (f *Factory) Unfinished() []Order {
 	return all
 }
 
+// Written implements Builder.
+func (f *Factory) Written(id protocol.SystemID) int {
+	folder, _ := f.left(id)
+	if folder == "" {
+		return 0
+	}
+	return int(diskUse(filepath.Join(f.folder(id), folder)) >> 20)
+}
+
 // Build implements Builder.
 func (f *Factory) Build(ctx context.Context, order Order, watch Watch) (none protocol.System, err error) {
 	all := f.definitions
