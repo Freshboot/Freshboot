@@ -337,6 +337,8 @@ export class Artifacts {
       byId: null,
     };
     const file = this.fileOf(machine.testId, row.id);
+    // Closing may have come while it looked for room.
+    if (this.closed) throw new Problem("cancelled", "The server stops");
     await makeFolder(file);
     try {
       let whole = false;

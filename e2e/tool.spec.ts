@@ -26,9 +26,17 @@ test.beforeAll(() => {
   execFileSync(process.execPath, [build, "freshboot"], { stdio: "inherit" });
 });
 
+const folders: string[] = [];
+test.afterEach(() => {
+  for (const folder of folders.splice(0)) {
+    fs.rmSync(folder, { recursive: true });
+  }
+});
+
 /** A folder with a space in its name, and the tool with settings of its own. */
 function toolIn(stack: Stack) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "freshboot tool "));
+  folders.push(folder);
   const inherited = Object.fromEntries(
     Object.entries(process.env).filter(
       ([name]) => !name.startsWith("FRESHBOOT_") && name !== "CI",
