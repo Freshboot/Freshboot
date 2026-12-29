@@ -12,6 +12,7 @@
   <img alt="Release" src="https://img.shields.io/github/v/release/Freshboot/Freshboot?style=flat&label=Release&color=3574f0&labelColor=1a1a1a" />
   <img alt="License" src="https://img.shields.io/github/license/Freshboot/Freshboot?style=flat&label=License&color=3574f0&labelColor=1a1a1a" />
   <a href="https://scorecard.dev/viewer/?uri=github.com/Freshboot/Freshboot"><img alt="OpenSSF Scorecard" src="https://img.shields.io/ossf-scorecard/github.com/Freshboot/Freshboot?label=OpenSSF%20Scorecard&style=flat&color=3574f0&labelColor=1a1a1a" /></a>
+  <a href="https://www.bestpractices.dev/projects/18977"><img alt="OpenSSF Best Practices" src="https://img.shields.io/cii/level/18977?label=OpenSSF%20Best%20Practices&style=flat&color=3574f0&labelColor=1a1a1a" /></a>
 </p>
 
 <a href="https://freshboot.site">
