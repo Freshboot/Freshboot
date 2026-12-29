@@ -17,10 +17,10 @@ import {
   type AgentClient,
   type AgentWay,
 } from "@/settings/agent-setup";
-import { CreatedApiKey, roles, type Role } from "@/types/accounts";
+import { KeyLastsRow, KeyRoleRow } from "@/settings/KeyRows";
+import { endOfKey, type KeyLasts } from "@/settings/key-lasts";
+import { CreatedApiKey, type Role } from "@/types/accounts";
 
-const DAY_MS = 86_400_000;
-const LASTS = ["0", "30", "90", "365"] as const;
 const PLACEHOLDER = "YOUR_KEY";
 
 export function AgentSettings() {
@@ -31,7 +31,7 @@ export function AgentSettings() {
   const [role, setRole] = useState<Role>(
     atLeast(me.role, "member") ? "member" : me.role,
   );
-  const [days, setDays] = useState<(typeof LASTS)[number]>("90");
+  const [days, setDays] = useState<KeyLasts>("90");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [made, setMade] = useState<{ secret: string; role: Role } | null>(null);
@@ -54,10 +54,7 @@ export function AgentSettings() {
         {
           name,
           role,
-          expiresAt:
-            days === "0"
-              ? null
-              : new Date(Date.now() + Number(days) * DAY_MS).toISOString(),
+          expiresAt: endOfKey(days),
           addresses: [],
         },
         CreatedApiKey,
@@ -99,30 +96,8 @@ export function AgentSettings() {
           </FormRow>
           {way === "web" && (
             <>
-              <FormRow label={t("people.role")} hint={t(`roles.hint.${role}`)}>
-                <Select
-                  value={role}
-                  onValueChange={(value) => setRole(value as Role)}
-                  options={roles
-                    .filter((one) => atLeast(me.role, one))
-                    .map((one) => ({
-                      value: one,
-                      label: t(`roles.name.${one}`),
-                    }))}
-                />
-              </FormRow>
-              <FormRow label={t("settings.keys.lasts")}>
-                <Select
-                  value={days}
-                  onValueChange={(value) =>
-                    setDays(value as (typeof LASTS)[number])
-                  }
-                  options={LASTS.map((value) => ({
-                    value,
-                    label: t(`settings.keys.for.${value}`),
-                  }))}
-                />
-              </FormRow>
+              <KeyRoleRow value={role} onChange={setRole} />
+              <KeyLastsRow value={days} onChange={setDays} />
               {failed && <ErrorLine>{failed}</ErrorLine>}
               <FormActions>
                 <Button type="submit" variant="primary" busy={busy}>

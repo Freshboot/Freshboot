@@ -1,8 +1,7 @@
-import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/badge";
 import { useDelayedBusy } from "@/components/use-delayed-busy";
-import { useSession } from "./use-session";
+import { useSession, useWatchedScreen } from "./use-session";
 
 /** Pictures a second on the wall. */
 const FPS = 2;
@@ -26,30 +25,12 @@ export function MachineThumbnail({
   width?: number;
 }) {
   const { t } = useTranslation();
-  const boxRef = useRef<HTMLDivElement>(null);
   const { session, state } = useSession({
     machine,
     share,
     small: { width, fps: FPS },
   });
-
-  useEffect(() => {
-    const box = boxRef.current;
-    const { canvas } = session.painter;
-    if (!box) return;
-    canvas.style.cssText = "";
-    canvas.style.width = canvas.style.height = "100%";
-    canvas.style.objectFit = "contain";
-    box.append(canvas);
-    const seen = new IntersectionObserver(([entry]) => {
-      session.setVisible(entry?.isIntersecting ?? true);
-    });
-    seen.observe(box);
-    return () => {
-      seen.disconnect();
-      canvas.remove();
-    };
-  }, [session]);
+  const boxRef = useWatchedScreen<HTMLDivElement>(session);
 
   const old = useDelayedBusy(state.phase !== "live");
   return (

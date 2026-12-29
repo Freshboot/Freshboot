@@ -21,9 +21,8 @@ import { useConfirm } from "@/components/surface/surface-hooks";
 import { live } from "@/data/live";
 import { send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import { formatSize } from "@/lib/format";
+import { formatDateTime, formatSize } from "@/lib/format";
 import { isOpen } from "@/lib/machines";
-import { dateTime } from "@/lib/time";
 import { HostChecks } from "@/systems/HostChecks";
 import { BUILTIN_HOST, type Host } from "@/types/api";
 
@@ -217,12 +216,12 @@ export function HostRow({ host }: { host: Host }) {
       count: host.systems.filter((one) => one.state === "ready").length,
     }),
     ...(state === "lost" && host.since
-      ? [t("hosts.lastSeen", { time: dateTime(host.since) })]
+      ? [t("hosts.lastSeen", { time: formatDateTime(host.since) })]
       : []),
     ...(host.joinedAt
       ? [
           t("hosts.joined", {
-            time: dateTime(host.joinedAt),
+            time: formatDateTime(host.joinedAt),
             address: host.joinedFrom ?? "",
           }),
         ]

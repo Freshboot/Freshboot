@@ -8,18 +8,16 @@ import { DownloadIcon } from "@/components/icons";
 import { Input } from "@/components/input";
 import { SecretDialog } from "@/components/secret-dialog";
 import { SectionCard } from "@/components/section-card";
-import { Select } from "@/components/select";
 import { Textarea } from "@/components/textarea";
-import { atLeast, useMe } from "@/data/session";
+import { useMe } from "@/data/session";
 import { useLoad } from "@/data/use-load";
 import { ask } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { KeyList } from "@/settings/KeyList";
-import { ApiKey, CreatedApiKey, roles, type Role } from "@/types/accounts";
+import { ApiKey, CreatedApiKey, type Role } from "@/types/accounts";
+import { KeyLastsRow, KeyRoleRow } from "@/settings/KeyRows";
+import { endOfKey, type KeyLasts } from "@/settings/key-lasts";
 import { pageOf } from "@/types/api";
-
-const DAY_MS = 86_400_000;
-const LASTS = ["0", "30", "90", "365"] as const;
 
 export function KeysSettings() {
   const { t } = useTranslation();
@@ -27,7 +25,7 @@ export function KeysSettings() {
   const { data, error, reload } = useLoad("/keys?limit=200", pageOf(ApiKey));
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>(me.role);
-  const [days, setDays] = useState<(typeof LASTS)[number]>("90");
+  const [days, setDays] = useState<KeyLasts>("90");
   const [addresses, setAddresses] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
@@ -44,10 +42,7 @@ export function KeysSettings() {
         {
           name,
           role,
-          expiresAt:
-            days === "0"
-              ? null
-              : new Date(Date.now() + Number(days) * DAY_MS).toISOString(),
+          expiresAt: endOfKey(days),
           addresses: addresses.split(/[\s,]+/).filter(Boolean),
         },
         CreatedApiKey,
@@ -80,27 +75,8 @@ export function KeysSettings() {
               onChange={(event) => setName(event.target.value)}
             />
           </FormRow>
-          <FormRow label={t("people.role")} hint={t(`roles.hint.${role}`)}>
-            <Select
-              value={role}
-              onValueChange={(value) => setRole(value as Role)}
-              options={roles
-                .filter((one) => atLeast(me.role, one))
-                .map((one) => ({ value: one, label: t(`roles.name.${one}`) }))}
-            />
-          </FormRow>
-          <FormRow label={t("settings.keys.lasts")}>
-            <Select
-              value={days}
-              onValueChange={(value) =>
-                setDays(value as (typeof LASTS)[number])
-              }
-              options={LASTS.map((value) => ({
-                value,
-                label: t(`settings.keys.for.${value}`),
-              }))}
-            />
-          </FormRow>
+          <KeyRoleRow value={role} onChange={setRole} />
+          <KeyLastsRow value={days} onChange={setDays} />
           <FormRow
             label={t("settings.keys.addresses")}
             hint={t("settings.keys.addressesHint")}

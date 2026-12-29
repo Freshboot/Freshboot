@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Checkbox } from "@/components/checkbox";
-import { date } from "@/lib/time";
+import { formatDate } from "@/lib/format";
 import type { AcceptedLicense } from "@/types/systems";
 import type { SystemOffer } from "@/types/tests";
 import { isKnown, LICENSES, licensesOf } from "./licenses";
@@ -43,7 +43,7 @@ function LicenseRow({
         <p className="text-small text-fg-dim">
           {t("license.accepted", {
             name: accepted.by,
-            date: date(accepted.at),
+            date: formatDate(accepted.at),
           })}
         </p>
       ) : (

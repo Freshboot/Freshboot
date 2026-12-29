@@ -16,7 +16,7 @@ import { StatusBadge, StatusDot } from "@/components/status";
 import { Textarea } from "@/components/textarea";
 import { send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { Verdict, type Mark } from "@/types/tests";
 import { markTones } from "./mark-tones";
 
@@ -79,7 +79,7 @@ function MarkForm({
         <p className="text-small text-fg-dim">
           {t("mark.by", {
             name: mark.by?.name ?? t("mark.gone"),
-            time: dateTime(mark.at),
+            time: formatDateTime(mark.at),
           })}
         </p>
       )}

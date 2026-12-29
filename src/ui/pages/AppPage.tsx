@@ -14,7 +14,7 @@ import { ListDetailLayout } from "@/components/layouts/layouts";
 import { List, ListGroup, ListRow } from "@/components/list";
 import { useLoad } from "@/data/use-load";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { date } from "@/lib/time";
+import { formatDate } from "@/lib/format";
 import { Waiting } from "@/pages/Waiting";
 import { Page } from "@/shell/Page";
 import { pageOf } from "@/types/api";
@@ -77,7 +77,7 @@ export function AppPage({ id }: { id: string }) {
                   ...(each.version === null
                     ? []
                     : [t("apps.buildNumber", { number: each.number })]),
-                  date(each.createdAt),
+                  formatDate(each.createdAt),
                 ].join(" | ")
               : t(`apps.state.${each.state}`)
           }

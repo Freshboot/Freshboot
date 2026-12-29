@@ -5,7 +5,7 @@ import { ErrorLine } from "@/components/form-row";
 import { Textarea } from "@/components/textarea";
 import { send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { useTimeline } from "@/machines/use-timeline";
 import { Waiting } from "@/pages/Waiting";
 import type { Machine } from "@/types/tests";
@@ -78,7 +78,7 @@ export function Notes({
                   ...(note.by
                     ? [t("activity.by", { name: note.by.name })]
                     : []),
-                  dateTime(note.at),
+                  formatDateTime(note.at),
                 ].join(" | ")}
               </p>
             </li>

@@ -12,8 +12,7 @@ import { useConfirm } from "@/components/surface/surface-hooks";
 import { useLoad } from "@/data/use-load";
 import { useNow } from "@/hooks/use-now";
 import { ask, send } from "@/lib/api";
-import { formatDuration, formatSize } from "@/lib/format";
-import { dateTime } from "@/lib/time";
+import { formatDateTime, formatDuration, formatSize } from "@/lib/format";
 import { download } from "@/machines/use-machine-actions";
 import { attempt } from "@/settings/save";
 import { Metrics, MetricsToken, ServerInfo } from "@/types/server-info";
@@ -41,7 +40,7 @@ export function StatusCard() {
                   duration: formatDuration(
                     Math.max(0, now - Date.parse(data.startedAt)),
                   ),
-                  time: dateTime(data.startedAt),
+                  time: formatDateTime(data.startedAt),
                 }),
               },
               ...data.uses.map(({ kind, bytes }) => ({
@@ -120,7 +119,8 @@ export function MetricsCard() {
           </FormRow>
           <FormRow label={t("metrics.token")}>
             <p>
-              {data.since && t("metrics.made", { time: dateTime(data.since) })}
+              {data.since &&
+                t("metrics.made", { time: formatDateTime(data.since) })}
             </p>
           </FormRow>
         </>

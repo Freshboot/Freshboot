@@ -10,7 +10,7 @@ import { session, useNeedsPassword } from "@/data/session";
 import { useLoad } from "@/data/use-load";
 import { ask, send } from "@/lib/api";
 import { useQuery } from "@/lib/router";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { ConfirmPassword } from "@/settings/ConfirmPassword";
 import { attempt } from "@/settings/save";
 import { pageOf } from "@/types/api";
@@ -55,7 +55,9 @@ export function SsoAccounts({
           detail={[
             account.name,
             account.lastSignInAt
-              ? t("sso.lastSignIn", { time: dateTime(account.lastSignInAt) })
+              ? t("sso.lastSignIn", {
+                  time: formatDateTime(account.lastSignInAt),
+                })
               : t("sso.neverUsed"),
           ].join(" | ")}
           actions={

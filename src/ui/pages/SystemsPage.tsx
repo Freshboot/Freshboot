@@ -26,7 +26,7 @@ import { useLoad } from "@/data/use-load";
 import { HostsCard } from "@/hosts/HostsCard";
 import { ask } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import { formatSize } from "@/lib/format";
+import { formatDate, formatSize } from "@/lib/format";
 import { isOpen } from "@/lib/machines";
 import { navigate } from "@/lib/router";
 import {
@@ -35,7 +35,6 @@ import {
   type Readiness,
   type SystemHost,
 } from "@/lib/systems";
-import { date } from "@/lib/time";
 import { Waiting } from "@/pages/Waiting";
 import { Page } from "@/shell/Page";
 import {
@@ -374,7 +373,7 @@ export function SystemsPage() {
                     header: t("systems.built"),
                     cell: (system) => {
                       const at = builtAt(system);
-                      return at ? date(at) : "";
+                      return at ? formatDate(at) : "";
                     },
                     sortValue: builtAt,
                     width: 140,
@@ -400,11 +399,11 @@ export function SystemsPage() {
                       ) : Date.parse(supportEndsAt) < Date.now() ? (
                         <span className="text-warn">
                           {t("systems.supportEnded", {
-                            date: date(supportEndsAt),
+                            date: formatDate(supportEndsAt),
                           })}
                         </span>
                       ) : (
-                        date(supportEndsAt)
+                        formatDate(supportEndsAt)
                       );
                     },
                     sortValue: (system) => system.supportEndsAt,

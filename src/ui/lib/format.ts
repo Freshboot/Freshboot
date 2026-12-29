@@ -24,6 +24,20 @@ export function formatTime(value: Date | string | number): string {
   );
 }
 
+/** A date and time in the app's language, like "Jan 5, 2026, 2:05 PM". */
+export function formatDateTime(value: Date | string | number): string {
+  return new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+export function formatDate(value: Date | string | number): string {
+  return new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium" }).format(
+    new Date(value),
+  );
+}
+
 const PART = [
   [3600, "hour"],
   [60, "minute"],

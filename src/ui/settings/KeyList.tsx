@@ -3,7 +3,7 @@ import { TrashIcon } from "@/components/icons";
 import { List, ListRow, ListRowAction } from "@/components/list";
 import { useConfirm } from "@/components/surface/surface-hooks";
 import { send } from "@/lib/api";
-import { date } from "@/lib/time";
+import { formatDate } from "@/lib/format";
 import { attempt } from "@/settings/save";
 import type { ApiKey } from "@/types/accounts";
 
@@ -43,10 +43,10 @@ export function KeyList({
           detail={[
             t(`roles.name.${key.role}`),
             key.expiresAt
-              ? t("settings.keys.ends", { date: date(key.expiresAt) })
+              ? t("settings.keys.ends", { date: formatDate(key.expiresAt) })
               : t("settings.keys.never"),
             key.lastUsedAt
-              ? t("settings.keys.used", { date: date(key.lastUsedAt) })
+              ? t("settings.keys.used", { date: formatDate(key.lastUsedAt) })
               : t("settings.keys.unused"),
           ].join(" | ")}
           actions={

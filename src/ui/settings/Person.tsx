@@ -9,7 +9,7 @@ import { SectionCard } from "@/components/section-card";
 import { useMe } from "@/data/session";
 import { useLoad } from "@/data/use-load";
 import { navigate } from "@/lib/router";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { useAccountActions } from "@/settings/account-actions";
 import { KeyList } from "@/settings/KeyList";
 import { SsoAccounts } from "@/settings/LinkedAccountsCard";
@@ -64,7 +64,7 @@ export function Person({
   if (error) return <ErrorLine>{error}</ErrorLine>;
   if (!data) return <p role="status">{t("common.loading")}</p>;
   const time = (at: string | null) =>
-    at ? dateTime(at) : t("people.neverSignedIn");
+    at ? formatDateTime(at) : t("people.neverSignedIn");
   return (
     <>
       <SectionCard
@@ -101,7 +101,7 @@ export function Person({
             },
             { label: t("people.lastSeen"), value: time(data.lastSeenAt) },
             { label: t("people.lastSignIn"), value: time(data.lastSignInAt) },
-            { label: t("people.since"), value: dateTime(data.createdAt) },
+            { label: t("people.since"), value: formatDateTime(data.createdAt) },
           ]}
         />
       </SectionCard>

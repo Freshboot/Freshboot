@@ -10,10 +10,9 @@ import { SystemIcon } from "@/components/system-icon";
 import { live } from "@/data/live";
 import { useCan } from "@/data/session";
 import { errorText } from "@/lib/errors";
-import { formatSize } from "@/lib/format";
+import { formatDate, formatSize } from "@/lib/format";
 import { navigate } from "@/lib/router";
 import { daysLeft, type SystemHost } from "@/lib/systems";
-import { date } from "@/lib/time";
 import { Waiting } from "@/pages/Waiting";
 import { Page } from "@/shell/Page";
 import type { SystemOffer } from "@/types/tests";
@@ -104,7 +103,7 @@ function HostBuild({
                 {[
                   t("build.ready"),
                   ...(host.builtAt
-                    ? [t("build.builtAt", { date: date(host.builtAt) })]
+                    ? [t("build.builtAt", { date: formatDate(host.builtAt) })]
                     : []),
                   ...(host.diskMb
                     ? [

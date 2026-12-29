@@ -17,7 +17,7 @@ import { SystemIcon } from "@/components/system-icon";
 import { ask } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { navigate } from "@/lib/router";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { machineNames } from "@/machines/names";
 import { Wall } from "@/machines/Wall";
 import { FileUrl } from "@/results/file-url";
@@ -268,7 +268,7 @@ export function SharedView({
           {[
             t("share.by", { name: shared.by }),
             may,
-            t("share.ends", { time: dateTime(shared.expiresAt) }),
+            t("share.ends", { time: formatDateTime(shared.expiresAt) }),
           ].join(" | ")}
         </p>
         <Pane edge="top" className="flex min-h-0 flex-1 flex-col">

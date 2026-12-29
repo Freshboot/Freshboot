@@ -7,7 +7,7 @@ import { SectionCard } from "@/components/section-card";
 import { useConfirm } from "@/components/surface/surface-hooks";
 import { useLoad } from "@/data/use-load";
 import { send } from "@/lib/api";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { attempt } from "@/settings/save";
 import { Session } from "@/types/accounts";
 import { pageOf } from "@/types/api";
@@ -55,7 +55,7 @@ export function SessionList({
           }
           detail={t("settings.sessions.detail", {
             address: session.address,
-            time: dateTime(session.lastSeenAt),
+            time: formatDateTime(session.lastSeenAt),
           })}
           actions={
             onEnd &&

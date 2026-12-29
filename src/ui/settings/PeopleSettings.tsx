@@ -14,7 +14,7 @@ import { useLoad } from "@/data/use-load";
 import { ask, send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { navigate } from "@/lib/router";
-import { date, dateTime } from "@/lib/time";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { fullLink, useAccountActions } from "@/settings/account-actions";
 import { Person } from "@/settings/Person";
 import { attempt } from "@/settings/save";
@@ -82,7 +82,7 @@ function Accounts({ onLink }: { onLink: (link: string) => void }) {
               header: t("people.lastSeen"),
               cell: (user) =>
                 user.lastSeenAt
-                  ? dateTime(user.lastSeenAt)
+                  ? formatDateTime(user.lastSeenAt)
                   : t("people.neverSignedIn"),
               sortValue: (user) => user.lastSeenAt,
               dim: true,
@@ -187,7 +187,7 @@ function Invites({ onLink }: { onLink: (link: string) => void }) {
                 key={invite.id}
                 title={name}
                 detail={t("people.inviteEnds", {
-                  date: date(invite.expiresAt),
+                  date: formatDate(invite.expiresAt),
                 })}
                 actions={
                   <ListRowAction

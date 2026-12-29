@@ -5,7 +5,7 @@ import { ShareAndroidIcon, TrashIcon } from "@/components/icons";
 import { List, ListRow, ListRowAction } from "@/components/list";
 import { useConfirm } from "@/components/surface/surface-hooks";
 import { send } from "@/lib/api";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { attempt } from "@/settings/save";
 import type { Share } from "@/types/share";
 
@@ -65,12 +65,14 @@ export function ShareLinks({
           detail={[
             ...(named ? [allows(t, share)] : []),
             ...(named && share.by ? [share.by.name] : []),
-            t("share.ends", { time: dateTime(share.expiresAt) }),
+            t("share.ends", { time: formatDateTime(share.expiresAt) }),
             // The dialog has no room for the time.
             ...(share.lastUsedAt
               ? [
                   named
-                    ? t("share.used", { time: dateTime(share.lastUsedAt) })
+                    ? t("share.used", {
+                        time: formatDateTime(share.lastUsedAt),
+                      })
                     : t("share.wasUsed"),
                 ]
               : named

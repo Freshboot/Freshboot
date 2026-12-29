@@ -4,9 +4,8 @@ import { Button } from "@/components/button";
 import { ChecklistIcon } from "@/components/icons";
 import { SystemIcon } from "@/components/system-icon";
 import { useLoad } from "@/data/use-load";
-import { formatTime } from "@/lib/format";
+import { formatDateTime, formatTime } from "@/lib/format";
 import { navigate } from "@/lib/router";
-import { dateTime } from "@/lib/time";
 import { artifactUrl } from "@/machines/use-machine-actions";
 import { Waiting } from "@/pages/Waiting";
 import { Page } from "@/shell/Page";
@@ -39,9 +38,10 @@ function Heading({ test }: { test: Test }) {
         {app && `${app.name} ${app.version ?? `#${app.build}`}`}
       </p>
       <p className="text-small text-fg-dim">
-        {[test.ownerName ?? t("about.unknown"), dateTime(test.createdAt)].join(
-          " | ",
-        )}
+        {[
+          test.ownerName ?? t("about.unknown"),
+          formatDateTime(test.createdAt),
+        ].join(" | ")}
       </p>
       <MarkBadge mark={test.mark} />
       {test.mark?.comment && (

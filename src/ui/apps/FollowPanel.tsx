@@ -12,7 +12,7 @@ import { useLoad } from "@/data/use-load";
 import { ask, send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { readiness } from "@/lib/systems";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { Waiting } from "@/pages/Waiting";
 import { attempt } from "@/settings/save";
 import { WebhookCard } from "@/settings/WebhookCard";
@@ -63,11 +63,13 @@ function Status({
       </FormRow>
       <FormRow label={t("follow.checkedAt")}>
         <p className={VALUE}>
-          {follow.checkedAt ? dateTime(follow.checkedAt) : t("follow.never")}
+          {follow.checkedAt
+            ? formatDateTime(follow.checkedAt)
+            : t("follow.never")}
         </p>
       </FormRow>
       <FormRow label={t("follow.nextAt")}>
-        <p className={VALUE}>{dateTime(follow.nextAt)}</p>
+        <p className={VALUE}>{formatDateTime(follow.nextAt)}</p>
       </FormRow>
       {follow.waiting.length > 0 && (
         <p role="status">

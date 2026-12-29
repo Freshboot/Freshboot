@@ -22,9 +22,8 @@ import { live } from "@/data/live";
 import { useCan } from "@/data/session";
 import { ask, send } from "@/lib/api";
 import { copyToClipboard } from "@/lib/clipboard";
-import { formatSize } from "@/lib/format";
+import { formatDateTime, formatSize } from "@/lib/format";
 import { navigate } from "@/lib/router";
-import { dateTime } from "@/lib/time";
 import { ShareButton } from "@/share/ShareButton";
 import { attempt } from "@/settings/save";
 import {
@@ -282,7 +281,9 @@ export function BuildDetail({
       label: t("apps.added"),
       // A phone is too narrow for the date and time on one line.
       value: (
-        <span className="whitespace-normal">{dateTime(build.createdAt)}</span>
+        <span className="whitespace-normal">
+          {formatDateTime(build.createdAt)}
+        </span>
       ),
     },
     { label: t("apps.by"), value: build.by?.name ?? t("apps.unknown") },

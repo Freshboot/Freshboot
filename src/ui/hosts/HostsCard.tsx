@@ -7,7 +7,7 @@ import { useLoad } from "@/data/use-load";
 import { send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { navigate } from "@/lib/router";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { HostJoin, pageOf, type Host } from "@/types/api";
 import { ADD_HOST } from "./add-host";
 import { HostRow } from "./HostRow";
@@ -53,7 +53,7 @@ export function HostsCard({ hosts }: { hosts: Host[] }) {
             <div className="min-w-0 flex-1">
               <h3 className="truncate font-strong">{join.name}</h3>
               <p className="text-small text-fg-dim">
-                {t("hosts.join.open", { time: dateTime(join.expiresAt) })}
+                {t("hosts.join.open", { time: formatDateTime(join.expiresAt) })}
               </p>
             </div>
             <IconButton

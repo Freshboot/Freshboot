@@ -7,7 +7,7 @@ import { SectionCard } from "@/components/section-card";
 import { Select } from "@/components/select";
 import { useLoad } from "@/data/use-load";
 import { ask, send } from "@/lib/api";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { attempt } from "@/settings/save";
 import { WebhookState, type WebhookFormat } from "@/types/follow";
 
@@ -69,13 +69,13 @@ export function WebhookCard({ path }: { path: string }) {
           (hook.error ? (
             <ErrorLine>
               {t("webhook.failed", {
-                at: dateTime(hook.sentAt),
+                at: formatDateTime(hook.sentAt),
                 reason: hook.error,
               })}
             </ErrorLine>
           ) : (
             <p className="text-fg-dim">
-              {t("webhook.sent", { at: dateTime(hook.sentAt) })}
+              {t("webhook.sent", { at: formatDateTime(hook.sentAt) })}
             </p>
           ))}
         <FormActions>

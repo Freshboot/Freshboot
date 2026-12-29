@@ -3,7 +3,7 @@ import { StatusBadge } from "@/components/status";
 import { Table } from "@/components/table";
 import { testTones } from "@/lib/machines";
 import { navigate } from "@/lib/router";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import type { Test } from "@/types/tests";
 
 export function TestsTable({ tests, label }: { tests: Test[]; label: string }) {
@@ -53,7 +53,7 @@ export function TestsTable({ tests, label }: { tests: Test[]; label: string }) {
         {
           id: "created",
           header: t("tests.created"),
-          cell: (test) => dateTime(test.createdAt),
+          cell: (test) => formatDateTime(test.createdAt),
           sortValue: (test) => test.createdAt,
           dim: true,
           width: 190,

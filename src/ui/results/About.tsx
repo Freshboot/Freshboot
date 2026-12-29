@@ -1,7 +1,6 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { formatSize } from "@/lib/format";
-import { dateTime } from "@/lib/time";
+import { formatDateTime, formatSize } from "@/lib/format";
 import { conditionWords } from "@/network/conditions";
 import type { Machine, Test } from "@/types/tests";
 
@@ -28,7 +27,7 @@ export function About({ test, machine }: { test: Test; machine: Machine }) {
     [t("about.systemVersion"), machine.system.version],
     [
       t("about.built"),
-      machine.systemBuiltAt ? dateTime(machine.systemBuiltAt) : unknown,
+      machine.systemBuiltAt ? formatDateTime(machine.systemBuiltAt) : unknown,
     ],
     [t("about.host"), machine.hostName ?? unknown],
     [
@@ -44,8 +43,8 @@ export function About({ test, machine }: { test: Test; machine: Machine }) {
       machine.privateAccess.map(({ address }) => address).join(", ") || null,
     ],
     [t("about.person"), test.ownerName ?? unknown],
-    [t("about.opened"), dateTime(machine.createdAt)],
-    [t("about.closed"), machine.endedAt && dateTime(machine.endedAt)],
+    [t("about.opened"), formatDateTime(machine.createdAt)],
+    [t("about.closed"), machine.endedAt && formatDateTime(machine.endedAt)],
     [t("about.comment"), mark?.comment || null],
   ];
   return (

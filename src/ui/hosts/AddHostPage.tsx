@@ -15,7 +15,7 @@ import { useLoad } from "@/data/use-load";
 import { ask } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { navigate } from "@/lib/router";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { Page } from "@/shell/Page";
 import { HostChecks } from "@/systems/HostChecks";
 import { NewHostJoinResult } from "@/types/api";
@@ -119,7 +119,9 @@ function Join({
     <>
       {!host && (
         <SectionCard title={t("hosts.join.run")} className="shrink-0">
-          <p>{t("hosts.join.runHint", { time: dateTime(join.expiresAt) })}</p>
+          <p>
+            {t("hosts.join.runHint", { time: formatDateTime(join.expiresAt) })}
+          </p>
           <CopyLine value={join.command} wrap />
           {join.certificate !== "trusted" && (
             <p className="text-small text-fg-dim">

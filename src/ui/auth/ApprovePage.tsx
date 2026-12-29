@@ -6,13 +6,12 @@ import { Facts } from "@/components/facts";
 import { ErrorLine, FormActions, FormRow } from "@/components/form-row";
 import { Input } from "@/components/input";
 import { SectionCard } from "@/components/section-card";
-import { Select } from "@/components/select";
 import { get, send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
 import { navigate, useQuery } from "@/lib/router";
+import { KeyLastsRow } from "@/settings/KeyRows";
+import { type KeyLasts } from "@/settings/key-lasts";
 import { ToolLoginRequest } from "@/types/accounts";
-
-const LASTS = ["30", "90", "365", "0"] as const;
 
 function CodeForm() {
   const { t } = useTranslation();
@@ -58,7 +57,7 @@ function Request({ code }: { code: string }) {
   const { t } = useTranslation();
   const [request, setRequest] = useState<ToolLoginRequest | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [days, setDays] = useState<(typeof LASTS)[number]>("90");
+  const [days, setDays] = useState<KeyLasts>("90");
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<boolean | null>(null);
   const path = `/auth/tool-logins/${encodeURIComponent(code)}`;
@@ -127,16 +126,7 @@ function Request({ code }: { code: string }) {
         />
       </SectionCard>
       <p className="text-fg-dim">{t(`roles.hint.${request.role}`)}</p>
-      <FormRow label={t("settings.keys.lasts")}>
-        <Select
-          value={days}
-          onValueChange={(value) => setDays(value as (typeof LASTS)[number])}
-          options={LASTS.map((value) => ({
-            value,
-            label: t(`settings.keys.for.${value}`),
-          }))}
-        />
-      </FormRow>
+      <KeyLastsRow value={days} onChange={setDays} />
       {error && <ErrorLine>{error}</ErrorLine>}
       <FormActions>
         <Button variant="primary" busy={busy} onClick={() => void decide(true)}>

@@ -10,7 +10,7 @@ import { Table } from "@/components/table";
 import { useLoad } from "@/data/use-load";
 import { get } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import { dateTime } from "@/lib/time";
+import { formatDateTime } from "@/lib/format";
 import { download } from "@/machines/use-machine-actions";
 import { Loading, NumberRow } from "@/settings/SettingRows";
 import { useSettings } from "@/settings/use-settings";
@@ -185,7 +185,7 @@ function AuditLog() {
             {
               id: "time",
               header: t("audit.time"),
-              cell: (entry) => dateTime(entry.time),
+              cell: (entry) => formatDateTime(entry.time),
               width: 190,
             },
             {

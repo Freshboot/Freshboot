@@ -6,7 +6,7 @@ import { DownloadIcon, PinIcon } from "@/components/icons";
 import { ViewTabs } from "@/components/view-tabs";
 import { send } from "@/lib/api";
 import { errorText } from "@/lib/errors";
-import { date } from "@/lib/time";
+import { formatDate } from "@/lib/format";
 import { download } from "@/machines/use-machine-actions";
 import type { Test } from "@/types/tests";
 import { MarkButton } from "./Mark";
@@ -43,7 +43,8 @@ export function TestBar({
   };
   const kept = test.pinned
     ? t("results.pinnedHint")
-    : test.keptUntil && t("results.until", { date: date(test.keptUntil) });
+    : test.keptUntil &&
+      t("results.until", { date: formatDate(test.keptUntil) });
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 py-2">
       <ViewTabs

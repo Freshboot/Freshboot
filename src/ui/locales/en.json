@@ -905,8 +905,7 @@
     "selectRowNamed": "Select {{name}}",
     "showPassword": "Show password",
     "unsavedChanges": "Unsaved changes",
-    "download": "Download",
-    "rename": "Rename"
+    "download": "Download"
   },
   "connection": {
     "cancel": "Cancel",
@@ -1259,8 +1258,6 @@
   "machineApp": {
     "none": "No app was installed",
     "noneHint": "Send an app file to install it",
-    "build": "App",
-    "file": "File",
     "again": "Install again",
     "installed": "Installed",
     "look": "Look for installed apps",

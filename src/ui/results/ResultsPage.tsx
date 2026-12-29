@@ -13,7 +13,7 @@ import { SystemIcon } from "@/components/system-icon";
 import { Table } from "@/components/table";
 import { live } from "@/data/live";
 import { navigate } from "@/lib/router";
-import { date, dateTime } from "@/lib/time";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { Waiting } from "@/pages/Waiting";
 import { Page } from "@/shell/Page";
 import { Verdict, type Machine } from "@/types/tests";
@@ -227,7 +227,8 @@ export function ResultsPage() {
                 {
                   id: "time",
                   header: t("results.finished"),
-                  cell: (test) => dateTime(test.endedAt ?? test.createdAt),
+                  cell: (test) =>
+                    formatDateTime(test.endedAt ?? test.createdAt),
                   sortValue: (test) => test.endedAt ?? test.createdAt,
                   dim: true,
                   width: 180,
@@ -242,7 +243,7 @@ export function ResultsPage() {
                         {t("results.pinned")}
                       </span>
                     ) : test.keptUntil ? (
-                      date(test.keptUntil)
+                      formatDate(test.keptUntil)
                     ) : (
                       ""
                     ),
