@@ -594,10 +594,14 @@ func (m *machine) Err() error {
 	return err
 }
 
-// off turns the phone off, so everything is on the disk. The emulator only ends
-// when nobody gets its picture and sound any more.
+// off turns the phone off, so everything is on the disk. The emulator hangs for
+// good when it is told to while it still sends picture or sound to somebody. It
+// takes a moment to see that they left, and has no way to say so.
 func (m *machine) off(ctx context.Context) error {
 	_ = m.screen.Close()
+	if err := m.phone.pause(ctx, leaveTime); err != nil {
+		return m.phone.explain(err)
+	}
 	return m.phone.off(ctx)
 }
 

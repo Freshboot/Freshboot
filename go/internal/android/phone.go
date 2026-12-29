@@ -539,7 +539,7 @@ func (p *phone) off(ctx context.Context) error {
 	select {
 	case <-p.done:
 	case <-ctx.Done():
-		return fmt.Errorf("the phone did not turn off: %w", ctx.Err())
+		return fmt.Errorf("the phone did not turn off: %w: %s", ctx.Err(), p.output)
 	}
 	if err := p.Err(); !errors.Is(err, errOff) {
 		return err

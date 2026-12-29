@@ -38,15 +38,17 @@ func (f *fakeEmulator) StreamAudio(_ *control.AudioFormat, stream grpc.ServerStr
 		return err
 	}
 	<-stream.Context().Done()
+	time.Sleep(300 * time.Millisecond) // The real one looks now and then.
 	return nil
 }
 
-// SetVmState ends the emulator like the real one: not before all streams did.
+// SetVmState ends the emulator like the real one: never when a stream is left.
 func (f *fakeEmulator) SetVmState(context.Context, *control.VmRunState) (*emptypb.Empty, error) {
-	go func() {
-		f.listening <- struct{}{}
+	select {
+	case f.listening <- struct{}{}:
 		f.off()
-	}()
+	default:
+	}
 	return &emptypb.Empty{}, nil
 }
 
@@ -210,7 +212,7 @@ func TestOffWhileSomebodyWatches(t *testing.T) {
 	somebody := hears{audio: make(chan struct{}, 1)}
 	d.follow(func() error { return d.sound(somebody) })
 	<-somebody.audio
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	if err := (&machine{phone: d.phone, screen: d}).off(ctx); err != nil {
 		t.Error(err)

@@ -32,6 +32,8 @@ import (
 const (
 	setupTime = time.Hour
 	offTime   = 3 * time.Minute
+	// leaveTime is how long the emulator gets to end the streams of its screen.
+	leaveTime = 3 * time.Second
 	testTime  = 10 * time.Minute
 	// calmTime is how long a new phone is watched for windows that nobody asked
 	// for.
