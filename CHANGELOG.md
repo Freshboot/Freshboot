@@ -7,10 +7,8 @@
 - Clean machines start from a saved running system in a fraction of a second, and close without leaving anything behind
 - Every machine has its own name, id, random numbers, time and time zone
 - Machines that don't fit wait in line with the reason, and start on their own when there is room
-- Time limits and idle limits for machines, with a warning before they close
-- A warning before a machine closes, with one click to keep it open
-- Machines stay open for 10 minutes when the server is away, for example during an update
-- Machines keep running when the server restarts
+- Time limits and idle limits for machines, with a warning before one closes and one click to keep it open
+- Machines keep running when the server restarts, and for up to 10 minutes while it is away
 - Debian 13 with Xfce, Ubuntu 26.04 with GNOME and Fedora 45 with KDE Plasma, built from the official images without a question. They are like a fresh install, already signed in and without popups
 - Windows 11 Pro, built from Microsoft's own download without a question or a key. It is not activated, and having a license is up to you
 - Windows 11 from your own ISO and key, or from the 90 day evaluation, which is built again before it ends
@@ -97,7 +95,7 @@
 - The web app can be installed from the browser
 - API with an OpenAPI description at `/api/v1/openapi.json`
 - Scripts can wait for a test with one request, and sending it again with the same key never opens it twice
-- Install files, open apps, run commands, type, click, copy files and take screenshots through the API
+- Use a machine through the API: install files, open apps, run commands, type, click, copy files and take screenshots
 - The `freshboot` command line tool for Linux, macOS and Windows: add builds, open tests, wait for them with exit codes and JUnit results for CI, and use machines from a terminal
 - Sign in the command line tool by approving a short code in the browser, without copying a key
 - Your own server offers the matching command line tool at `/downloads`

@@ -4,7 +4,7 @@
 //
 //   FRESHBOOT_KEY=<API key> node e2e/hostile/run.ts --url http://127.0.0.1:8400 \
 //     --systems debian-13,windows-11,android-17-phone \
-//     --tcp 10.10.10.20:8099 --tcp 192.168.77.1:80 --udp 10.10.10.20:53 \
+//     --tcp <bait>:8099 --tcp <wall>:80 --udp <resolver>:53 \
 //     --name split.horizon.test
 //
 // Every private target must be blocked. The public page (example.com) must work,
